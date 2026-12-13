@@ -57,6 +57,11 @@
   --fence-rail: #606060;
   --fence-post: #00ffff;
   --sign-board: #0066ff;
+  /* A sign-board wash: the same thin-over-black treatment the canvas gives saturated fills. */
+  --sign-wash: color-mix(in srgb, var(--sign-board) 32%, var(--base00));
+  /* One easing for every chrome change: quick, then settles (no linear snap). */
+  --chrome-ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --chrome-fast: 140ms;
 }
 
 html, body {
@@ -105,7 +110,6 @@ html, body {
   gap: 6px;
   padding: 8px 16px;
   border-top: 1px solid var(--fence-rail);
-  box-shadow: inset 0 1px 0 var(--sign-board);
   background: var(--base00);
   font-size: clamp(11.5px, 1.05vw, 15px);
   line-height: 1.2;
@@ -123,11 +127,12 @@ html, body {
   letter-spacing: 0.03em;
   cursor: pointer;
   white-space: nowrap;
-  transition: color 120ms ease, background-color 120ms ease, border-color 120ms ease, transform 80ms ease;
+  transition: color var(--chrome-fast) var(--chrome-ease), background-color var(--chrome-fast) var(--chrome-ease),
+    border-color var(--chrome-fast) var(--chrome-ease), transform 80ms var(--chrome-ease);
 }
 .game-control:hover {
   color: var(--base07);
-  background: var(--sign-board);
+  background: var(--sign-wash);
   border-color: var(--fence-rail);
 }
 .game-control:active {
@@ -140,7 +145,7 @@ html, body {
   width: 14px;
   height: 14px;
   color: var(--base06);
-  transition: color 120ms ease;
+  transition: color var(--chrome-fast) var(--chrome-ease);
 }
 .game-icon-px {
   position: absolute;
@@ -178,7 +183,8 @@ html, body {
   font-weight: 700;
   letter-spacing: 0.06em;
   line-height: 1.1;
-  transition: color 120ms ease, border-color 120ms ease, background-color 120ms ease;
+  transition: color var(--chrome-fast) var(--chrome-ease), border-color var(--chrome-fast) var(--chrome-ease),
+    background-color var(--chrome-fast) var(--chrome-ease);
 }
 .game-control:hover .game-shortcut {
   border-color: var(--base0C);
@@ -230,7 +236,7 @@ html, body {
   color: var(--base0C);
 }
 .game-menu-btn[aria-expanded="true"] {
-  background: var(--sign-board);
+  background: var(--sign-wash);
   border-color: var(--base0C);
   color: var(--base0C);
 }
@@ -258,7 +264,7 @@ html, body {
   justify-content: space-between;
   gap: 16px;
   padding: 6px 12px;
-  background: var(--sign-board);
+  background: var(--sign-wash); /* a title band, laid thin like the canvas plaques */
   border-bottom: 1px solid var(--fence-rail);
 }
 .menu-title {
@@ -800,7 +806,7 @@ html, body {
   justify-content: space-between;
   gap: 12px;
   padding: 10px 14px;
-  background: var(--sign-board);
+  background: var(--sign-wash); /* a title band, laid thin like the canvas plaques */
   border-bottom: 1px solid var(--fence-rail);
 }
 .cloud-title-group {
@@ -1093,16 +1099,17 @@ html, body {
   border-top: 1px solid var(--fence-rail);
   background: var(--base00);
   color: var(--base06);
-  font: 600 12px/1.2 "HRVSTMN Mono", ui-monospace, "DejaVu Sans Mono", Menlo, monospace;
+  font: 600 clamp(11px, 0.95vw, 13.5px)/1.2 "HRVSTMN Mono", ui-monospace, "DejaVu Sans Mono", Menlo, monospace;
   letter-spacing: 0.02em;
   cursor: pointer;
+  transition: color var(--chrome-fast) var(--chrome-ease), background-color var(--chrome-fast) var(--chrome-ease);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 .glance-strip:hover,
 .glance-strip:focus-visible {
-  background: var(--sign-board);
+  background: var(--sign-wash);
   color: var(--base07);
   outline: none;
 }
@@ -1115,7 +1122,7 @@ html, body {
   font-family: var(--font-display);
   font-weight: 700;
   letter-spacing: 0.08em;
-  font-size: 10.5px;
+  font-size: 0.88em;
   flex: none;
 }
 .glance-strip-text {
