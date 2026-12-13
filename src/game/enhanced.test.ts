@@ -10,6 +10,34 @@ const lum = (hex: string) => {
   const [r, g, b] = hexToRgb(hex);
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 };
+/**
+ * What the player sees in a cell: its background (thinned by any wash) plus the canvas light of every
+ * pool and bloom that reaches it, using drawFrame's gradient stops (a cell is about half as wide as tall).
+ */
+const POOL_STOPS: [number, number][] = [[0, 1], [0.3, 0.72], [0.6, 0.3], [0.85, 0.08], [1, 0]];
+const BLOOM_STOPS: [number, number][] = [[0, 1], [0.42, 0.42], [1, 0]];
+const falloff = (stops: [number, number][], d: number) => {
+  for (let i = 1; i < stops.length; i++) {
+    const [d1, k1] = stops[i];
+    const [d0, k0] = stops[i - 1];
+    if (d <= d1) return k0 + ((k1 - k0) * (d - d0)) / (d1 - d0);
+  }
+  return 0;
+};
+const shown = (f: OutCell[][], x: number, y: number) => {
+  let v = lum(f[y][x].bg) * (f[y][x].wash ?? 1);
+  if (f[y][x].dark) return v;
+  for (let py = 0; py < f.length; py++) {
+    for (let px = 0; px < f[py].length; px++) {
+      for (const [light, stops] of [[f[py][px].pool, POOL_STOPS], [f[py][px].bloom, BLOOM_STOPS]] as const) {
+        if (!light) continue;
+        const d = Math.hypot((x - px) * 0.5, y - py) / light.r;
+        if (d < 1) v += light.a * falloff(stops, d) * lum(light.col);
+      }
+    }
+  }
+  return v;
+};
 const TREE_GLYPHS = new Set<string>([FARM_SYMBOLS.fir, FARM_SYMBOLS.pine, FARM_SYMBOLS.broadleaf, FARM_SYMBOLS.bareTree]);
 
 function scene(over: Partial<RenderCtx> = {}): Screen {
@@ -373,7 +401,7 @@ describe('computeFrame', () => {
     for (let y = 2; y < 18; y++) for (let x = 5; x < 40; x++) { s.put(x, y, '~', '0D', '00'); s.tag(x, y, { t: 'water', wx: x, wy: y }); }
     return s;
   };
-  const rowLum = (row: { bg: string }[]) => row.slice(12, 33).reduce((a, o) => a + lum(o.bg), 0) / 21;
+  const rowLum = (row: { bg: string; wash?: number }[]) => row.slice(12, 33).reduce((a, o) => a + lum(o.bg) * (o.wash ?? 1), 0) / 21;
 
   test('water is deeper (darker) away from the shore, through a graded middle', () => {
     const out = computeFrame(lake(), 0);
@@ -473,7 +501,7 @@ describe('computeFrame', () => {
     const torches = out[3].map((o, x) => (o.ch === '†' ? x : -1)).filter((x) => x >= 0);
     assert.ok(torches.length > 0);
     const tx = torches[0];
-    assert.ok(lum(out[4][tx].bg) > lum(out[15][tx].bg), 'floor near a torch is lit');
+    assert.ok(shown(out, tx, 4) > shown(out, tx, 15), 'floor near a torch is lit');
   });
 
   test('a rug lies under the table', () => {
@@ -572,13 +600,24 @@ describe('computeFrame', () => {
     assert.ok(avg(out[2]) > avg(out[7]), 'crown brighter than underside');
   });
 
-  test('light pools fade out through an ASCII dither at night', () => {
+  test('light pools fade out through an ASCII dither in the strict looks, and a smooth canvas pool in the default look', () => {
     const ring = (s: Screen) => computeFrame(s, 0).flat().filter((o) => o.ch === '.' || o.ch === ':').length;
-    const night = scene({ minutes: 22 * 60 });
-    night.put(25, 10, '@', '07', '00', true);
-    night.tag(25, 10, { t: 'grass', wx: 25, wy: 10, ent: 'player' });
-    assert.ok(ring(night) > 5);
-    assert.equal(ring(scene()), 0);
+    const night = (palette: 'mono' | 'isotope') => {
+      const s = scene({ minutes: 22 * 60, palette });
+      s.put(25, 10, '@', '07', '00', true);
+      s.tag(25, 10, { t: 'grass', wx: 25, wy: 10, ent: 'player' });
+      return s;
+    };
+    assert.ok(ring(night('mono')) > 5);
+    assert.equal(ring(scene({ palette: 'mono' })), 0);
+    // default look: no dot ring; the lantern is one wide pool and the ground under it keeps one shade
+    const soft = computeFrame(night('isotope'), 0);
+    assert.equal(ring(night('isotope')), 0, 'no stippled rim');
+    assert.ok((soft[10][25].pool?.r ?? 0) >= 8, 'the lantern casts a wide pool');
+    const lit = new Set<string>();
+    for (let y = 7; y <= 13; y++) for (let x = 17; x <= 33; x++) if (x !== 25 || y !== 10) lit.add(soft[y][x].bg);
+    assert.equal(lit.size, 1, `no stepped grey bands under the pool: ${[...lit].join(' ')}`);
+    assert.equal(computeFrame(scene(), 0).flat().filter((o) => o.pool).length, 0, 'no pools at noon');
   });
 
   test('icicles hang from the eaves in winter only', () => {
@@ -1262,7 +1301,9 @@ describe('7 graphical upgrades', () => {
     assert.equal(lightReach(s.tags, 25, 11, 25, 14), 1, 'unobstructed south of player');
     const out = computeFrame(s, 0);
     // (25, 6) is 5 rows north (behind wall); (25, 16) is 5 rows south (unobstructed)
-    assert.ok(lum(out[14][25].bg) > lum(out[6][25].bg) + 8, 'unobstructed ground is much brighter than shadowed ground behind wall');
+    assert.ok(shown(out, 25, 14) > shown(out, 25, 6) + 8, 'unobstructed ground is much brighter than shadowed ground behind wall');
+    assert.ok(out[6][25].dark, 'the pool keeps its glow off ground behind the wall');
+    assert.ok(!out[14][25].dark);
   });
 
   test('3. Connected plot borders & connected AoE reticles form outer perimeters without internal seams', () => {
@@ -1356,12 +1397,11 @@ describe('7 graphical upgrades', () => {
       return s;
     };
     const noon = computeFrame(buildRoom(10 * 60), 0);
-    const beamCell = noon[4][13]; // floor tile in diagonal sunbeam path from window (12,2)
-    const cornerCell = noon[13][6]; // unlit far floor tile
-    assert.ok(lum(beamCell.bg) > lum(cornerCell.bg), 'daytime sunbeam warms floor beneath window');
+    // (13, 4) lies in the diagonal sunbeam from the window at (12, 2); (6, 13) is an unlit far floor tile
+    assert.ok(shown(noon, 13, 4) > shown(noon, 6, 13), 'daytime sunbeam warms floor beneath window');
 
     const night = computeFrame(buildRoom(22 * 60), 0);
-    assert.ok(lum(night[5][8].bg) > lum(night[13][20].bg), 'nighttime hearth warms nearby floor while far corner dims');
+    assert.ok(shown(night, 8, 5) > shown(night, 20, 13), 'nighttime hearth warms nearby floor while far corner dims');
   });
 
   test('7. Minimap cells, TV scanline boxes, ornate box finials, vector box borders, and lantern-iris map wipe', () => {
@@ -2070,3 +2110,110 @@ describe('atmospheric radial lighting & fixture pools', () => {
 });
 
 
+
+describe('soft look: smooth light, washed colour', () => {
+  const lakeScene = (over: Partial<RenderCtx> = {}) => {
+    const s = scene(over);
+    for (let y = 2; y < 18; y++) for (let x = 5; x < 40; x++) { s.put(x, y, '~', '0D', '00'); s.tag(x, y, { t: 'water', wx: x, wy: y }); }
+    return s;
+  };
+
+  test('water deepens as one indigo laid thinner toward open water, with no checkerboard', () => {
+    const out = computeFrame(lakeScene(), 0);
+    const washAt = (y: number) => out[y][20].wash ?? 0;
+    for (let y = 3; y < 17; y++) assert.equal(out[y][20].bg, '#3300ff', `row ${y} keeps one indigo`);
+    assert.ok(washAt(2) > washAt(3) && washAt(3) > washAt(10), 'shallows thickest, open water thinnest');
+    const mid = out[3].slice(12, 24).map((o) => o.wash);
+    assert.equal(new Set(mid).size, 1, 'a band of equal depth is one even wash');
+    // the strict looks keep their own banding and no wash
+    const mono = computeFrame(lakeScene({ palette: 'mono' }), 0);
+    assert.ok(mono.flat().every((o) => o.wash === undefined), 'mono draws solid cells');
+  });
+
+  test('at night water dims evenly instead of breaking into black specks', () => {
+    const out = computeFrame(lakeScene({ minutes: 23 * 60 }), 0);
+    const row = out[8].slice(12, 34);
+    assert.ok(row.every((o) => o.bg === '#3300ff'), 'no cells dropped to black');
+    const day = computeFrame(lakeScene(), 0)[8][20].wash ?? 0;
+    assert.ok((out[8][20].wash ?? 0) < day, 'thinner wash at night');
+  });
+
+  test('saturated plaques in the world become a wash; HUD cells and high contrast stay solid', () => {
+    const s = scene();
+    s.put(10, 5, 'H', '07', '0F');
+    s.tag(10, 5, { t: 'wall', k: 'deco', dch: 'H', wx: 10, wy: 5 });
+    s.put(60, 5, 'X', '07', '0F'); // right of the map: a HUD cell, untagged
+    const out = computeFrame(s, 0);
+    assert.equal(out[5][10].bg, '#3300ff');
+    assert.equal(out[5][10].wash, 0.42, 'sign plaque is a wash');
+    assert.equal(out[5][60].wash, undefined, 'HUD keeps solid colour');
+    const hc = computeFrame(Object.assign(scene(), { highContrast: true }), 0);
+    assert.ok(hc.flat().every((o) => o.wash === undefined && o.pool === undefined), 'high contrast opts out');
+  });
+
+  test('a wall shades ground from a lantern pool, and the pool is held steady between frames', () => {
+    const s = scene({ minutes: 22 * 60 });
+    for (let x = 18; x <= 32; x++) { s.put(x, 8, '#', '02', '01'); s.tag(x, 8, { t: 'wall', wx: x, wy: 8 }); }
+    s.put(25, 11, '@', '07', '00', true);
+    s.tag(25, 11, { t: 'grass', wx: 25, wy: 11, ent: 'player' });
+    const a = computeFrame(s, 0);
+    const b = computeFrame(s, 0.37);
+    assert.ok(a[5][25].dark, 'behind the wall');
+    assert.ok(!a[13][25].dark, 'open ground in front');
+    assert.deepEqual(a[11][25].pool, b[11][25].pool, 'the pool does not flicker');
+    const edge = (f: OutCell[][]) => f.slice(2, 19).map((r) => r.slice(10, 40).map((o) => o.bg + o.fg).join()).join('|');
+    assert.equal(edge(a), edge(b), 'the feathered edge does not shimmer');
+  });
+
+  test('map-edge trees, tree undersides and indoor wall trim use greys, not a second blue', () => {
+    const s = scene();
+    for (let x = 0; x < 50; x++) for (const y of [4, 5]) { s.put(x, y, 'T', '0B', '00', true); s.tag(x, y, { t: 'tree', wx: x, wy: y }); }
+    const out = computeFrame(s, 0);
+    assert.ok(out[5].slice(0, 50).every((o) => o.fg !== '#0066ff'), 'no blue undersides');
+    assert.ok(out.slice(6, 12).flat().every((o) => o.fg !== '#3300ff'), 'shade under the trees is charcoal, not indigo');
+    const lone = scene();
+    lone.put(30, 15, 'T', '0B', '00', true);
+    lone.tag(30, 15, { t: 'tree', k: 'tree:edge', wx: 0, wy: 15 });
+    assert.equal(computeFrame(lone, 0)[15][30].fg, '#404040', 'edge tree is a charcoal silhouette');
+    const room = scene({ indoor: true, mapName: 'house' });
+    for (let y = 2; y < 10; y++) for (let x = 4; x < 14; x++) {
+      const wall = y === 2 || y === 9 || x === 4 || x === 13;
+      room.tag(x, y, { t: wall ? 'iwall' : 'floor', wx: x, wy: y });
+    }
+    const r = computeFrame(room, 0);
+    assert.notEqual(r[5][4].fg, '#3300ff', 'wall trim is not an indigo dither');
+  });
+
+  test('drawFrame lays a wash thin over black, paints pools under blooms, and repaints shaded cells', () => {
+    const frame: OutCell[][] = Array.from({ length: 12 }, () =>
+      Array.from({ length: 30 }, () => ({ ch: ' ', fg: '#808080', bg: '#000000', bold: false })),
+    );
+    frame[2][3] = { ...frame[2][3], bg: '#3300ff', wash: 0.3 };
+    frame[6][15].pool = { col: '#ff9900', r: 4, a: 0.2 };
+    frame[6][15].bloom = { col: '#ff9900', r: 2, a: 0.25 };
+    frame[3][15].dark = true;
+    const calls: string[] = [];
+    let alpha = 1;
+    let fill = '';
+    const canvas = {
+      save() {}, restore() {}, beginPath() {}, rect() {}, clip() {}, arc() {}, fill() { calls.push(`fill:${fill}`); }, stroke() {}, fillText() {},
+      fillRect(x: number, y: number) { calls.push(`rect:${x},${y}:${fill}@${alpha}`); },
+      set fillStyle(v: string) { fill = typeof v === 'string' ? v : 'gradient'; }, get fillStyle() { return fill; },
+      set globalAlpha(v: number) { alpha = v; }, get globalAlpha() { return alpha; },
+      globalCompositeOperation: 'source-over',
+      createRadialGradient() { return { addColorStop() {} }; },
+    } as unknown as CanvasRenderingContext2D;
+    drawFrame(canvas, frame, { cw: 10, ch: 20, fontPx: 16, font: 'monospace', dpr: 1 });
+    assert.ok(calls.includes('rect:30,40:#3300ff@0.3'), 'the wash is painted at its opacity');
+    const lightFills = calls.filter((c) => c === 'fill:gradient').length;
+    assert.equal(lightFills, 2, 'one pool and one bloom');
+    const lastLight = calls.lastIndexOf('fill:gradient');
+    assert.ok(calls.slice(lastLight).some((c) => c.startsWith('rect:150,60:#000000')), 'the shaded cell is repainted after the light');
+
+    const before = frame.map((row) => row.map((c) => ({ ...c })));
+    frame[6][15].pool = { col: '#ff9900', r: 8, a: 0.2 };
+    const dirty = frameDirtyRect(before, frame)!;
+    assert.ok(dirty.y0 <= 0 && dirty.x0 <= 0 && dirty.x1 >= 30, 'a wider pool repaints its whole footprint');
+    assert.notEqual(frameSignature(before), frameSignature(frame));
+  });
+});
