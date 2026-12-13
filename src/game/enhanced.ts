@@ -1794,7 +1794,7 @@ export function computeFrame(
   const stepDownBg = (bg: string): string =>
     bg === '#808080' ? '#606060' : bg === '#606060' ? '#404040' : bg === '#404040' || bg === '#3300ff' ? '#000000' : bg;
   const dimTerrainFg = (fg: string): string =>
-    fg === '#404040' || fg === '#3300ff'
+    fg === '#000000' || fg === '#404040' || fg === '#3300ff'
       ? '#000000'
       : fg === '#606060' || fg === '#808080'
         ? '#404040'
@@ -1840,7 +1840,7 @@ export function computeFrame(
         gloom = g0 ? Math.max(0, g0 * 0.55 + (blueNoise(wx, wy) - 0.5) * 0.18) : 0;
         if (gloom && sunny) {
           const beam = valueNoise((wx + (sunWest ? -1.6 : 1.6) * wy) / 3.2, wy / 9 + shaftT * 0.03, 155);
-          shaft = Math.min(1, Math.max(0, (beam - 0.68) / 0.1));
+          shaft = Math.min(1, Math.max(0, (beam - 0.74) / 0.1));
         }
       }
       const kb = 1 - (1 - k) * (1 - gloom * (1 - shaft));
@@ -1853,7 +1853,7 @@ export function computeFrame(
         if (fgDim >= 0.12 && !tag.ent) {
           o.fg = fgDim >= 0.36 ? dimTerrainFg(dimTerrainFg(o.fg)) : dimTerrainFg(o.fg);
         }
-        if (shaft > 0.32 && !tag.ent) {
+        if (shaft > 0.5 && !tag.ent) {
           o.bg = o.bg === '#000000' ? '#404040' : o.bg === '#404040' ? '#606060' : o.bg;
         }
         // sunlight dapples through the leaves onto the shaded ground (in dense woods, only inside sun shafts)
@@ -3430,25 +3430,26 @@ function decorateBoxes(out: OutCell[][], boxes: Screen['boxes'], W: number, H: n
           if ('─│╭╮╰╯┬┴├┤'.includes(o.ch)) {
             const isCorner = '╭╮╰╯'.includes(o.ch);
             if (isCorner) {
-              o.fg = FENCE_POST;
+              o.fg = b.fillBoard ? '#ffffff' : FENCE_POST;
+              if (b.fillBoard) o.bold = true;
             } else if (y === b.y && titleL > b.x + 1 && (x === titleL - 1 || (titleR < b.x + b.w - 2 && x === titleR + 1)) && o.ch === '─') {
               o.ch = '◈';
-              o.fg = accentHex || FENCE_POST;
+              o.fg = b.fillBoard ? '#ffffff' : accentHex || FENCE_POST;
               o.bold = true;
             } else if (y === b.y + b.h - 1 && b.w >= 22 && x === midX && o.ch === '─') {
               o.ch = '❖';
-              o.fg = FENCE_POST;
+              o.fg = b.fillBoard ? '#ffffff' : FENCE_POST;
               o.bold = true;
             } else if (y === b.y && accentHex) {
               o.fg = accentHex;
-            } else if (b.kind === 'tv') {
+            } else if (b.kind === 'tv' || b.fillBoard) {
               o.fg = FENCE_POST;
             } else {
               o.fg = FENCE_RAIL;
             }
           } else if (y === b.y && x > b.x && x < b.x + b.w - 1) {
-            o.bg = '#000000';
-            o.fg = o.fg === '#000000' ? '#ffffff' : accentHex || toStrictIsotope(o.fg);
+            o.bg = b.fillBoard ? '#3300ff' : '#000000';
+            o.fg = o.fg === '#000000' || b.fillBoard ? '#ffffff' : accentHex || toStrictIsotope(o.fg);
             o.bold = true;
           }
         } else if (o.bg === '#0066ff') {
@@ -3471,7 +3472,7 @@ function decorateBoxes(out: OutCell[][], boxes: Screen['boxes'], W: number, H: n
           o.bg = (y - b.y) % 2 === 0 ? '#000000' : '#3300ff';
         } else {
           if (o.bg === '#000000') o.bg = cardBg;
-          if ('─├┤'.includes(o.ch)) o.fg = FENCE_RAIL;
+          if ('─├┤'.includes(o.ch)) o.fg = b.fillBoard ? FENCE_POST : FENCE_RAIL;
         }
       }
     }

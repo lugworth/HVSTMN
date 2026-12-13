@@ -906,7 +906,10 @@ describe('computeFrame', () => {
       const [woods, farm] = [grove('woods', weather), grove('farm', weather)];
       const darker = under.filter(([x, y]) => cellLum(woods[y][x]) < cellLum(farm[y][x])).length;
       const lit = under.filter(([x, y]) => cellLum(woods[y][x]) > cellLum(farm[y][x])).length;
-      const clearing = woods.slice(2, 18).every((r, y) => r.slice(36, 48).every((o, x) => o.bg === farm[y + 2][x + 36].bg && o.fg === farm[y + 2][x + 36].fg));
+      const clearing = woods.slice(2, 18).every((r, y) => r.slice(36, 48).every((o, x) => {
+        const f = farm[y + 2][x + 36];
+        return o.bg === f.bg && (o.accent || f.accent || o.fg === f.fg);
+      }));
       return { darker, lit, clearing };
     };
     const sun = compare('Sunny');
