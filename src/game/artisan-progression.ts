@@ -300,10 +300,10 @@ export function scoreCookingEntry(
   const score = Math.max(20, Math.min(100, rarityPts + valuePts + freshPts + themePts));
   const comment =
     score >= 85
-      ? 'Superb balance and aroma — the whole inn cheered!'
+      ? 'Spellbinding aroma and warmth — the candlelit inn erupted in cheers!'
       : score >= 68
-        ? 'Warm, hearty, and well-matched to the tasting table.'
-        : 'Honest home cooking — matching the weekly theme will lift it even higher.';
+        ? 'Hearty, hearth-warmed, and well-suited to the midnight tasting table.'
+        : 'Honest cauldron fare — matching the weekly theme will weave an even brighter charm.';
   return { score, matchedTheme, comment };
 }
 
@@ -401,8 +401,8 @@ export const LEGACY_PROJECTS: readonly LegacyProjectDef[] = [
       { label: 'Timber Pillars & Lattice', gold: 900, lumber: 18, stone: 8 },
       { label: 'Copper Roof & Tea Bench', gold: 1400, lumber: 20, stone: 12 },
     ],
-    villagerRoutine: 'Hollis and Rosalind gather at the Orchard Gazebo on sunny afternoons.',
-    villagerQuote: 'The Orchard Gazebo smells like warm cedar after rain — finest spot in Cedar Hollow!',
+    villagerRoutine: 'Hollis and Rosalind share spiced tea beneath the lantern-hung Orchard Gazebo on mist-soft afternoons.',
+    villagerQuote: 'The Orchard Gazebo smells of damp cedar and hearth-spice — sweetest shelter in Cedar Hollow!',
   },
   {
     id: 'riverside_boathouse',
@@ -414,8 +414,8 @@ export const LEGACY_PROJECTS: readonly LegacyProjectDef[] = [
       { label: 'Boat Slip & Tackle Rack', gold: 1000, lumber: 18, stone: 10 },
       { label: 'Lantern Gable & Skiff', gold: 1500, lumber: 22, stone: 14 },
     ],
-    villagerRoutine: 'Nico mends nets and trades fishing lore by the Riverside Boathouse.',
-    villagerQuote: 'With the Riverside Boathouse standing, Willow Bend feels like a true river town again.',
+    villagerRoutine: 'Nico mends nets and trades ghost-ferryman lore beneath the Riverside Boathouse lantern.',
+    villagerQuote: 'With the Riverside Boathouse lit at dusk, Willow Bend feels like a storied river hollow again.',
   },
   {
     id: 'ridge_observatory',
@@ -427,8 +427,8 @@ export const LEGACY_PROJECTS: readonly LegacyProjectDef[] = [
       { label: 'Timber Drum & Shutters', gold: 1200, lumber: 20, stone: 14 },
       { label: 'Brass Dome & Star Glass', gold: 1800, lumber: 16, stone: 20 },
     ],
-    villagerRoutine: 'Silas and Odessa chart constellations from the Ridge Observatory on clear nights.',
-    villagerQuote: 'You can trace every comet from the Ridge Observatory dome — thank you for helping build it!',
+    villagerRoutine: 'Silas and Odessa chart Harvest Moons and wandering comets from the Ridge Observatory at twilight.',
+    villagerQuote: 'Every moon-phase and falling star shines clear through the Observatory dome — thank you for raising it!',
   },
 ];
 
@@ -507,10 +507,10 @@ export function resolveDeepDelve(opts: {
     if (bossVeinCleared) loot.push([DEEP_DELVE_MINERAL, 1]);
   }
   const summary = fainted
-    ? `Steam vents on Floor 120 forced ${opts.partner} to haul you back to the elevator.`
+    ? `Ghostly steam vents on Floor 120 forced ${opts.partner} to haul you back to the lantern-cage.`
     : bossVeinCleared
-      ? `Reached Floor ${reachedFloor} with ${opts.partner}, cleared the magma hazard room, and cracked the boss vein for ${DEEP_DELVE_MINERAL}!`
-      : `Reached Floor ${reachedFloor} with ${opts.partner} and hauled back deep Starsteel ore.`;
+      ? `Delved to Floor ${reachedFloor} with ${opts.partner}, braved the ember-shadow chamber, and cracked the sanctum vein for ${DEEP_DELVE_MINERAL}!`
+      : `Delved to Floor ${reachedFloor} with ${opts.partner} through whispering shafts and hauled back deep Starsteel ore.`;
   return {
     partner: opts.partner,
     reachedFloor,

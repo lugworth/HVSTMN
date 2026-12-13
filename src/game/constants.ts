@@ -949,16 +949,16 @@ export const NPCS: Record<string, any> = {
     ],
     "lines": [
       [
-        "Oh... hello. I'm Odessa. My father and I run the library.",
-        "The mountain herbs are so interesting this time of year."
+        "Oh... hello. I'm Odessa. Father and I keep the candlelit archives here.",
+        "The ridge herbs always grow thicker after a Veil Moon."
       ],
       [
-        "I've been writing a novel. Please don't tell anyone!",
-        "You can learn so much from books. And from farming, I suppose."
+        "I'm drafting a gothic romance about a lantern-keeper and a quiet farmer. Don't tell anyone!",
+        "Old field ledgers hold so many gentle ghosts — and practical crop tips, too."
       ],
       [
-        "When you visit, the words just seem to flow...",
-        "I hope you'll come to the library again soon. I'll be waiting."
+        "When you step into the library, even the dusty shelves feel warmer...",
+        "Come read by my lantern again soon. I'll save a seat beside the tallow lamp."
       ]
     ]
   },
@@ -996,16 +996,16 @@ export const NPCS: Record<string, any> = {
     ],
     "lines": [
       [
-        "Hmph, the new farmer, huh? I'm Priya. My parents run the Supermarket.",
-        "This town is so boring. Nothing ever happens here."
+        "Hmph, the new farmer, huh? I'm Priya. My parents run the General Store.",
+        "Everyone whispers about ghosts in the fog, yet nothing exciting ever happens here."
       ],
       [
-        "You're working pretty hard on that farm. Not bad.",
-        "Market Cross is nice at night. ...Not that I'm inviting you."
+        "You actually stay out past dusk tending that old hollow. Pretty brave.",
+        "Market Cross looks eerie and nice under the lanterns at night. ...Not that I'm inviting you."
       ],
       [
-        "I used to want to leave this town. Now I'm not so sure. Funny, huh?",
-        "Don't look at me like that! ...Okay, you can look."
+        "I used to swear I'd flee this foggy valley. Now I kind of like our spooky little town.",
+        "Hey, quit staring at me in the moonlight! ...Okay, maybe don't stop."
       ]
     ]
   },
@@ -1045,16 +1045,16 @@ export const NPCS: Record<string, any> = {
     ],
     "lines": [
       [
-        "Hi hi! I'm Juniper! We raise chickens at the Feathercote!",
-        "My brother Dennis is soooo overprotective."
+        "Hi hi! I'm Juniper! We raise the fluffiest dusk-roosting hens at the Feathercote!",
+        "My brother Dennis checks under the coop for ghosts every night — he's sooo overprotective."
       ],
       [
-        "Your farm is getting so cute! Do you have chickens yet? You should!",
-        "I picked flowers on the mountain today. Wanna see?"
+        "Your farm looks like a storybook lantern-hollow now! Got any hens yet?",
+        "I saw a violet Lantern Wisp dancing by the cedar trees today! Wanna go look?"
       ],
       [
-        "Ehehe... being with you makes me all fluttery!",
-        "Let's go on an adventure someday, okay? Just us!"
+        "Ehehe... walking through the twilight with you makes my heart all fluttery!",
+        "Let's chase shooting stars and friendly wisps together someday, okay?"
       ]
     ]
   },
@@ -1092,16 +1092,16 @@ export const NPCS: Record<string, any> = {
     ],
     "lines": [
       [
-        "Hello, I'm Margit, the nurse at the Clinic. Don't overwork yourself!",
-        "If you feel tired, eat something. Your body will thank you."
+        "Hello, I'm Margit, nurse at the Apothecary Clinic. Mind the night chill!",
+        "Evening mist drains a farmer's strength — keep a warm meal or tonic handy."
       ],
       [
-        "You look healthy today. Are you eating your vegetables?",
-        "My little brother Toby is a handful, but I love him."
+        "You have good color today, even after working under the moon. Eating your greens?",
+        "My little brother Toby dares everyone to count owls by the chapel, the scamp."
       ],
       [
-        "I worry about you, you know. Please take care of yourself... for me.",
-        "Seeing you smile is the best medicine."
+        "I worry when I see your porch lantern still burning past midnight... please rest for me.",
+        "Seeing you walk through the clinic door smiling is better than any herbal draught."
       ]
     ]
   },
@@ -1140,16 +1140,16 @@ export const NPCS: Record<string, any> = {
     ],
     "lines": [
       [
-        "Hi! I'm Tess! My dad Gideon runs the Inn. Come eat with us!",
-        "I'm terrible at cooking but great at fixing things!"
+        "Hi! I'm Tess! Dad runs the candlelit Inn — come warm up by our hearth!",
+        "I'm hopeless with a cauldron, but hand me a squeaky clockwork lock and I'll fix it!"
       ],
       [
-        "Dad says I should act more like a lady. As if!",
-        "Your crops would make a great stew. Hint hint!"
+        "Dad swears the upper rafters have a friendly poltergeist. Nah, it's just me tinkering!",
+        "Your moon-grown pumpkins and roots would make a legendary autumn stew. Hint hint!"
       ],
       [
-        "You're the only one who doesn't mind when I'm covered in grease.",
-        "Hey... come by the Inn tonight? I'll save you a seat."
+        "You're the only one in Brackenford who doesn't blink when I'm smudges and lantern-soot.",
+        "Hey... come sit by the Inn fireplace tonight? I'll save you the warm bench."
       ]
     ]
   },
@@ -1182,15 +1182,15 @@ export const NPCS: Record<string, any> = {
     "hates": [],
     "lines": [
       [
-        "Ho ho! Welcome to Brackenford! I'm Mayor Ambrose.",
-        "If you need anything, just ask! Hm hm!"
+        "Ho ho! Welcome to Brackenford Hollow! I'm Mayor Ambrose, keeper of the town charter.",
+        "Keep a lantern lit at dusk and the valley's old spirits will treat you kindly! Hm hm!"
       ],
       [
-        "Your farm is coming along nicely! Your grandfather would be proud.",
-        "Market Cross is the heart of our little town!"
+        "Your homestead glows warmly across the fields now! Your grandfather would grin to see it.",
+        "Market Cross comes alive under the Harvest Moon — don't miss our festivals!"
       ],
       [
-        "Brackenford is lucky to have you, my friend! Ho ho!"
+        "Brackenford's lanterns shine twice as bright since you arrived, my friend! Ho ho!"
       ]
     ]
   },
@@ -1226,15 +1226,15 @@ export const NPCS: Record<string, any> = {
     ],
     "lines": [
       [
-        "...I'm Rowan. Apprentice at the blacksmith. Got a problem?",
-        "Gramps works me to the bone."
+        "...I'm Rowan. Apprentice at the ember-forge. Watch the shadows by the anvil.",
+        "Hilde makes me temper iron till my arms hum, and swears the forge ghosts judge my welds."
       ],
       [
-        "Bring ore if you want your tools upgraded. Good ore.",
-        "...Your tools are holding up. Not bad."
+        "Bring decent cavern ore if you want sharper steel. Deep-floor veins ring clearest.",
+        "...Your tools hold a clean edge. Even the cold mist hasn't dulled 'em."
       ],
       [
-        "...Thanks for always stopping by. I mean it."
+        "...Thanks for visiting after sundown. The smithy feels less haunted with you around."
       ]
     ]
   },
@@ -1269,15 +1269,15 @@ export const NPCS: Record<string, any> = {
     ],
     "lines": [
       [
-        "Oh... hi. I'm Felix. I'm just passing through. I think.",
-        "The lake is calm today."
+        "Oh... hi. I'm Felix. Just a drifter who followed the fog into this hollow.",
+        "Mirewater Lake lies dark as obsidian glass today... almost feels like it's listening."
       ],
       [
-        "Brackenford feels like it could be home. Maybe.",
-        "I've been looking for work. Doesn't seem to be much around."
+        "Strange thing — Brackenford's misty hills feel safer than any sunlit city I've known.",
+        "I'm hoping to find honest work here before winter locks the valley passes."
       ],
       [
-        "Thanks for talking to me. It means more than you know."
+        "Thanks for pulling me out of my own shadows. You've been a real beacon."
       ]
     ]
   },
@@ -1311,15 +1311,15 @@ export const NPCS: Record<string, any> = {
     ],
     "lines": [
       [
-        "I'm Dennis. I look after the chickens. And stay away from my sister.",
-        "Chickens are smarter than people think."
+        "I'm Dennis. I guard the Feathercote — and keep an eye out for prowling fog-foxes and charmers.",
+        "Hens sense a Veil Moon hours before people do; they tuck in early without a peep."
       ],
       [
-        "Hey, you're alright. For a farmer.",
-        "Fill their feed boxes every day and they'll lay every day."
+        "Alright, I'll admit it — you've got sturdy hands for a newcomer.",
+        "Keep the feed bins topped off and your flock will lay even through eerie storms."
       ],
       [
-        "Juniper talks about you a lot. ...I suppose that's okay."
+        "Juniper won't stop beaming whenever your name comes up. ...Guess I trust you with her."
       ]
     ]
   },
@@ -1356,14 +1356,14 @@ export const NPCS: Record<string, any> = {
     "lines": [
       [
         "I'm Pip! I live at Highmeadow Dairy with Grandpa Abel!",
-        "Do you like cows? I like cows."
+        "Did you know cows blink at the Lantern Wisps at bedtime? They're friends!"
       ],
       [
-        "Grandpa says you work really hard!",
-        "Can I visit your farm sometime?"
+        "Grandpa says the Harvest Moon makes your pumpkins grow extra big!",
+        "Can I come count fireflies and friendly ghosts on your farm sometime?"
       ],
       [
-        "You're my best friend in the whole world!"
+        "You're my favorite grown-up in the whole misty valley!"
       ]
     ]
   },
@@ -1385,14 +1385,14 @@ export const NPCS: Record<string, any> = {
     "hates": [],
     "lines": [
       [
-        "W-welcome to the Supermarket. Please, take your time.",
-        "My wife Meena handles... most things."
+        "W-welcome to the General Store! Mind the creaky floorboard — it's not haunted, probably.",
+        "My wife Meena handles the ledger... and chases off any cheeky cellar sprites."
       ],
       [
-        "Seeds sell well this time of year. I think."
+        "Heirloom seeds fly off the shelves right before a Harvest Moon. I think."
       ],
       [
-        "You're one of our best customers. Thank you, really."
+        "You're our finest regular — my nerves always settle when you stop in. Thank you."
       ]
     ]
   },
@@ -1415,14 +1415,14 @@ export const NPCS: Record<string, any> = {
     "hates": [],
     "lines": [
       [
-        "Hmph. I'm Hilde. Bring me ore and gold and I'll make your tools sing.",
-        "Copper, Silver, Gold, Starsteel. That is the path of the craftsman."
+        "Hmph. I'm Hilde. Bring me cavern ore and gold and I'll forge steel that hums in the dark.",
+        "Copper, Silver, Gold, Starsteel — and beware the cold Fey tools sleeping under the lake."
       ],
       [
-        "You treat your tools well. Good."
+        "You keep your iron oiled and true. The old forge spirits approve."
       ],
       [
-        "You remind me of myself when I was young. Hmph."
+        "Steady grit in a misty valley — you remind me of my younger self. Hmph."
       ]
     ]
   },
@@ -1447,14 +1447,14 @@ export const NPCS: Record<string, any> = {
     "hates": [],
     "lines": [
       [
-        "Welcome to Gideon's Inn! Hungry? Lunch is always on.",
-        "Tess's a good kid. Wish she'd wear a dress once in a while."
+        "Step in out of the fog! Welcome to Gideon's Inn — the kettle and hearth are always warm.",
+        "Friday nights we trade ghost tales and warm pies by the fire. Pull up a stool!"
       ],
       [
-        "You look like you need a hot meal."
+        "You've got evening dew on your shoulders — let me ladle you something hot."
       ],
       [
-        "You're always welcome here, friend!"
+        "There's always a candle in the window and a chair by the grate for you, friend!"
       ]
     ]
   },
@@ -1477,14 +1477,14 @@ export const NPCS: Record<string, any> = {
     "hates": [],
     "lines": [
       [
-        "I'm the town doctor. Hmm. You should get more sleep.",
-        "A Mending Tonic will restore your strength in a pinch."
+        "I am Dr. Sayer, Brackenford's apothecary and physician. Hmm. Midnight farming invites chills.",
+        "Keep a Mending Tonic in your pack — cavern drafts and rain-fog sap stamina fast."
       ],
       [
-        "Your health is improving. Keep it up."
+        "Your pulse is steady as a grandfather clock. Keep tending your health alongside your fields."
       ],
       [
-        "...You're one of my more sensible patients."
+        "...In a town full of folklore cures, you remain my most sensible patient."
       ]
     ]
   },
@@ -1506,14 +1506,14 @@ export const NPCS: Record<string, any> = {
     "hates": [],
     "lines": [
       [
-        "I'm Rosalind. Welcome to our Feathercote. Chickens are 1500G.",
-        "Keep their feed boxes full and they'll give you an egg every day."
+        "Welcome to our Feathercote, dear. I'm Rosalind — our hens are 1500G and brave through any fog.",
+        "Fill their feed boxes each morning and they'll tuck warm eggs into the straw by dawn."
       ],
       [
-        "My children are a blessing. And so are chickens!"
+        "My children are my lantern-light. And a happy flock keeps the evening shadows cozy!"
       ],
       [
-        "Thank you for looking after Juniper and Dennis."
+        "Thank you for watching out for Juniper and Dennis on those twilight trails."
       ]
     ]
   },
@@ -1535,14 +1535,14 @@ export const NPCS: Record<string, any> = {
     "hates": [],
     "lines": [
       [
-        "Welcome to Highmeadow Dairy. I'm Abel. We sell fresh milk.",
-        "Pip is all I have left. She keeps me young."
+        "Welcome to Highmeadow Dairy. I'm Abel. Our pasture cows graze right through the valley mist.",
+        "Pip is my whole world. She leaves saucers of milk out for the Hearthfolk, bless her."
       ],
       [
-        "Cows need love, just like people."
+        "Gentle voices and a warm barn lantern — that's what makes fine milk and fleece."
       ],
       [
-        "You've been a good friend to Pip. Thank you."
+        "You've brought laughter back to Pip's evenings. An old dairyman won't forget that."
       ]
     ]
   },
@@ -1563,14 +1563,14 @@ export const NPCS: Record<string, any> = {
     "hates": [],
     "lines": [
       [
-        "Welcome to the church. I'm Brother Lucan. May the Wellkeeper bless you.",
-        "Confession is good for the soul."
+        "Peace in the twilight, traveler. I'm Brother Lucan of the Hollow Chapel.",
+        "Step into the candlelit booth to bless Fey iron, confess, or receive a Hearth Ward!"
       ],
       [
-        "The Wellkeeper smiles on hard workers."
+        "On Veil and Harvest Moons, I light Hearth Wards free for every farmer who stops by."
       ],
       [
-        "You have a kind heart. I can tell."
+        "Your lantern burns gentle and true. Even the belfry owls bow when you pass."
       ]
     ]
   },
@@ -1594,14 +1594,14 @@ export const NPCS: Record<string, any> = {
     "hates": [],
     "lines": [
       [
-        "I'm Silas. I draw maps of the valley. Odessa is my daughter.",
-        "The mountains are full of rare plants. Have you looked?"
+        "I'm Silas, valley cartographer and lore-keeper. Odessa is my pride and joy.",
+        "The mist-hollows hide rare fungi, moon-herbs, and old ruins — have you mapped them?"
       ],
       [
-        "Each season brings new wild herbs. Fascinating!"
+        "Every moon phase shifts which mushrooms and spirits stir in Cedar Hollow. Fascinating!"
       ],
       [
-        "You have the eyes of a true naturalist."
+        "You have the keen eye of a true field-scholar and ghost-tracker."
       ]
     ]
   },
@@ -1627,24 +1627,24 @@ export const NPCS: Record<string, any> = {
     ],
     "lines": [
       [
-        "I'm Ingrid. Carpenter. Bring lumber and gold and I'll build what you need.",
-        "A good house starts with good lumber. Chop branches and stumps."
+        "I'm Ingrid. Master carpenter. Bring cedar lumber and gold and I'll raise beams that outlast ghosts.",
+        "Good mortar keeps out autumn drafts and curious wisps alike. Chop those fallen branches!"
       ],
       [
-        "That farmhouse of yours could use some work. Just saying."
+        "Your grandfather's cottage has good bones — just needs sturdy rafters and a warm hearth."
       ],
       [
-        "You're a hard worker. I respect that."
+        "Honest sweat and square joinery. I respect a farmer who finishes what they start."
       ]
     ]
   }
 };
 
 export const SPOUSE_LINES = [
-  "Welcome home! Don't work too hard today, okay?",
-  "I'm so happy we live here together.",
-  "The farm looks wonderful. You're amazing.",
-  "Dinner will be ready when you get back!"
+  "Welcome home from the mist! I kept the hearth crackling for you.",
+  "Every evening feels like a cozy lantern-tale living here together.",
+  "Our moonlit fields look enchanting tonight. You're remarkable.",
+  "Warm supper is simmering in the pot whenever you're ready!"
 ];
 
 export interface FestivalDef { season: number; day: number; name: string; start: number; end: number; kind: string; }
@@ -2642,16 +2642,16 @@ export function fmt_hour(h: number): string {
 }
 
 export const BOOKS: string[] = [
-  "'Turnips for Beginners': Turnips grow in 4 days. Plant in 3x3 or U-shaped blocks so you can reach every crop!",
-  "'Seed Unlocks': Ship 100 each of Turnip, Potato, and Cucumber to unlock Strawberry Seeds at the Supermarket (same for Pumpkin in Summer and Spinach in Fall).",
-  "'The Craftsman's Path': Hilde upgrades all 6 tools from Copper to Starsteel—and even Heirloom once all 6 Fey Tools are Hallowed!",
-  "'Mysteries of the Two Mines': Copperseam Mine holds Copper, Silver, Gold, Starsteel, Sunbrass, Deepiron, Wellkeeper Jewels, and the Waystone on F255. The Winter Mirewater Mine holds Gems, Reed Heron Jewels, and Fey Tools on floors 29, 39, 49, 59, 69, and 79.",
-  "'Blessing Fey Tools': Lucan at the Church Confession Booth can remove or bless Fey Tools. Bless Hoe/Can 10x, equip Sickle/Hammer 10 days, or swing Rod/Axe 255 times!",
-  "'The Seven Hearthfolk': In a hut at Willow Bend, east of town, live Crumb, Drowse, Snout, Wisp, Puddle, Grumble, and Brass. Befriend them to 3 hearts with Flour or Grass to hire them or play mini-games!",
-  "'Of Livestock & Makers': Hilde builds Mayonnaise, Cheese, and Yarn Makers with Deepiron. Festival winners produce Golden, P-Type, and rare X-Type goods!",
-  "'The Wellkeeper & The Reed Heron': Throw offerings into the Wellkeeper Pond on Beacon Hill for a Heartseed, and throw 10 Cucumbers into the Lake for Reed Heron's Blue Berry (no rain fatigue!).",
-  "'TV & Saturday Shopping': Watch TV on Tuesday for cooking recipes and Saturday for TV Shopping—then order at Gideon's Inn telephone!",
-  "'Marriage & Family': See all 4 Heart Events, upgrade your house with a Big Bed, and present the Promise Ribbon at Red Heart!",
+  "'Moonlit Furrows': Turnips sprout in 4 nights. Plant in 3x3 or U-shaped beds — and watch the Harvest Moon for overnight growth surges!",
+  "'Heirloom Seed Lore': Ship 100 each of Turnip, Potato, and Cucumber to wake Strawberry Seeds at the store (likewise Pumpkin in Fall and Spinach too).",
+  "'The Ember-Smith's Path': Hilde tempers all 6 tools from Copper to Starsteel — and Heirloom silver once every Fey tool is Hallowed!",
+  "'Secrets of the Two Hollows': Copperseam Mine holds Sunbrass, Deepiron, Wellkeeper Jewels, and the Waystone on F255. Frozen Mirewater holds Gems, Reed Heron Jewels, and 6 Fey Tools on floors 29–79.",
+  "'Bell-Smoke & Fey Iron': Brother Lucan at the Hollow Chapel lifts Fey curses, blesses Hoe/Can, and lights Hearth Wards free on Veil and Harvest Moons!",
+  "'The Seven Hearthfolk': In a lantern-lit hut at Willow Bend live Crumb, Drowse, Snout, Wisp, Puddle, Grumble, and Brass. Bring Flour or wild herbs to befriend them!",
+  "'Of Lantern Wisps & Harvest Moons': After 6:00 PM, friendly Lantern Wisps drift across outdoor trails. Step close to restore Stamina and sometimes receive moonlit gifts!",
+  "'The Wellkeeper & The Reed Heron': Cast blossoms into Beacon Hill's misty pond for a Heartseed, and offer 10 Cucumbers at the dark lake for the Mystic Blue Berry!",
+  "'Spirit Radio & Midnight Catalog': Tune your TV on Tuesday for Cauldron Hour, Saturday for Midnight Catalog, or Channel 5 after 8:00 PM for Spirit Radio 4:44!",
+  "'Vows Beneath the Lanterns': Experience all 4 Heart Events, raise a Big Bed with Ingrid, and offer the Promise Ribbon at Red Heart!",
 ];
 
 export const HELP: string[] = [
@@ -3028,9 +3028,9 @@ Object.assign(NPCS, {
     likes: ["Turnip", "Potato", "Cucumber", "Egg", "Milk", "Apple", "Honey"],
     hates: ["Junk Ore", "Boot", "Empty Can", "Poisonous Mushroom", "Failed Dish"],
     lines: [
-      ["Tadaaa! I am the Wellkeeper! Toss an offering into my pond each day for blessings!"],
-      ["You work so diligently on your farm! Keep collecting the 9 Wellkeeper Jewels in the Copperseam Mine."],
-      ["You have proven yourself a true master of Brackenford! My heart is yours."],
+      ["Tadaaa! I am the Wellkeeper of the misty spring! Cast an offering into my waters each day for lunar blessings!"],
+      ["You tend your moonlit fields with rare devotion! Seek the 9 Wellkeeper Jewels deep inside Copperseam Mine."],
+      ["You have won the trust of land, cavern, and spirit alike! My ancient heart belongs to you."],
     ],
   },
   "Reed Heron": {
@@ -3045,9 +3045,9 @@ Object.assign(NPCS, {
     likes: ["Small Fish", "Medium Fish", "Large Fish"],
     hates: ["Junk Ore", "Failed Dish"],
     lines: [
-      ["...Reed Heron. (He stares at you from the lake. Try giving him a Cucumber.)"],
-      ["...Good Cucumber. Bring 10 and I will grant you the Mystic Blue Berry."],
-      ["...You hold the power of the lake. Rain will never tire you."],
+      ["...Reed Heron. (Lantern-green eyes blink from the dark reeds. Try offering a crisp Cucumber.)"],
+      ["...Crisp Cucumber. Bring ten to the misty shore and the Mystic Blue Berry is yours."],
+      ["...The cold lake remembers you. Neither storm nor shadow-rain will weary your bones."],
     ],
   },
   "Ferreira": {
@@ -3062,9 +3062,9 @@ Object.assign(NPCS, {
     likes: ["Apple", "Copper", "Silver", "Jade"],
     hates: ["Boot", "Empty Can", "Junk Ore"],
     lines: [
-      ["Hehehe! Welcome, my friend! I am Ferreira, purveyor of rare seeds and exotic treasures!"],
-      ["Looking for Cabbage, Pineapple, or Green Pepper seeds? Or perhaps a Frisbee for your dog?"],
-      ["For a discerning customer like you, I even have a Jewel of Truth and a Record Player!"],
+      ["Hehehe! Step close to my lantern-cart! I am Ferreira, merchant of rare seeds and curious oddities!"],
+      ["Seeking elusive Cabbage, Pineapple, or Pepper seeds? Or an antique Frisbee for your hound?"],
+      ["For a connoisseur of valley mysteries, I even guard a Jewel of Truth and a haunted-sounding Record Player!"],
     ],
   },
   "Nico": {
@@ -3079,9 +3079,9 @@ Object.assign(NPCS, {
     likes: ["Egg", "Tomato", "Onion", "Pumpkin"],
     hates: ["Turnip", "Sweet Potato", "Junk Ore"],
     lines: [
-      ["Hey! Nothing beats the ocean breeze in summer. Come grab a bite at my shack!"],
-      ["The guys in town think I'm a slacker, but you actually treat me like a friend."],
-      ["Maybe I don't have to leave Brackenford after summer... if I'm here with you."],
+      ["Hey! Nothing beats salty sea-mist and a crackling beach brazier. Grab a skewer at my shack!"],
+      ["Folks up in town whisper that I'm a ghost who vanishes every autumn, but you actually pull up a chair."],
+      ["Maybe I don't need to sail away when the fog rolls in... not if you're waiting on shore."],
     ],
   },
   "Corin": {
@@ -3096,9 +3096,9 @@ Object.assign(NPCS, {
     likes: ["Eggplant", "Cheese Fondue", "Tomato", "Spinach"],
     hates: ["Junk Ore", "Failed Dish"],
     lines: [
-      ["Welcome to Thornvale Vineyard! Our vines soak up the sunshine off Beacon Hill."],
-      ["Come fall, we always need extra hands for the grape harvest."],
-      ["Here's to a fine vintage and a fine neighbour!"],
+      ["Welcome to Thornvale Vineyard! Our deep cellar casks rest cool beneath the twilight pines."],
+      ["When autumn mist settles on the trellises, we'll need sturdy hands for the dusk grape harvest."],
+      ["Raise a dark-ruby glass to a fine vintage and an even finer neighbor!"],
     ],
   },
   "Elspeth": {
@@ -3113,9 +3113,9 @@ Object.assign(NPCS, {
     likes: ["Milk", "Duskbell Flower", "Tomato", "Carrot"],
     hates: ["Failed Dish", "Junk Ore"],
     lines: [
-      ["Oh, hello dear! Have you met my husband Corin? Once I start talking I never stop,aha!"],
-      ["Our daughter Thornvale moved to the city, you know. Working alongside Felix really cheered Corin up!"],
-      ["You're always welcome at the winery—and at Rose Plaza for our daily chat!"],
+      ["Oh, hello dear! Have you met my Corin? Get me started on old Brackenford folklore and I'll talk till midnight!"],
+      ["Our daughter moved away to the bright city, so having Felix help around the twilight cellar really lifted Corin's heart."],
+      ["You're always welcome in our candlelit tasting room — and at the square for tea!"],
     ],
   },
   "Otto": {
@@ -3130,9 +3130,9 @@ Object.assign(NPCS, {
     likes: ["Small Fish", "Medium Fish", "Egg", "Apple"],
     hates: ["Poisonous Mushroom", "Junk Ore"],
     lines: [
-      ["Hey there! I pick up everything from your shipping bin at 5:00 PM sharp every day."],
-      ["Have you tried ocean fishing off Brackenford Beach? My old Fishing Rod still has plenty of luck in it!"],
-      ["Your farm's shipments keep getting bigger! Your grandfather would be proud."],
+      ["Hey there! My lantern-wagon rolls by your shipping bin at 5:00 PM sharp — rain, fog, or Harvest Moon."],
+      ["Cast a line off Brackenford Beach after twilight! My old rod still hooks silver shadows."],
+      ["Your crates are heavier every dusk! Your grandfather's old farm is alive again."],
     ],
   },
   "Wes": {
@@ -3147,9 +3147,9 @@ Object.assign(NPCS, {
     likes: ["Potato", "Egg", "Honey", "Apple", "Bread"],
     hates: ["Poisonous Mushroom", "Redroot"],
     lines: [
-      ["Good day! Keeping the peace and delivering the mail in Brackenford is my duty!"],
-      ["Everything's peaceful today... well, except when Ferreira tries peddling strange apples."],
-      ["If I ever work up the courage to write a letter to Thornvale in the city, I hope it turns out well."],
+      ["Good day! Patrolling the lantern-posts and delivering Brackenford's letters is my solemn duty!"],
+      ["All quiet on the beat — aside from a few playful Lantern Wisps trailing my mailbag after 6:00 PM."],
+      ["If I ever seal a letter to Thornvale by candlelight, I hope my handwriting doesn't shake."],
     ],
   },
   "Curator": {
@@ -3164,9 +3164,9 @@ Object.assign(NPCS, {
     likes: ["Copper", "Silver", "Gold", "Starsteel", "Medicinal Herb"],
     hates: ["Junk Ore", "Boot", "Empty Can"],
     lines: [
-      ["Welcome to the Brackenford Museum. Bring me a fish, ore, forage or crop and I'll add it to the collection."],
-      ["Every donation helps us rebuild the old exhibits. Milestones earn a small reward from the town fund."],
-      ["The collection is looking better every season. Thank you for helping us remember Brackenford's natural history."],
+      ["Welcome to the Brackenford Curio Museum. Bring me an odd fish, cavern ore, relic, or harvest and I'll label it by candlelight."],
+      ["Every donated curiosity restores a forgotten chapter of our hollow's history — and earns a stipend from the town chest."],
+      ["The velvet cases shimmer like a secret archive now. Thank you for keeping Brackenford's memory alive."],
     ],
   },
 });
@@ -3232,67 +3232,67 @@ export const SPRITES: SpriteDef[] = [
 ];
 
 export const TV_SHOPPING_ITEMS: [string, number, string][] = [
-  ["Clock", 2000, "Displays exact time in your farmhouse."],
-  ["Mirror", 1000, "Check your appearance and stamina state."],
-  ["Refrigerator", 2500, "Stores food and cooking ingredients."],
-  ["Cabinet", 2500, "Stores ores, gems, and unlocks the Gem of Truth."],
-  ["Knife", 1500, "Kitchen utensil for salads, sashimi, and sushi."],
-  ["Frying Pan", 1200, "Kitchen utensil for stir-fries, omelets, and pancakes."],
-  ["Pot", 1000, "Kitchen utensil for stews, curries, and teas."],
-  ["Mixer", 1200, "Kitchen utensil for juices and XL medicines."],
-  ["Whisk", 500, "Kitchen utensil for ice cream and batters."],
-  ["Rolling Pin", 750, "Kitchen utensil for noodles and pastries."],
-  ["Oven", 2500, "Kitchen utensil for cakes, cookies, pizza, and pies."],
-  ["Seasoning Set", 2500, "Sugar, Salt, Vinegar, Soy Sauce, and Miso for recipes."],
-  ["Rug", 5000, "A plush carpet for your farmhouse floor."],
-  ["Heartseed", 10000, "Increases your maximum Stamina by +10!"],
+  ["Clock", 2000, "A moon-dial pendulum clock that ticks softly in your farmhouse."],
+  ["Mirror", 1000, "An antique silvered glass that reveals your look and lingering fatigue."],
+  ["Refrigerator", 2500, "A cool cellar icebox for harvests and midnight cooking ingredients."],
+  ["Cabinet", 2500, "A cedar curio chest for cavern gems — and whispers of the Gem of Truth."],
+  ["Knife", 1500, "Silver-honed blade for crisp salads, sashimi, and sushi."],
+  ["Frying Pan", 1200, "Heavy black-iron skillet for stir-fries, omelets, and griddle cakes."],
+  ["Pot", 1000, "Cast-iron hearth cauldron for stews, curries, and spiced teas."],
+  ["Mixer", 1200, "Brass apothecary grinder for juices and potent XL elixirs."],
+  ["Whisk", 500, "Copper whisk for velvet batters and sweet midnight treats."],
+  ["Rolling Pin", 750, "Turned ashwood pin for hearth noodles and flaky autumn crusts."],
+  ["Oven", 2500, "Brick hearth oven for pumpkin pies, spiced cakes, and warm loaves."],
+  ["Seasoning Set", 2500, "Apothecary jars of Sugar, Salt, Vinegar, Soy Sauce, and Miso."],
+  ["Rug", 5000, "A woven harvest-moon hearth rug that softens winter chills."],
+  ["Heartseed", 10000, "A luminous hollow-berry that raises your max Stamina by +10!"],
 ];
 
 export const HEART_EVENTS: Record<string, [string, string, string, string]> = {
   "Odessa": [
-    "Black Heart Event: Odessa drops a stack of botany books in the Library. You help her gather them, and she shyly thanks you.",
-    "Purple Heart Event: Odessa asks your opinion on the rough draft of her novel about a brave farmer and a forest spirit.",
-    "Blue Heart Event: On Beacon Hill, Odessa gifts you a pressed bookmark and confesses you inspired her story's hero.",
-    "Yellow Heart Event: Silas and Clara invite you to dinner; Odessa beams when you praise her homemade vegetable stew.",
+    "Black Heart Event: Odessa topples a stack of folklore tomes in the candlelit Library. You gather them together, and she blushes behind her spectacles.",
+    "Purple Heart Event: Odessa shares her manuscript by tallow-light — a gothic tale of a lantern-farmer and a shy forest spirit.",
+    "Blue Heart Event: On misty Beacon Hill, Odessa gives you a pressed Duskbell bookmark and confesses you inspired her story's hero.",
+    "Yellow Heart Event: Silas invites you to candlelit supper; Odessa beams as you praise her spiced autumn vegetable stew.",
   ],
   "Priya": [
-    "Black Heart Event: At the Supermarket, Priya gives you a bag of Grass Seeds on the house to help get your farm started.",
-    "Purple Heart Event: Priya asks you to help pick betweenMoondrop and Rosecap flower seeds for Meena's garden.",
-    "Blue Heart Event: At Thornvale Vineyard, Corin gifts Priya a bottle of wine brewed the year she was born—and she shares a glass with you.",
-    "Yellow Heart Event: Priya cooks you her signature dish; even though it's a little burnt, eating it with a smile wins her heart.",
+    "Black Heart Event: At the General Store, Priya slips you a complimentary pouch of Grass Seeds so your dark pasture won't stay bare.",
+    "Purple Heart Event: Priya asks you to help choose between Duskbell and Rosecap seeds for her mother's twilight border garden.",
+    "Blue Heart Event: In Thornvale's dim cellar, Corin unseals a vintage pressed the year Priya was born — and she clinks glasses with you.",
+    "Yellow Heart Event: Priya cooks her proudest hearth-dish; it's slightly scorched around the edges, yet eating every bite wins her smile.",
   ],
   "Juniper": [
-    "Black Heart Event: Juniper chases an escaped hen outside the Feathercote; you catch it gently for her.",
-    "Purple Heart Event: Juniper asks if you'd like to give her a tour of your farm—she loves seeing your crops and animals!",
-    "Blue Heart Event: By the Hot Spring, Juniper gives you a keepsake Mud Ball she made and promises to always cheer you on.",
-    "Yellow Heart Event: Rosalind and Dennis invite you for lunch, and Juniper proudly serves her homemade omelet.",
+    "Black Heart Event: A speckled hen flutters into the evening mist outside the Feathercote; you scoop it gently back into Juniper's arms.",
+    "Purple Heart Event: Juniper asks for a twilight tour of your homestead — she's enchanted by your lantern-lit rows and friendly beasts!",
+    "Blue Heart Event: Beside the steaming Hot Spring, Juniper hands you a lucky clay charm she shaped and vows to always cheer you on.",
+    "Yellow Heart Event: Rosalind and Dennis invite you in out of the fog, and Juniper proudly serves her golden herb omelet.",
   ],
   "Margit": [
-    "Black Heart Event: Toby scrapes his knee outside the Clinic; you help Margit calm him down while she bandages it.",
-    "Purple Heart Event: Margit asks for your encouragement as she studies late to become a better nurse alongside Dr. Sayer.",
-    "Blue Heart Event: On her day off, Margit brings you homemade sandwiches to test if they're nutritious enough for hard-working farmers.",
-    "Yellow Heart Event: At Brackenford Beach, Margit opens up about her grandmother Edith and how much your kindness means to her.",
+    "Black Heart Event: Toby scrapes his knee chasing shadows past the Apothecary; you steady him while Margit wraps his bandage.",
+    "Purple Heart Event: Margit asks for quiet encouragement as she studies herbal tinctures late into the night alongside Dr. Sayer.",
+    "Blue Heart Event: On her afternoon off, Margit brings warm wrapped sandwiches to make sure Brackenford's hardest worker eats properly.",
+    "Yellow Heart Event: Along the misty beach, Margit speaks softly of her grandmother Edith and how much your steady kindness anchors her.",
   ],
   "Tess": [
-    "Black Heart Event: At Gideon's Inn, Tess serves you a huge complimentary meal to see if you have a healthy appetite!",
-    "Purple Heart Event: Tess tries cleaning the upper rooms of the Inn and tumbles into your arms, blushing furiously.",
-    "Blue Heart Event: Tess gives you a cherished broken Music Box that belonged to her mother, trusting you with it.",
-    "Yellow Heart Event: Gideon pulls you aside at the Inn and admits he'd be proud if someone as hardworking as you looked after Tess.",
+    "Black Heart Event: At Gideon's Inn, Tess slides a steaming cauldron-sized platter across the oak table to test your farmer's appetite!",
+    "Purple Heart Event: Dusting the creaky upper rafters of the Inn, Tess slips off a stool straight into your arms, blushing bright as embers.",
+    "Blue Heart Event: Tess entrusts you with her mother's antique clockwork Music Box — its lullaby still chimes softly in the dark.",
+    "Yellow Heart Event: Gideon leans over the hearth and quietly admits he'd sleep easy knowing someone steadfast as you looked after Tess.",
   ],
   "Wellkeeper": [
-    "Black Heart Event: The Wellkeeper rises from the waterfall in a cascade of light to applaud your first 10 offerings.",
-    "Purple Heart Event: She tests your knowledge of Brackenford's crops and animals, laughing delightedly at your answers.",
-    "Blue Heart Event: She blesses your fields with golden light and gifts you a rare Frostwort from the heavens.",
-    "Yellow Heart Event: She reveals that only a true master of the land, mines, and waters may win her hand in marriage.",
+    "Black Heart Event: The Wellkeeper rises from the moonlit waterfall in rings of cyan mist to applaud your first 10 offerings.",
+    "Purple Heart Event: She tests your lore of Brackenford's crops, moons, and creatures, laughing like wind-chimes at your answers.",
+    "Blue Heart Event: She bathes your boots in silver starlight and gifts you a luminous Frostwort plucked from the mist.",
+    "Yellow Heart Event: She whispers that only a true keeper of furrow, cavern, and lantern-tide may claim her hand in marriage.",
   ],
 };
 
 export const RIVAL_PAIRS: [string, string, string][] = [
-  ["Odessa", "Rowan", "Rowan spends his afternoons reading quietly in Odessa's library, bonding over craftsmanship and stories."],
-  ["Priya", "Dennis", "Dennis and Priya reminisce by the stream about growing up together in Brackenford."],
-  ["Juniper", "Nico", "Juniper visits Nico's seaside shack, fascinated by his stories of life beyond Brackenford."],
-  ["Margit", "Dr. Sayer", "Dr. Sayer praises Margit's dedication at the Clinic and admits she couldn't run it without her."],
-  ["Tess", "Felix", "Tess brings Felix a warm lunch from Gideon's Inn and encourages him to make Brackenford his home."],
+  ["Odessa", "Rowan", "Rowan lingers in Odessa's candlelit library after forging, trading old metalcraft lore for quiet chapters."],
+  ["Priya", "Dennis", "Dennis and Priya trade childhood ghost stories beside the misty stream where they grew up."],
+  ["Juniper", "Nico", "Juniper visits Nico's brazier-lit beach shack, enchanted by his tales of green-lantern ships beyond the cape."],
+  ["Margit", "Dr. Sayer", "Dr. Sayer commends Margit's steady hand with midnight tinctures and admits the clinic would falter without her."],
+  ["Tess", "Felix", "Tess carries a steaming lantern-lunch out to Felix and coaxes him to trade the road for Brackenford's hearth."],
 ];
 
 
@@ -3449,11 +3449,11 @@ export const FISH_POCKET_WEIGHT = 2;
 
 /** Skyline Ridge lookout: what tomorrow's weather looks like from the top. */
 export const LOOKOUT_VIEW: Record<string, string> = {
-  Sunny: "The sky is clear all the way to the sea. Tomorrow looks fine.",
-  Rain: "Grey cloud is banking up over the sea. It will rain tomorrow.",
-  Typhoon: "A dark wall of cloud is wheeling in off the sea. A storm is coming tomorrow!",
-  Snow: "Heavy snow clouds sit on the far hills. Expect snow tomorrow.",
-  Blizzard: "The far peaks have vanished into white. A blizzard is coming tomorrow!",
+  Sunny: "Mist curls thin in the hollow while the horizon gleams clear to the sea. Tomorrow looks fair.",
+  Rain: "Low slate clouds gather like cloaks above the cape. Expect rain tomorrow.",
+  Typhoon: "A towering wall of violet storm-cloud wheels in off the sea — a fierce gale comes tomorrow!",
+  Snow: "Pale winter fog settles heavy across the cedar peaks. Expect snow tomorrow.",
+  Blizzard: "The far ridges have vanished into howling white — a blizzard sweeps the hollow tomorrow!",
 };
 /** The lookout's once-a-day lift. */
 export const LOOKOUT_STAMINA = 30;
@@ -3476,17 +3476,17 @@ export const STAR_GEMS = ['Moon Stone', 'Sand Rose', 'Topaz', 'Ruby', 'Emerald',
 
 /** Lighthouse Point: the old keeper's log, read one page a day at the sign. */
 export const LIGHTHOUSE_INTRO =
-  "Lighthouse Point — The keeper left years ago, but the light still turns on stormy nights. A weathered logbook hangs on a nail under the sign.";
+  "Lighthouse Point — The keeper vanished into a winter fog years ago, yet the green-rimmed lantern still turns on stormy nights. A salt-stained logbook hangs under the sign.";
 export const LIGHTHOUSE_LOG: string[] = [
-  "First night. I lit the lamp at dusk, and a little green boat with a white stripe came round the Point and blinked its lantern twice. Thank you, I think it meant.",
-  "Every storm since, the green boat comes back: two blinks, then gone. I have started leaving a lantern on the rocks for it, in case its own goes out.",
-  "I asked down at the harbour. Nobody in the valley owns a green boat with a white stripe. The oldest net-mender says nobody ever did.",
-  "My last night here. I have rigged the lamp to light itself whenever a storm comes in. If you ever see two blinks out at sea, blink back for me.",
+  "First night. I lit the beacon at dusk, and a silent green skiff with a pale stripe glided round the Point and blinked its lantern twice. Thank you, I think it meant.",
+  "Every gale since, the phantom skiff returns: two emerald blinks through the spray, then gone. I leave an extra tallow lantern on the rocks in case its wick fails.",
+  "I asked down at the harbor. Nobody in Brackenford owns a green boat with a white stripe. The oldest net-mender whispered nobody ever did — at least not in living memory.",
+  "My final night here. I rigged the clockwork lamp to wake itself whenever storm-clouds gather. If you ever spy two sea-green blinks on the dark tide, blink back for me.",
 ];
 
 /** What you see in a Lighthouse Point tide pool. */
 export const TIDE_POOL_TEXT =
-  "A tide pool among the rocks. Tiny crabs scuttle under the weed, and a red anemone opens and closes like a slow heartbeat.";
+  "A glassy dark tide pool among the sea-rocks. Pale crabs tiptoe under kelp fronds, and a crimson anemone pulses slowly like a sunken lantern.";
 
 /** A Friday-evening scene at Gideon's Inn (task 01). */
 export interface InnScene {
@@ -3512,119 +3512,119 @@ export const INN_CARDS_POT = 100;
 export const INN_SCENES: InnScene[] = [
   {
     id: 'cards',
-    title: 'Cards at the corner table',
+    title: 'Candlelit cards at the corner table',
     cast: ['Gideon', 'Ingrid', 'Corin'],
     listen: [
-      ['Ingrid', 'Three of a kind. Read it and weep, Gideon.'],
-      ['Gideon', "That's the third Friday running. I'm checking that deck for sawdust."],
-      ['Corin', 'Deal me in again. A winemaker knows a hand improves with patience.'],
+      ['Ingrid', 'Three moons of a kind. Read it and weep, Gideon.'],
+      ['Gideon', "That's three Veil-Moon Fridays running. I'm checking those cards for cedar-charm dust."],
+      ['Corin', 'Deal me in again. A cellar-keeper knows patience outlasts any omen.'],
     ],
-    join: 'Take the empty chair',
+    join: 'Take the empty lantern-lit chair',
     joined: [
-      ['Gideon', 'Pull up a chair. House rules: no betting the farm, just the pot.'],
+      ['Gideon', 'Pull up a stool. House rules: no betting the homestead, just tonight’s silver pot.'],
     ],
   },
   {
     id: 'recipes',
-    title: 'Recipe swap by the stove',
+    title: 'Cauldron swap by the hearth',
     cast: ['Tess', 'Elspeth', 'Rosalind'],
     listen: [
-      ['Elspeth', 'A spoon of grape must in the stew. Corin swears he can taste it, he cannot.'],
-      ['Rosalind', 'I fold a little honey into my bread dough. The crust browns like autumn leaves.'],
-      ['Tess', "Dad says recipes are for writing down. Mine are for changing every time."],
+      ['Elspeth', 'A splash of twilight grape must in the stew. Corin swears he catches the ghost of it — he cannot.'],
+      ['Rosalind', 'Fold duskbell honey into your bread dough; the crust browns like October lanterns.'],
+      ['Tess', "Dad says recipes belong in dusty ledgers. Mine change every time the wind rattles the flue!"],
     ],
-    join: 'Trade a recipe from the farm',
+    join: 'Trade a farm recipe by the stove',
     joined: [
-      ['Tess', 'Ooh, roasted with the skins on? I am trying that tomorrow. Here, take a plate of mine.'],
+      ['Tess', 'Ooh, roasted with autumn herbs and skins on? I am trying that tomorrow. Take a warm plate home!'],
     ],
   },
   {
     id: 'story',
-    title: "Abel's harvest story",
+    title: "Abel's lantern-flood tale",
     cast: ['Abel', 'Hilde'],
     listen: [
-      ['Abel', 'The year the valley flooded, we carried the seed sacks up to the mine road on our backs.'],
-      ['Hilde', 'Hmph. And I forged the hinges for the new barn doors that winter. Still swinging.'],
-      ['Abel', 'Every field you see started with somebody stubborn. Remember that.'],
+      ['Abel', 'The autumn the river mist swallowed the valley, we hauled seed sacks up to the mine road by tallow-light.'],
+      ['Hilde', 'Hmph. And I hammered the iron barn hinges through that whole dark gale. Still swinging true.'],
+      ['Abel', 'Every furrow in Brackenford started with somebody stubborn enough to outlast the fog.'],
     ],
-    join: 'Ask what the valley was like',
+    join: 'Ask what old Brackenford was like',
     joined: [
-      ['Abel', 'Before the town road, the only way in was the river trail. My father fished the bend every dawn.'],
-      ['Hilde', 'The old folk said the deep mine floors were warmer then. Bring me what you find down there.'],
+      ['Abel', 'Before the town road, folk crossed Willow Bend by lantern-ferry. My father swore wisps guided the oar.'],
+      ['Hilde', 'Old miners said the deep shafts hummed warmer back then. Bring me whatever glints down there.'],
     ],
   },
   {
     id: 'ghost_story',
-    title: 'Ghost story by the fireplace',
+    title: 'Ghost stories by the roaring hearth',
     cast: ['Gideon', 'Ingrid', 'Corin'],
     listen: [
-      ['Ingrid', "They say the old forge at Ironwood is haunted by a smith who vanished in the winter of '82."],
-      ['Gideon', 'Hmph. And yet the cold never bothered me anyway.'],
-      ['Corin', "I've felt a draft even on calm nights. Maybe the wind brings whispers."],
+      ['Ingrid', "Folks swear the old Ironwood forge still rings on Veil Moons with a phantom smith's hammer."],
+      ['Gideon', 'Hmph. As long as he wipes his boots before stepping into my Inn, he can warm by my fire.'],
+      ['Corin', "I've caught cedar-smoke in the cellar on dead-calm nights. Maybe old friends still check the casks."],
     ],
-    join: 'Share a ghostly memory',
+    join: 'Share a lantern-lit ghost tale',
     joined: [
-      ['Gideon', 'I once heard a knock at the inn door at midnight. Turned out to be the wind.'],
+      ['Gideon', 'Once heard three polite knocks at midnight — opened the latch and found only a glowing duskbell on the step.'],
     ],
   },
   {
     id: 'spring_herbs',
-    title: 'Botanical debate by the window',
+    title: 'Apothecary debate by the leaded glass',
     cast: ['Silas', 'Odessa', 'Dr. Sayer'],
     listen: [
-      ['Silas', 'Wild spring sprouts carry twice the aroma if you pick them before the dew dries!'],
-      ['Dr. Sayer', 'Statistically, Silas, the mineral content is identical — though the walk at dawn is good medicine.'],
-      ['Odessa', 'I press one from every ridge trail into the library ledger so we never forget which year bloomed early.'],
+      ['Silas', 'Wild spring herbs hold twice their midnight scent if plucked before the mist burns off!'],
+      ['Dr. Sayer', 'Empirically, Silas, the chemistry is identical — though a quiet twilight walk does wonders for the pulse.'],
+      ['Odessa', 'I press one blossom from every moon-cycle into the library grimoire so we never lose a season.'],
     ],
-    join: 'Share what is blooming on your farm',
+    join: 'Share what is blooming in your loam',
     joined: [
-      ['Silas', 'Aha! Plant flowers beside a Bee House and the whole meadow tastes like spring!'],
-      ['Dr. Sayer', 'Take a cup of herbal tonic on the house — good farmers deserve good rest.'],
+      ['Silas', 'Aha! Plant duskbell beside your Bee House and the whole meadow tastes like moonlit spring!'],
+      ['Dr. Sayer', 'Accept a warm herbal draught on the house — steady farmers deserve sound sleep.'],
     ],
   },
   {
     id: 'summer_cider',
-    title: 'Cider & sea shanties on the hearth',
+    title: 'Spiced cider & phantom sea shanties',
     cast: ['Corin', 'Elspeth', 'Nico', 'Felix'],
     listen: [
-      ['Nico', 'Back by the southern tide, we sang while mending nets — kept the hands moving steady.'],
-      ['Corin', 'Pour another round of cold grape cider, Elspeth! That tune deserves a chorus!'],
-      ['Felix', 'I never pictured myself singing in a tavern, yet here I am tapping my boot.'],
+      ['Nico', 'Down the foggy coast we sang shanties while knotting nets — keeps the sea-ghosts tapping along.'],
+      ['Corin', 'Pour another round of cool blackberry cider, Elspeth! That chorus deserves a second lantern!'],
+      ['Felix', 'Never pictured myself humming ghost-shanties in a hollow tavern, yet here my boot goes.'],
     ],
     join: 'Clap along and raise a mug',
     joined: [
-      ['Elspeth', 'That is the spirit! Brackenford sounds brightest when the whole table joins in.'],
-      ['Nico', 'Next clear afternoon, cast off the pier — I swear the fish bite better after a good song!'],
+      ['Elspeth', 'That is the spirit! Brackenford feels warmest when the whole hearth joins the refrain.'],
+      ['Nico', 'Cast off the pier at dusk tomorrow — the tide-shadows bite twice as bold after a good song!'],
     ],
   },
   {
     id: 'fall_bakeoff',
-    title: 'Autumn pie-crust council',
+    title: 'Harvest-moon pie-crust council',
     cast: ['Tess', 'Rosalind', 'Juniper'],
     listen: [
-      ['Juniper', 'Cold butter, fast hands, and a fresh orchard pear — nothing beats a flaky crust.'],
-      ['Rosalind', 'Try brushing the rim with Rosecap Honey before it goes in the oven!'],
-      ['Tess', 'Wait until Dad smells this — he will try to put it on the Inn menu by tomorrow noon!'],
+      ['Juniper', 'Chilled butter, nimble hands, and spiced orchard pear — that is the secret to a whisper-light crust.'],
+      ['Rosalind', 'Brush the crimped rim with Duskbell Honey before sliding it into the hearth-oven!'],
+      ['Tess', 'Wait until Dad smells roasted pumpkin and clove — he will carve it before the lanterns are lit!'],
     ],
     join: 'Taste-test the warm slices',
     joined: [
-      ['Tess', 'Official judge verdict? Ha — look at that grin! Take a slice home for the morning.'],
-      ['Juniper', 'You always know good farm ingredients when you taste them.'],
+      ['Tess', 'Official judge verdict? Ha — look at that grin! Wrap a warm wedge for tomorrow’s dawn.'],
+      ['Juniper', 'You can always tell moon-tended farm ingredients by the very first bite.'],
     ],
   },
   {
     id: 'winter_forge',
-    title: 'Sparks & stories over hot stew',
+    title: 'Anvil sparks & deep-cavern lore',
     cast: ['Rowan', 'Hilde', 'Gideon'],
     listen: [
-      ['Rowan', 'Cracked three geodes before noon today — one had a Star Shard glowing right through the crust.'],
-      ['Hilde', 'Good hammer swing, boy. Never rush the stone; let the vein tell you where it wants to split.'],
-      ['Gideon', 'Save your elbows for the soup spoon, you two. Winter nights are long enough without cold bowls.'],
+      ['Rowan', 'Cracked three shadowed geodes before dusk — one held a Star Shard humming like a tiny lantern.'],
+      ['Hilde', 'Clean strike, lad. Never force dark stone; listen until the seam whispers where to split.'],
+      ['Gideon', 'Save your elbows for the cauldron-spoon, you two. Winter nights are far too spooky for cold stew.'],
     ],
-    join: 'Ask about the deep mine veins',
+    join: 'Ask about the haunted mine depths',
     joined: [
-      ['Rowan', 'Bring any Geodes you find down there to the forge — 25G and I will crack them clean open!'],
-      ['Hilde', 'Watch your footing for pitfall shafts, farmer. Fast way down, hard on the knees!'],
+      ['Rowan', 'Haul any Geodes you find straight to the forge — 25G and I will crack them clean under the hood!'],
+      ['Hilde', 'Watch for hollow pitfall cracks down deep, farmer. Quick drop into shadow, rough on the knees!'],
     ],
   },
 ];
@@ -3839,16 +3839,16 @@ export const DOG_CLUE_AFF = 30;
  */
 export const MILESTONE_LINES = {
   /** Otto, after your first shipment ({item}: what you have shipped most of). */
-  first_shipment: "I still remember the first crate I picked up from your bin. {item}, wasn't it? You've come a long way since.",
+  first_shipment: "Still remember the first lantern-lit crate I hauled from your bin. {item}, wasn't it? You've woken this whole hollow back up.",
   /** The curator, once per museum case you complete. */
-  museum_case: 'The {case} case is complete, thanks to you. Visitors stop and read every label. I wrote your name on the card.',
+  museum_case: 'The {case} case is complete, thanks to you. Guests linger by candlelight reading every card—I inked your name on the brass plaque.',
   /** Neighbours who notice the footbridge you helped rebuild at Willow Bend. */
   footbridge: {
-    Juniper: 'I walked over the new footbridge at Willow Bend yesterday! Mom says you brought half the materials.',
-    Dennis: "That footbridge you and Ingrid put up is solid. I'd have built the rail a little higher, mind you.",
-    Tess: 'Dad says the Willow Bend crowd come in for lunch now that the footbridge is back. Thanks for that!',
-    Odessa: 'I read on the new footbridge at Willow Bend most mornings. The river sounds different from up there.',
-    Margit: "Grandma can cross at Willow Bend again with the footbridge fixed. She asked me to say thank you.",
+    Juniper: 'I crossed the new Willow Bend footbridge at twilight yesterday! Even the river wisps seem to like it.',
+    Dennis: "That footbridge you and Ingrid raised is sturdy as oak. Keeps boots dry above the mist, too.",
+    Tess: 'Dad says folks from Willow Bend stroll in for hot stew every evening now that the footbridge is back!',
+    Odessa: 'I read on the new Willow Bend footbridge at dusk. The dark river hums a gentler tune from up there.',
+    Margit: "Grandma can cross at Willow Bend again without fearing the slippery stones. She sends her warmest thanks.",
   } as Record<string, string>,
 };
 
@@ -3878,26 +3878,26 @@ export const SEATS: Record<string, { map: string; x: number; y: number; title: s
     x: 22,
     y: 6,
     title: 'Town Green bench',
-    sunset: 'The pond turns to copper and the carp rise for the last flies of the day. Market Cross goes quiet behind you.',
-    rain: 'A soft rain stipples the pond. The flowers lean in, and the town smells of wet stone and blossom.',
-    friend: { npc: 'Odessa', weekday: 4, line: 'Odessa sits down with a book she is not reading. "Fridays, I come here to watch the light go. You too?"' },
+    sunset: 'Lantern-amber spills over the pond as carp break the dark glass. Market Cross settles into cozy twilight hush.',
+    rain: 'Soft rain rings the pond like tiny silver bells. The mist smells of wet moss, woodsmoke, and duskbell.',
+    friend: { npc: 'Odessa', weekday: 4, line: 'Odessa sits beside you with a closed ghost-tale in her lap. "Fridays I watch the lanterns wake one by one. You too?"' },
   },
   porch: {
     map: 'farm',
     x: 9,
     y: 6,
     title: 'Porch bench',
-    sunset: 'The field goes gold, then blue. Somewhere past the barn a cow lows, and the first stars come out over the hills.',
-    rain: 'Rain drums on the porch roof and runs off the eaves. The crops will drink well tonight.',
+    sunset: 'Your furrows turn amber, then indigo. Somewhere beyond the cedar fence a barn owl calls and the first wisps blink awake.',
+    rain: 'Rain drums softly on the cedar eaves while your porch lantern hums. The moonlit soil drinks deep tonight.',
   },
   lookout: {
     map: 'ridge',
     x: -1,
     y: -1,
     title: 'Skyline Ridge lookout',
-    sunset: 'The sun drops into the sea and the whole valley goes gold, then violet.',
-    rain: 'A light rain blows across the ridge in long grey veils, and the valley below goes soft and quiet.',
-    friend: { npc: 'Felix', weekday: 6, line: 'Felix is already here, sitting on a rock. "Sundays I climb up and think about where I have been. It is good to have company."' },
+    sunset: 'The sun sinks behind the lighthouse cape and the whole hollow turns copper, then haunted violet.',
+    rain: 'Long silver veils of rain drift across the pine ridge while Brackenford’s windows glow like scattered embers below.',
+    friend: { npc: 'Felix', weekday: 6, line: 'Felix sits quietly on a mossy boulder. "Sundays I climb up here to watch the valley lanterns come on. Good to share the fog with someone."' },
   },
 };
 /** Stamina from a good sit, once a day per seat. */
@@ -3953,24 +3953,24 @@ export interface FavorDef {
 export const FAVORS: Record<string, FavorDef> = {
   Dennis: {
     kind: 'feed',
-    offer: "I'm up before the roosters anyway. Want me to feed your chickens tomorrow morning? Bring my own feed and everything.",
+    offer: "I'm up before the mist lifts anyway. Want me to feed your hens tomorrow at dawn? I'll bring my own grain.",
     plan: 'Dennis feeds your chickens',
-    done: 'Dennis came by at dawn and fed your chickens, as he promised.',
-    memory: 'Dennis fed your chickens one morning, with his own feed.',
+    done: 'Dennis slipped through the dawn mist and fed your chickens, just as promised.',
+    memory: 'Dennis came through the early fog to feed your chickens with his own grain.',
   },
   Felix: {
     kind: 'water',
-    offer: "I have nowhere to be tomorrow morning. I could water your field for you... if that would help.",
+    offer: "I'm awake early watching the dew settle. Mind if I water your furrows tomorrow morning?",
     plan: 'Felix waters your field',
-    done: 'Felix came by early and watered your field, as he said he would.',
-    memory: 'Felix watered your field one morning, just to help.',
+    done: 'Felix arrived by lantern-dawn and watered your furrows quietly before sunrise.',
+    memory: 'Felix watered your moonlit field one early morning, just to help.',
   },
   Odessa: {
     kind: 'hours',
-    offer: "I'm writing out the shop hours for the library board. Shall I copy tomorrow's out for you too?",
+    offer: "I'm inking tomorrow's shop hours for the library lantern-board. Shall I copy a note for your porch too?",
     plan: "Odessa leaves a note of the day's shop hours",
-    done: "Odessa left a note on your door with today's shop hours (see Today's Plan).",
-    memory: "Odessa wrote out a day's shop hours for you in her neat hand.",
+    done: "Odessa tucked a neat note of today's shop hours under your porch lantern (see Today's Plan).",
+    memory: "Odessa penned out a day's shop hours for you in her neat midnight ink.",
   },
 };
 /** Friendship a neighbor needs before offering a favor, and the hours of a "free afternoon". */
@@ -3995,9 +3995,9 @@ export const FAVOR_SHOPS = ['supermarket', 'blacksmith', 'poultry', 'carpenter',
  */
 export type PocketKind = 'seam' | 'geode' | 'moss';
 export const POCKETS: Record<PocketKind, { tile: string; look: string; holds: string; weight: number }> = {
-  seam: { tile: 'pocket_seam', look: 'Bright seams streak the rock around a thin wall.', holds: 'a handful of this floor\'s ore', weight: 5 },
-  geode: { tile: 'pocket_geode', look: 'Pale speckles ring the rock, and it sounds hollow when tapped.', holds: 'one rare stone', weight: 3 },
-  moss: { tile: 'pocket_moss', look: 'Damp moss and old timber frame a bricked-up gap.', holds: 'an old miner\'s cache', weight: 3 },
+  seam: { tile: 'pocket_seam', look: 'Ghostly metallic seams vein a thin, humming cavern wall.', holds: 'a handful of this floor\'s ore', weight: 5 },
+  geode: { tile: 'pocket_geode', look: 'Pale crystal eyes speckle the stone, echoing hollow when tapped.', holds: 'one rare stone', weight: 3 },
+  moss: { tile: 'pocket_moss', look: 'Luminous cave-moss and old cedar beams frame a bricked-up hollow.', holds: 'an old miner\'s cache', weight: 3 },
 };
 export const POCKET_CHANCE = 0.3;
 export const POCKET_MIN_FLOOR = 2;
@@ -4009,15 +4009,15 @@ export const EXHIBITS: { id: string; title: string; pieces: string[]; note: stri
     id: 'river',
     title: 'Willow Bend: the old ferry crossing',
     pieces: ['Agate', 'Willow Chub', 'Clay Whistle'],
-    note: 'River-rolled agate, a chub from the shallows and the whistle the ferryman blew to call the boat across. Before the footbridge, the river was the road.',
-    lead: 'The ferry carried goods down to the sea. Glass floats from the old fishing nets still wash up at Lighthouse Point.',
+    note: 'Mist-smoothed agate, a pale willow chub, and the clay whistle the old ferryman blew into the fog. Some still hear its echo on Veil Moons.',
+    lead: 'The phantom ferry once drifted all the way to the cape. Sea-glass floats still wash up along Lighthouse Point.',
   },
   {
     id: 'coast',
     title: 'Lighthouse Point: the fishing fleet',
     pieces: ['Sand Rose', 'Mackerel', 'Glass Float'],
-    note: 'A sand rose from the dunes, the mackerel the fleet lived on, and a float from their nets. The lighthouse kept them all coming home.',
-    lead: "The keeper's log speaks of a silver fish that only bites off the Point in a storm. No one has ever donated one.",
+    note: 'A dune sand rose, silver mackerel, and a netted glass float from the old fleet. The solitary lighthouse guided every skiff home through the squalls.',
+    lead: "The keeper's log tells of a silver phantom fish that only strikes off the Point during a storm. None has ever rested in our hall.",
   },
 ];
 
@@ -4025,24 +4025,24 @@ export const EXHIBITS: { id: string; title: string; pieces: string[]; note: stri
 export const SPECIAL_EXHIBITS: { id: string; title: string; pieces: string[]; note: string; lead: string }[] = [
   {
     id: 'celestial',
-    title: 'Celestial Hall: Summer Skyfalls',
+    title: 'Celestial Hall: Whispering Skyfalls',
     pieces: ['Starlight Shard', 'Comet Dust', 'Meteorite Ore'],
-    note: 'Starlight Shard, Comet Dust, and Meteorite Ore gathered from clear Summer meteor showers across Brackenford.',
-    lead: 'Watch the valley on clear Summer nights — falling stars drop fresh Star Rocks by dawn.',
+    note: 'Starlight Shard, Comet Dust, and Meteorite Ore plucked from warm craters after Summer meteor showers over Brackenford.',
+    lead: 'Watch the valley on clear Summer nights — falling stars drop glowing Star Rocks before dawn.',
   },
   {
     id: 'insects',
-    title: 'Insects Wing: Seasons on the Wing',
+    title: 'Insects Wing: Lantern-Keepers on the Wing',
     pieces: ['Monarch Butterfly', 'Dusk Firefly', 'Maple Moth', 'Snow Beetle'],
-    note: 'Four seasonal valley insects netted from blossoms, lanterns, and winter pines.',
-    lead: 'Equip your Bug Net and approach perched insects slowly without riding your horse.',
+    note: 'Four elusive valley insects netted beside twilight blossoms, hearth lamps, and winter pines.',
+    lead: 'Equip your Bug Net and creep softly toward perched insects on foot.',
   },
   {
     id: 'fossils',
-    title: 'Valley Fossils: Ancient Brackenford',
+    title: 'Valley Fossils: Bones of Ancient Brackenford',
     pieces: ['Trilobite', 'Ammonite', 'Fern Imprint', 'Amber Beetle', 'Ancient Fang', 'River Nautilus', 'Wing Bone', 'Stone Egg'],
-    note: 'Eight prehistoric impressions unearthed from morning star-marks along the valley trails.',
-    lead: 'Watch for subtle star-marks (*) in soft valley earth each morning and hoe them up for appraisal.',
+    note: 'Eight ancient impressions unearthed from pale star-cracks along Brackenford’s misty trails.',
+    lead: 'Watch for subtle star-cracks (*) in soft valley earth each morning and hoe them up for appraisal.',
   },
 ];
 
@@ -4092,7 +4092,7 @@ export const PANTRY_STAPLES = ['Egg', 'Potato', 'Turnip', 'Cabbage', 'Onion', 'C
 /** The unusual flower Rosalind hunts for, by season (each one grows or can be foraged then). None in winter. */
 export const MARKET_FLOWERS: string[][] = [['Pinwheel Daisy', 'Duskbell Flower'], ['Rosecap Flower', 'Edelweiss'], ['Emberbloom Flower'], []];
 export const STALL_SIGN =
-  'Saturday Market — On Saturdays this stall is yours. Put out up to three goods before noon; folk stop by on the hour until 5 PM and pay a little over the shipping price, more for the things they love.';
+  'Saturday Lantern Market — On Saturdays this wooden stall is yours. Lay out up to three farm curios before noon; villagers drift by on the hour until 5 PM and pay generously for favorites.';
 
 // ---------------------------------------------------------------- farm works
 // Silas's crossed crops, the orchard's pear, and the placeable farm pieces. The numbers live in

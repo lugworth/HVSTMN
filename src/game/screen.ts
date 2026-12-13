@@ -65,7 +65,7 @@ export type CellTag = {
   /** For zoomed tiles: which sub-cell of the tile this is, and the tile width in cells. */
   sub?: number;
   zw?: number;
-  /** Entity standing on this cell: 'player', 'npc', 'animal', 'pet'. */
+  /** Entity standing on this cell: 'player', 'npc', 'animal', 'pet', 'wisp'. */
   ent?: string;
   /** Facing vector for directional entity tokens (e.g. player). */
   face?: [number, number];
@@ -128,6 +128,8 @@ export type RenderCtx = {
   mineType?: 'spring' | 'lake';
   /** Active Brackenford Town Rank grade ('E'..'S') for square lighting. */
   townRank?: string;
+  /** Active 8-day lunar phase ID ('veil_moon', 'harvest_moon', etc.) for twilight atmosphere. */
+  moonPhase?: string;
   /** Equipped tool upgrade tier (0..6) for AoE reticle tinting. */
   toolTier?: number;
   /** Screen cells per map tile horizontally. Always 1 now that large tiles are gone. */

@@ -25,7 +25,7 @@ export const GUEST_VENDORS: readonly GuestVendorDef[] = [
   {
     id: 'bram',
     name: 'Bram',
-    title: "Bram's Traveling Seed Cart",
+    title: "Bram's Midnight Seed Wagon",
     glyph: 'B',
     col: '0B',
     guestWeekday: 2, // Wednesday
@@ -33,20 +33,20 @@ export const GUEST_VENDORS: readonly GuestVendorDef[] = [
     regularDays: [2, 5], // Wednesday & Saturday once regular
     hours: [9, 17],
     stock: [
-      { item: 'Duskbell Flower Seeds', price: 240, limit: 10, desc: 'Blooms beside cucumbers for bonus harvests.' },
-      { item: 'Rosecap Flower Seeds', price: 250, limit: 10, desc: 'Fragrant blossoms for seasonal honey.' },
-      { item: 'Cabbage Seeds', price: 420, limit: 10, desc: 'Hard-to-find spring brassica.' },
-      { item: 'Sweet Potato Seeds', price: 260, limit: 10, desc: 'Fast autumn regrowth crop.' },
-      { item: 'Compost', price: 80, limit: 10, desc: 'Rich leaf-mold dressing (+1 next harvest).' },
+      { item: 'Duskbell Flower Seeds', price: 240, limit: 10, desc: 'Chimes softly at dusk beside cucumbers for bonus harvests.' },
+      { item: 'Rosecap Flower Seeds', price: 250, limit: 10, desc: 'Velvet twilight blossoms for fragrant seasonal honey.' },
+      { item: 'Cabbage Seeds', price: 420, limit: 10, desc: 'Old-hollow spring brassica prized by root-cellar keepers.' },
+      { item: 'Sweet Potato Seeds', price: 260, limit: 10, desc: 'Fast autumn regrowth crop for ember-roasting.' },
+      { item: 'Compost', price: 80, limit: 10, desc: 'Dark forest leaf-mold dressing (+1 next harvest).' },
     ],
-    greeting: 'Passing through Brackenford with a cart of heirloom packets! Make a lively Saturday market and I might set up weekly.',
-    regularGreeting: 'Your Saturday stall put Market Cross on the map! I’m a regular here every Wednesday and Saturday now.',
+    greeting: 'Passing through Brackenford Hollow with a lantern-hung cart of heirloom packets! Make Saturday market lively and I’ll stop weekly.',
+    regularGreeting: 'Your Saturday stall put Market Cross back on every peddler’s star-chart! Find my wagon here every Wednesday and Saturday.',
     unlockHint: 'Earn 500G total at the Saturday stall to make Bram a weekly regular.',
   },
   {
     id: 'maren',
     name: 'Maren',
-    title: "Maren's Traveling Joinery",
+    title: "Maren's Lantern & Joinery Cart",
     glyph: 'M',
     col: '09',
     guestWeekday: 0, // Monday
@@ -54,14 +54,14 @@ export const GUEST_VENDORS: readonly GuestVendorDef[] = [
     regularDays: [0, 3], // Monday & Thursday once regular
     hours: [9, 17],
     stock: [
-      { item: 'Lumber', price: 38, limit: 30, desc: 'Seasoned timber at traveling-cart prices.' },
-      { item: 'Farm Lamp', price: 100, limit: 8, desc: 'Hand-forged post lantern for your fields.' },
-      { item: 'Farm Bench', price: 80, limit: 6, desc: 'Cedar bench for a quiet rest.' },
-      { item: 'Farm Fence', price: 40, limit: 12, desc: 'Mortised fence panel.' },
-      { item: 'Scarecrow', price: 420, limit: 4, desc: 'Sturdy windbreak against typhoons.' },
+      { item: 'Lumber', price: 38, limit: 30, desc: 'Seasoned dark-cedar timber at wagon prices.' },
+      { item: 'Farm Lamp', price: 100, limit: 8, desc: 'Wrought-iron post lantern to warm misty furrows.' },
+      { item: 'Farm Bench', price: 80, limit: 6, desc: 'Carved cedar bench for moon-watching.' },
+      { item: 'Farm Fence', price: 40, limit: 12, desc: 'Mortised timber ward-panel.' },
+      { item: 'Scarecrow', price: 420, limit: 4, desc: 'Grinning straw watcher that shields crops from gales.' },
     ],
-    greeting: 'Maren, traveling woodwright! If the village finishes a real public project, I’d gladly make Brackenford a regular stop.',
-    regularGreeting: 'That rebuilt Willow Bend footbridge convinced me — Brackenford builds to last! Find me here Mondays and Thursdays.',
+    greeting: 'Maren, wandering woodwright! If this misty village raises a true public work, I’d gladly make Brackenford a regular stop.',
+    regularGreeting: 'That rebuilt Willow Bend footbridge won me over — Brackenford builds to outlast the fog! Catch me Mondays and Thursdays.',
     unlockHint: 'Complete the Willow Bend footbridge (or a farm expansion) to make Maren a regular.',
   },
 ];
@@ -98,17 +98,17 @@ export function festivalVariant(kind: string, year: number): FestivalVariant {
   const even = year % 2 === 0;
   if (kind === 'cooking') {
     return even
-      ? { theme: 'Hearth & Preserves Year', intro: 'Year of Preserves! Pickled, jammed, and slow-simmered dishes earn extra praise from the judges!', bonusTag: 'preserve' }
-      : { theme: 'Fresh Harvest Year', intro: 'Fresh Harvest Theme! Crisp seasonal ingredients take center stage on the tasting table!', bonusTag: 'fresh' };
+      ? { theme: 'Cauldron & Preserves Year', intro: 'Year of the Cellar Cauldron! Pickled, jammed, and slow-simmered brews draw extra cheers from the judges!', bonusTag: 'preserve' }
+      : { theme: 'Moon-Harvest Tasting Year', intro: 'Moon-Harvest Theme! Crisp seasonal roots and midnight-garden greens take center stage on the tasting table!', bonusTag: 'fresh' };
   }
   if (kind === 'harvest') {
     return even
-      ? { theme: 'Golden Broth Year', intro: 'This year’s Harvest Supper celebrates rare roots, hybrids, and golden farm goods!', bonusTag: 'golden' }
-      : { theme: 'Valley Bounty Year', intro: 'Bring your freshest crop or forage to the giant iron kettle in Market Cross!', bonusTag: 'bounty' };
+      ? { theme: 'Amber Cauldron Year', intro: 'This year’s Harvest Feast celebrates rare roots, hybrids, and golden hollow-farm goods!', bonusTag: 'golden' }
+      : { theme: 'All-Hollows Bounty Year', intro: 'Bring your finest crop or woodland forage to the great iron cauldron steaming in Market Cross!', bonusTag: 'bounty' };
   }
   return even
-    ? { theme: 'Lantern & Ribbon Year', intro: 'Even-year traditions! Extra streamers deck the square and neighbors swap stories around the fountain.', bonusTag: 'lantern' }
-    : { theme: 'Founder’s Year', intro: 'Traditional Brackenford gathering — the whole valley turns out in Market Cross!', bonusTag: 'classic' };
+    ? { theme: 'Lantern & Whisper-Ribbon Year', intro: 'Even-year custom! Extra jack-o’-lanterns and violet ribbons deck Market Cross while folk trade hollow tales.', bonusTag: 'lantern' }
+    : { theme: 'Old Hollow Founders’ Year', intro: 'Time-honored Brackenford Hollow gathering — every lantern and neighbor turns out in Market Cross!', bonusTag: 'classic' };
 }
 
 export interface FestivalRoleOutcome {
@@ -127,30 +127,30 @@ export function festivalRoleOutcome(festName: string, role: 'cook' | 'setup', do
     const itemBit = donatedItem ? ` with your fresh ${donatedItem}` : '';
     return {
       role: 'cook',
-      title: 'Festival Kitchen Crew',
+      title: 'Festival Cauldron Crew',
       lines: [
-        ['Gideon', `That’s the spirit! Grab an apron and help Tess stir the big copper kettle${itemBit}!`],
-        ['Tess', `You’ve got quick hands at the stove — half the square came back for seconds!`],
+        ['Gideon', `That’s the spirit! Tie on an apron and help Tess stir the steaming iron cauldron${itemBit}!`],
+        ['Tess', `You’ve got a charmed hand at the kettle — half the lantern-square came back for seconds!`],
       ],
       gold: donatedItem ? 200 : 120,
       staminaCost: 8,
       friends: ['Gideon', 'Tess', 'Rosalind'],
       friendPts: 5,
-      keepsake: { key: `fest_role:cook`, name: 'Festival apron pin', text: `Pinned on while cooking for the valley at the ${festName}.` },
+      keepsake: { key: `fest_role:cook`, name: 'Festival cauldron pin', text: `Pinned on while ladling warm broth for the hollow at the ${festName}.` },
     };
   }
   return {
     role: 'setup',
-    title: 'Square Setup Crew',
+    title: 'Lantern & Bunting Crew',
     lines: [
-      ['Ingrid', 'Hand me that lantern line! With two of us on the ladder, Market Cross looks festive in half the time.'],
-      ['Ambrose', 'Splendid bunting! Brackenford’s festivals shine because folk like you pitch in early.'],
+      ['Ingrid', 'Pass up that brass lantern chain! With two of us on the ladder, Market Cross glows like a fairy ring in half the time.'],
+      ['Ambrose', 'Splendid work! Brackenford Hollow’s festivals shine bright against the mist when folk pitch in early.'],
     ],
     gold: 100,
     staminaCost: 10,
     friends: ['Ingrid', 'Ambrose', 'Hollis'],
     friendPts: 5,
-    keepsake: { key: `fest_role:setup`, name: 'Braided bunting tassel', text: `Saved from stringing up Market Cross for the ${festName}.` },
+    keepsake: { key: `fest_role:setup`, name: 'Braided lantern tassel', text: `Saved from stringing dusk-lanterns across Market Cross for the ${festName}.` },
   };
 }
 
@@ -208,11 +208,11 @@ export const TRAIL_ENCOUNTERS: readonly TrailEncounterDef[] = [
     map: 'ridge',
     pos: [31, 4],
     kind: 'sketch',
-    prompt: 'Oh! You caught me sketching the valley cloudline. Stand still a moment — the smoke from your farmhouse roof anchors the whole page.',
-    resolve: 'Thank you for pausing on the trail! Here’s a spare Herb Tea from my pack, and a tip: lookouts tell tomorrow’s weather clear as glass.',
-    clue: 'Odessa noted from Skyline Ridge that storms always gather south before reaching Brackenford.',
+    prompt: 'Oh! You caught me sketching the mist-veil over the pines. Hold still — your farmhouse chimney-smoke anchors the whole page.',
+    resolve: 'Thank you for pausing in the chill! Take this warm Herb Tea, and remember: high ridge clouds foretell tomorrow’s weather.',
+    clue: 'Odessa noted from Skyline Ridge that storms always gather in the southern fog before reaching Brackenford Hollow.',
     rewardItem: 'Herb Tea',
-    memory: 'Met Odessa sketching the valley view up on Skyline Ridge.',
+    memory: 'Met Odessa sketching the mist-draped valley up on Skyline Ridge.',
   },
   {
     id: 'woods_scarf',
@@ -222,11 +222,11 @@ export const TRAIL_ENCOUNTERS: readonly TrailEncounterDef[] = [
     kind: 'scarf',
     itemPos: [42, 7],
     itemName: 'Crimson Scarf',
-    prompt: 'Oh thank goodness — a friendly face! My crimson scarf caught on a bramble just east along Ranch Lane. Could you spot it for me?',
-    resolve: 'My grandmother knitted this scarf! You saved my afternoon — please take this Mending Tonic for the trouble, and watch for mushrooms here after rain!',
+    prompt: 'Oh thank goodness — a friendly lantern on the path! My crimson scarf snagged on a thorn-bramble east along Ranch Lane. Could you spot it?',
+    resolve: 'Grandmother knitted this scarf to ward off hollow drafts! Please take this Mending Tonic — and watch for pale mushrooms here after rain!',
     clue: 'Margit pointed out that Cedar Hollow’s mossy grass flushes with mushrooms the morning after rain.',
     rewardItem: 'Mending Tonic',
-    memory: 'Found Margit’s dropped crimson scarf along the Cedar Hollow trail.',
+    memory: 'Recovered Margit’s dropped crimson scarf along the misty Cedar Hollow trail.',
   },
   {
     id: 'river_moss',
@@ -234,11 +234,11 @@ export const TRAIL_ENCOUNTERS: readonly TrailEncounterDef[] = [
     map: 'river',
     pos: [23, 13],
     kind: 'study',
-    prompt: 'Quiet, look at the eddy rings along the bank! I’m cataloging how willow roots slow the water for spawning chub.',
-    resolve: 'A rare moment to trade notes outdoors! Watch for circular ripples (◎) in Willow Bend — Willow Chub favor those calm eddies.',
+    prompt: 'Hush — watch the ghostly eddy rings under the bank! I’m charting how gnarled willow roots shelter spawning chub.',
+    resolve: 'Fine company for twilight fieldwork! Watch for circular ripples (◎) in Willow Bend — Willow Chub gather in those dark pools.',
     clue: 'Silas noted that circular ripples (◎) in Willow Bend mark prime Willow Chub water.',
     rewardItem: 'Medicinal Herb',
-    memory: 'Traded field notes with Silas along the Willow Bend trail.',
+    memory: 'Traded twilight field notes with Silas along the Willow Bend trail.',
   },
   {
     id: 'point_tides',
@@ -246,11 +246,11 @@ export const TRAIL_ENCOUNTERS: readonly TrailEncounterDef[] = [
     map: 'point',
     pos: [42, 12],
     kind: 'study',
-    prompt: 'Hear how the surge thumps against the headland rocks? That’s where the Rockfish tuck in between tides.',
-    resolve: 'Keep an eye out for rocky current ripples (≋) off Lighthouse Point — and when storms roll in, the Storm Marlin cruises right near the point!',
+    prompt: 'Hear how the black surge booms inside the sea-caves? That’s where Rockfish hide when the headland fog rolls in.',
+    resolve: 'Watch for rocky current ripples (≋) off Lighthouse Point — and when gales howl, the Storm Marlin prowls right beneath the beacon!',
     clue: 'Nico showed you how rocky ripples (≋) off Lighthouse Point attract Rockfish.',
     rewardItem: 'Medium Fish',
-    memory: 'Watched the tide surge with Nico out at Lighthouse Point.',
+    memory: 'Watched the mist-lit tide surge with Nico out at Lighthouse Point.',
   },
   {
     id: 'grove_quarry',
@@ -258,11 +258,11 @@ export const TRAIL_ENCOUNTERS: readonly TrailEncounterDef[] = [
     map: 'grove',
     pos: [26, 8],
     kind: 'study',
-    prompt: 'I come out to the old quarry when I want to read stone seams. See those bright bands? Same veins run straight under Copperseam Mine.',
-    resolve: 'Tip from a smith: sealed side chambers in the mines hold richer veins if you don’t mind giving up the ladder down. Take this extra Copper.',
+    prompt: 'I walk out to the mossy quarry when I want to read stone veins. See those glowing bands? Same seams run straight beneath Copperseam.',
+    resolve: 'A smith’s secret: sealed crypt-pockets in the mines hide richer seams if you’re bold enough to detour. Pocket this stray Copper.',
     clue: 'Rowan pointed out that gold-banded mine pockets (≋) always hold clean floor ore.',
     rewardItem: 'Copper',
-    memory: 'Studied old quarry stone with Rowan in Ironwood Grove.',
+    memory: 'Studied whispering quarry veins with Rowan in Ironwood Grove.',
   },
 ];
 

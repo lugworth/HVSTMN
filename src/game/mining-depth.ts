@@ -24,11 +24,11 @@ export interface GeodeMineralDef {
 }
 
 export const GEODE_MINERALS: readonly GeodeMineralDef[] = [
-  { name: 'Quartz', price: 110, desc: 'Clear six-sided cavern crystal prized by glassmakers.' },
-  { name: 'Amethyst', price: 220, desc: 'Deep violet crystal cluster found in geode seams.' },
-  { name: 'Sunstone', price: 320, desc: 'Warm amber feldspar that catches torchlight.' },
-  { name: 'Moonstone', price: 340, desc: 'Opalescent pale-blue stone from frozen deep veins.' },
-  { name: 'Star Shard', price: 520, desc: 'Rare iridescent mineral fragment prized by the Museum.' },
+  { name: 'Quartz', price: 110, desc: 'Pale six-sided cavern crystal that holds a faint lantern echo.' },
+  { name: 'Amethyst', price: 220, desc: 'Deep twilight-violet cluster prized by Brackenford fortune-readers.' },
+  { name: 'Sunstone', price: 320, desc: 'Ember-warm feldspar that glows softly against subterranean mist.' },
+  { name: 'Moonstone', price: 340, desc: 'Ghost-blue opalescent stone harvested from frost-hushed veins.' },
+  { name: 'Star Shard', price: 520, desc: 'Rare iridescent relic-mineral sought by the Hollow Museum.' },
 ];
 
 export const GEODE_MINERAL_NAMES: readonly string[] = GEODE_MINERALS.map((m) => m.name);
@@ -38,7 +38,7 @@ export function mineBiomeFor(floor: number, mineType: 'spring' | 'lake' = 'sprin
   if (floor >= 100) {
     return {
       id: 'mythic',
-      name: 'Mythic Sanctum',
+      name: 'Hollow Sanctum',
       wallGlyph: '▓',
       wallCol: '0B',
       floorCol: '0C',
@@ -51,7 +51,7 @@ export function mineBiomeFor(floor: number, mineType: 'spring' | 'lake' = 'sprin
     if (mineType === 'lake') {
       return {
         id: 'glacier',
-        name: 'Glacier Vaults',
+        name: 'Phantom Frost Vaults',
         wallGlyph: '▒',
         wallCol: '0C',
         floorCol: '0D',
@@ -62,7 +62,7 @@ export function mineBiomeFor(floor: number, mineType: 'spring' | 'lake' = 'sprin
     }
     return {
       id: 'basalt',
-      name: 'Basalt Depths',
+      name: 'Ember-Shadow Depths',
       wallGlyph: '▓',
       wallCol: '08',
       floorCol: '09',
@@ -74,7 +74,7 @@ export function mineBiomeFor(floor: number, mineType: 'spring' | 'lake' = 'sprin
   if (floor >= 25) {
     return {
       id: 'crystal',
-      name: 'Crystal Geode Caverns',
+      name: 'Whispering Geode Caverns',
       wallGlyph: '▒',
       wallCol: '0E',
       floorCol: '0D',

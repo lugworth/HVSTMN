@@ -24,52 +24,52 @@ export const OUTINGS: readonly OutingDef[] = [
   {
     id: 'rowan_walk',
     npc: 'Rowan',
-    title: 'Walk along the Ironwood ridge',
+    title: 'Walk along the misty Ironwood ridge',
     where: 'Ironwood Grove',
     minFriend: 20,
     hours: [10, 16],
     sunnyOnly: true,
     minutes: 10,
     dialogue: [
-      ['Rowan', 'Good to step out of the forge smoke for ten minutes. Look at the iron stain in that creek rock.'],
-      ['Rowan', 'Hilde never lets me sit still, so walking slow like this is rare. Here — spotted a stray copper seam earlier.'],
+      ['Rowan', 'Good to step out of the cinder-smoke for ten minutes. See how the creek mist clings to that iron-veined boulder?'],
+      ['Rowan', 'Hilde swears the old ridge remembers every hammer struck here. Pocket this stray copper seam I pried out by the hollow.'],
     ],
     bonusItem: 'Copper',
-    bonusText: 'Rowan handed you a chunk of Copper he pocketed on the trail.',
-    memory: 'Took a quiet ten-minute walk with Rowan along the Ironwood ridge.',
+    bonusText: 'Rowan handed you a chunk of Copper he pocketed along the misty ridge.',
+    memory: 'Took a quiet lantern-lit walk with Rowan along the misty Ironwood ridge.',
   },
   {
     id: 'nico_fish',
     npc: 'Nico',
-    title: 'Cast a line off the pier',
+    title: 'Cast a line off the fog-draped pier',
     where: 'Brackenford Beach',
     minFriend: 20,
     hours: [10, 17],
     seasons: [1],
     minutes: 10,
     dialogue: [
-      ['Nico', 'Ten minutes by the tide beats an hour of sweeping the lodge. Watch how the swell pulls around the pilings.'],
-      ['Nico', 'Ha! Got a tug already — you take this one, farmer. Good company brings good bites.'],
+      ['Nico', 'Ten minutes by the dark tide beats an hour of sweeping the lodge. Watch the sea-foam curl like ghosts around the pilings.'],
+      ['Nico', 'Ha! A tug already — you take this one, farmer. Good company draws the shy shoals up from the deep.'],
     ],
     bonusItem: 'Medium Fish',
-    bonusText: 'Nico tossed a fresh Medium Fish into your rucksack.',
-    memory: 'Shared a quick fishing session with Nico off Brackenford pier.',
+    bonusText: 'Nico tossed a silvery Medium Fish into your rucksack.',
+    memory: 'Shared a brisk tide-watch and fishing session with Nico off Brackenford pier.',
   },
   {
     id: 'felix_fish',
     npc: 'Felix',
-    title: 'Ten minutes by Willow Bend',
+    title: 'Ten minutes by haunted Willow Bend',
     where: 'Willow Bend',
     minFriend: 20,
     hours: [10, 17],
     minutes: 10,
     dialogue: [
-      ['Felix', 'I like watching the river eddies slow down near the bend. Makes a long week feel lighter.'],
-      ['Felix', 'Thanks for coming out with me — here, keep this river catch for supper.'],
+      ['Felix', 'I like listening to the river eddies whisper under the weeping willows. Makes a heavy week feel weightless.'],
+      ['Felix', 'Thanks for walking out with me — keep this river catch for your candlelit supper.'],
     ],
     bonusItem: 'Small Fish',
-    bonusText: 'Felix shared a fresh Small Fish from the bend.',
-    memory: 'Spent ten quiet minutes fishing with Felix by Willow Bend.',
+    bonusText: 'Felix shared a fresh Small Fish from the shadowy bend.',
+    memory: 'Spent ten quiet minutes fishing with Felix beneath the whispering willows at Willow Bend.',
   },
 ];
 
@@ -101,57 +101,57 @@ export const DINNER_EXCHANGES: readonly DinnerExchange[] = [
   {
     pair: ['Hilde', 'Rowan'],
     lines: [
-      ['Hilde', 'Hmph. Even Rowan sits up straight when dinner is homemade.'],
-      ['Rowan', 'Careful, Granddad — you’re about to admit you like coming over here.'],
+      ['Hilde', 'Hmph. Even Rowan sits up straight when the hearth candles are lit for homemade supper.'],
+      ['Rowan', 'Careful, Granddad — you’re one spoonful away from admitting this cottage wards off the autumn chill.'],
     ],
   },
   {
     pair: ['Gideon', 'Ingrid'],
     lines: [
-      ['Gideon', 'Funny being on this side of the table for once, Ingrid!'],
-      ['Ingrid', 'Better timber in this table than the inn’s, too. Good craftsmanship, both of you.'],
+      ['Gideon', 'Funny sitting on this side of the candlelight for once, Ingrid!'],
+      ['Ingrid', 'Stouter oak in this table than the tavern’s, too. Good bones in this farmhouse, both of you.'],
     ],
   },
   {
     pair: ['Odessa', 'Silas'],
     lines: [
-      ['Odessa', 'Dad brought his field ledger to dinner again — I caught him sketching herbs on the napkin.'],
-      ['Silas', 'Only because the seasoning here reminds me of wild ridge thyme!'],
+      ['Odessa', 'Dad brought his moon-herb ledger to supper again — I caught him sketching moth wings on the napkin.'],
+      ['Silas', 'Only because this seasoning tastes like night-picked ridge thyme!'],
     ],
   },
   {
     pair: ['Rosalind', 'Tess'],
     lines: [
-      ['Tess', 'Tell me your secret — how do you keep the kitchen smelling this good after field chores?'],
-      ['Rosalind', 'Fresh farm air and good company, Tess. Mostly good company.'],
+      ['Tess', 'Tell me your charm — how does this kitchen smell like spiced cider even after dusk chores?'],
+      ['Rosalind', 'Warm embers, honest roots, and kindred spirits, Tess. Mostly kindred spirits.'],
     ],
   },
   {
     pair: ['Corin', 'Elspeth'],
     lines: [
-      ['Corin', 'Next time we’re bringing a bottle from the cellar to match whatever’s on the stove.'],
-      ['Elspeth', 'Don’t mind him — he just loves any excuse for a long supper with neighbors.'],
+      ['Corin', 'Next moon-turn we’re bringing a cobwebbed bottle from the deep cellar to pair with your cauldron.'],
+      ['Elspeth', 'Pay him no mind — he just loves a candlelit supper with good neighbors.'],
     ],
   },
   {
     pair: ['Dr. Sayer', 'Margit'],
     lines: [
-      ['Dr. Sayer', 'A balanced, home-cooked meal! I could prescribe this to half of Brackenford.'],
-      ['Margit', 'Doctor, you promised no clinic talk at the dinner table tonight!'],
+      ['Dr. Sayer', 'A restorative, hearth-warmed supper! Better than half the tinctures in my apothecary cabinet.'],
+      ['Margit', 'Doctor, you promised no tonic talk once the supper candles were lit!'],
     ],
   },
   {
     pair: ['Dennis', 'Juniper'],
     lines: [
-      ['Juniper', 'No chicken talk for five whole minutes, Dennis!'],
-      ['Dennis', 'Fine, fine — though our hens would be jealous of how cozy this farmhouse is.'],
+      ['Juniper', 'No midnight-rooster folklore for five whole minutes, Dennis!'],
+      ['Dennis', 'Fine, fine — though our hens would envy how cozy these lantern-lit rafters are.'],
     ],
   },
   {
     pair: ['Felix', 'Nico'],
     lines: [
-      ['Nico', 'See, Felix? Warm hearth, full plates — beats cold camp rations every time.'],
-      ['Felix', 'You’re right. Thanks for having both of us over.'],
+      ['Nico', 'See, Felix? Crackling hearth, brimming plates — beats cold fog-camp rations every time.'],
+      ['Felix', 'You’re right. Nothing keeps the hollow’s mist at bay like supper with friends.'],
     ],
   },
 ];
@@ -161,16 +161,16 @@ export function dinnerPairLines(a: string, b: string, dish: string): [string, st
   const match = DINNER_EXCHANGES.find((e) => e.pair[0] === sorted[0] && e.pair[1] === sorted[1]);
   if (match) return match.lines.map(([w, t]) => [w, t]);
   return [
-    [a, `It’s wonderful sitting down together over ${dish}. Doesn’t happen often enough in a busy season!`],
-    [b, `Agreed — ${a} and I were just talking on the walk over about how welcoming your farm feels.`],
+    [a, `It’s a rare charm gathering by candlelight over ${dish}. Doesn’t happen half enough in a misty season!`],
+    [b, `Agreed — ${a} and I were saying down the lantern lane how warm and welcoming your homestead feels.`],
   ];
 }
 
 export function dinnerDishReaction(npc: string, dish: string, pref: 'love' | 'like' | 'neutral' | 'hate'): { line: string; pts: number } {
-  if (pref === 'love') return { line: `${dish}?! You made my absolute favorite! Seconds, please!`, pts: 8 };
-  if (pref === 'like') return { line: `Mmm, this ${dish} really hits the spot. Thank you!`, pts: 5 };
-  if (pref === 'hate') return { line: `Oh... ${dish} isn't really my favorite, though I appreciate the invitation.`, pts: 1 };
-  return { line: `A hearty plate of ${dish} — thank you for cooking for us.`, pts: 3 };
+  if (pref === 'love') return { line: `${dish}?! You conjured my absolute favorite! Seconds, if the cauldron allows!`, pts: 8 };
+  if (pref === 'like') return { line: `Mmm, this ${dish} warms right down to the bones. Thank you!`, pts: 5 };
+  if (pref === 'hate') return { line: `Oh... ${dish} isn't quite my brew, though I’m grateful for a seat by your hearth.`, pts: 1 };
+  return { line: `A hearty plate of ${dish} by candlelight — thank you for cooking for us.`, pts: 3 };
 }
 
 // ---------------------------------------------------------------- Task 08: Child's interests over seasons
@@ -222,11 +222,11 @@ export function classifyChildItem(item: string, category?: string): ChildInteres
 
 export function childShowLine(childName: string, item: string, interest: ChildInterest): string {
   const lines: Record<ChildInterest, string> = {
-    fishing: `${childName} stares wide-eyed at the ${item}. "Whoa! Did it splash when you pulled it out of the water?"`,
-    gardening: `${childName} shakes the ${item} packet gently. "Listen! They rattle! Can we plant one in the sunny row?"`,
-    history: `${childName} traces the old marks on the ${item}. "Someone from way before us made this! What was it for?"`,
-    foraging: `${childName} sniffs the ${item} curiously. "Smells like the hill trail! I want to press one in a book."`,
-    smithing: `${childName} taps the ${item} with a knuckle. "It’s heavy and shiny — just like what Rowan works at the forge!"`,
+    fishing: `${childName} stares wide-eyed at the ${item}. "Whoa! Did the river-mist swirl when you pulled it from the dark water?"`,
+    gardening: `${childName} shakes the ${item} packet gently. "Listen! They whisper! Can we plant one under the Harvest Moon?"`,
+    history: `${childName} traces the ancient marks on the ${item}. "Old hollow-folk carved this long before us! What spell was it for?"`,
+    foraging: `${childName} sniffs the ${item} curiously. "Smells like pine smoke and twilight! Let’s press one in the almanac."`,
+    smithing: `${childName} taps the ${item} with a knuckle. "It hums like bell-iron — just like what Rowan tempers at the forge!"`,
   };
   return lines[interest];
 }
@@ -248,22 +248,22 @@ export function childMilestoneScene(
   const lead = top[0];
   if (childDays >= 15 && !state.scenes.includes(`early:${lead}`)) {
     const early: Record<ChildInterest, string> = {
-      fishing: `${childName} tied a twig to a bit of yarn and is "casting" off the kitchen rug. "I’m catching a willow chub!"`,
-      gardening: `${childName} lined three sprouting beans along the sunny windowsill and checks them every morning.`,
-      history: `${childName} arranged pebbles on the table like a tiny museum wing, each with a crayon label.`,
-      foraging: `${childName} pressed clover and wild petals between spare diary pages to show you later.`,
-      smithing: `${childName} has been tapping wooden blocks together, practicing the steady rhythm of Hilde’s anvil.`,
+      fishing: `${childName} tied a hazel twig to silver yarn and is "casting" off the hearth rug. "I’m catching a lantern-lit willow chub!"`,
+      gardening: `${childName} lined three sprouting beans along the moonlit windowsill and whispers goodnight to them every evening.`,
+      history: `${childName} arranged river pebbles and candle-stubs like a miniature Hollow Museum wing, each with a charcoal label.`,
+      foraging: `${childName} pressed moon-clover and dusk petals between spare almanac pages to show you by lamplight.`,
+      smithing: `${childName} has been tapping oak blocks in the steady, echoing cadence of Hilde’s midnight anvil.`,
     };
     return { id: `early:${lead}`, text: early[lead] };
   }
   if (childDays >= 45 && !state.scenes.includes(`season:${lead}`)) {
     const second = top[1] ? ` and still asks about ${CHILD_INTEREST_LABELS[top[1]]} too` : '';
     const seasoned: Record<ChildInterest, string> = {
-      fishing: `${childName} has grown tall enough to tie a real hook knot and reads the river ripples like a veteran${second}.`,
-      gardening: `${childName} kept a whole season’s chart of rain and sprouting days${second}. "Next spring I want my own row!"`,
-      history: `${childName} wrote down stories from the Curator and drew a map of Brackenford’s old ruins${second}.`,
-      foraging: `${childName} can now name every wild herb on Beacon Hill by leaf shape alone${second}.`,
-      smithing: `${childName} sketched a balanced watering-can spout and asked Rowan how to temper copper${second}.`,
+      fishing: `${childName} has grown tall enough to tie a real hook knot and reads twilight river ripples like an old ferryman${second}.`,
+      gardening: `${childName} kept a whole moon-cycle chart of mist, rain, and sprouting nights${second}. "Next spring I want my own lantern-row!"`,
+      history: `${childName} copied ghost-folklore from the Curator and drew a charcoal map of Brackenford’s buried ruins${second}.`,
+      foraging: `${childName} can now name every twilight herb on Beacon Hill by leaf silhouette alone${second}.`,
+      smithing: `${childName} sketched a warded copper watering-can spout and asked Rowan how to temper moon-iron${second}.`,
     };
     return { id: `season:${lead}`, text: seasoned[lead] };
   }
@@ -306,41 +306,41 @@ export const TEA_REGULARS: readonly TeaRegular[] = [
   {
     npc: 'Rowan',
     drinkId: 'cafe_au_lait',
-    orderLine: 'Rain drummed on the forge roof all evening. Something dark and milky would thaw my fingers — a Rainy-Night Latte?',
+    orderLine: 'Rain hissed on the forge chimney like a restless spirit all dusk. Something dark and velvety — a Rainy-Night Latte?',
     chapters: [
-      'When I first came to Brackenford, I thought I’d only stay one winter. Then Hilde handed me a crooked pair of tongs and dared me to straighten them.',
-      'Funny thing — I still keep that first crooked hammer behind the anvil. Reminds me a rough start isn’t a ruined piece.',
-      'Thanks for pouring these nights. Between your farm and the forge, Brackenford finally feels like home to me.',
+      'When I first reached Brackenford Hollow, I thought I’d leave before the first Veil Moon. Then Hilde handed me crooked tongs and dared me to tame them.',
+      'Funny thing — I still hang that crooked hammer above the cold hearth. Reminds me even haunted iron can be reshaped.',
+      'Thanks for keeping the kettle warm on stormy nights. Between your lantern-lit fields and the forge, this hollow finally feels like home.',
     ],
   },
   {
     npc: 'Odessa',
     drinkId: 'honey_tea',
-    orderLine: 'I closed the library early before the downpour. A cup of Honey Herbal Tea would go wonderfully with my notes.',
+    orderLine: 'I latched the archive shutters before the mist rolled in. A steaming Honey Herbal Tea would suit my folklore notes.',
     chapters: [
-      'I’ve been transcribing old Brackenford almanacs. Thirty years ago, a storm washed out the Willow Bend crossing on almost this exact night.',
-      'In the margins of the 1898 ledger, someone pressed a Duskbell petal and wrote "plant beside vines." Old farmers knew their craft.',
-      'I’m compiling a new Brackenford chronicle this year — and your farm already takes up half a chapter.',
+      'I’ve been transcribing Brackenford’s black-bound almanacs. Thirty years ago, a lantern-storm washed out Willow Bend on almost this exact night.',
+      'In the margins of the 1898 grimoire, someone pressed a Duskbell petal and wrote "sow beneath the Harvest Moon." Old valley-folk knew their secrets.',
+      'I’m binding a new Hollow Chronicle this year — and your moonlit farm already fills half a chapter.',
     ],
   },
   {
     npc: 'Margit',
     drinkId: 'milk_tea',
-    orderLine: 'Long shift at the clinic with everyone catching chills. Could you steep a Velvet Milk Tea?',
+    orderLine: 'Long shift at the apothecary with everyone catching hollow-chills. Could you steep a Velvet Milk Tea?',
     chapters: [
-      'People think Dr. Sayer never rests, but on rainy nights he secretly alphabetizes the herb jars to calm his nerves.',
-      'Grandmother Edith used to make milk tea whenever thunder rattled the shutters. One sip and the storm sounds gentler.',
-      'You’ve got a knack for this counter, friend. Gideon should put your name on the chalkboard.',
+      'Folk think Dr. Sayer never rests, but on stormy nights he secretly sorts dried bellflower jars by candlelight to quiet his thoughts.',
+      'Grandmother Edith always brewed warm milk tea whenever thunder rattled the chapel bell. One sip and the night shadows feel friendly.',
+      'You’ve got a healer’s touch behind this counter, friend. Gideon ought to carve your name on the slate.',
     ],
   },
   {
     npc: 'Ingrid',
     drinkId: 'honey_roast',
-    orderLine: 'Nothing beats the smell of wet cedar — except maybe an Amber Honey Coffee after hauling beams.',
+    orderLine: 'Nothing beats the scent of rain-soaked cedar — except an Amber Honey Coffee after raising timber in the fog.',
     chapters: [
-      'Every barn and bridge in this valley has a tiny notch I carve under the sill beam — my way of wishing the roof ten dry winters.',
-      'My father taught me to listen to a storm from inside a house you built. If nothing creaks, you earned your supper.',
-      'Next dry week, drop by the workshop. Watching your place grow has been the best job I’ve had in years.',
+      'Every barn and bridge in this hollow hides a little ward-notch I carve beneath the sill beam — wishing the roof ten dry winters.',
+      'My father taught me to listen to a midnight gale from inside a house you framed. If the rafters stay quiet, the spirits approve.',
+      'Next clear morning, stop by the workshop. Watching your homestead glow across the mist has been my proudest work.',
     ],
   },
 ];
@@ -464,31 +464,31 @@ export function reactiveNpcLine(
   ctx: { weather: string; season: number; married: string | null; recentFestWin: boolean; lastGift?: string | null },
 ): string | null {
   if (ctx.weather === 'Typhoon') {
-    return `${npc === 'Ingrid' ? 'Every shutter nailed tight!' : 'What a gale out there!'} Don't risk your crops in a typhoon like this.`;
+    return `${npc === 'Ingrid' ? 'Every shutter barred and warded!' : 'The hollow winds are howling like banshees!'} Don't risk your crops in a gale like this.`;
   }
   if (ctx.weather === 'Blizzard') {
-    return 'Keep your scarf pulled high today — this blizzard bites right through wool.';
+    return 'Pull your cloak collar high — this phantom blizzard bites straight through wool.';
   }
   if (ctx.weather === 'Rain') {
-    if (npc === 'Rowan') return 'Rain hisses on the forge roof all morning. Saves you carrying the watering can, at least.';
-    if (npc === 'Silas') return 'Rain brings mushrooms up in Cedar Hollow overnight — good weather for my plant notes.';
-    if (npc === 'Nico') return 'Rainy surf always stirs up the big ocean fish. Good day for a stout rod.';
-    return 'Nothing like a steady rain to give your fields a rest and fill the rain barrels.';
+    if (npc === 'Rowan') return 'Rain hisses on the forge roof like ghosts in the flue. Saves you hauling the watering can, at least.';
+    if (npc === 'Silas') return 'Rain coaxes pale mushrooms up in Cedar Hollow overnight — prime weather for my twilight notes.';
+    if (npc === 'Nico') return 'Storm-dark surf always wakes the deep ocean fish. Good day for a stout rod and a lantern.';
+    return 'Nothing like silver rain to hush the hollow, rest your fields, and brim the barrels.';
   }
   if (ctx.weather === 'Snow' || ctx.season === 3) {
-    if (npc === 'Gideon') return 'Snow’s settling deep across Market Cross. Step into the inn anytime for a hot mug!';
-    if (npc === 'Odessa') return 'Winter quiet makes the whole valley feel like an illustrated book.';
-    if (npc === 'Hilde') return 'Cold air’s best for tempering steel. Keep your winter coat buttoned.';
-    return 'Crisp winter air in Brackenford — good weather for indoor crafts and mine runs.';
+    if (npc === 'Gideon') return 'Snow’s drifting softly across Market Cross. Step into the candlelit inn anytime for a hot mug!';
+    if (npc === 'Odessa') return 'Winter hush makes the whole hollow feel like an old illustrated ghost-tale.';
+    if (npc === 'Hilde') return 'Frost air tempers blade-iron cleanest. Keep your cloak fastened tight.';
+    return 'Crisp frost-mist over Brackenford Hollow — fine weather for hearth-crafts and deep mine delves.';
   }
   if (ctx.recentFestWin) {
-    return 'Everyone in Market Cross is still talking about your festival victory! Well earned!';
+    return 'Everyone round the square’s lanterns is still cheering your festival triumph! Splendidly earned!';
   }
   if (ctx.lastGift) {
-    return `I’m still smiling about that ${ctx.lastGift} you brought me earlier. You really know how to brighten a day.`;
+    return `I’m still smiling over that ${ctx.lastGift} you gifted me earlier — warm as a pocket-lantern on a misty eve.`;
   }
   if (ctx.married && ctx.married !== npc && ctx.season === 0) {
-    return `Spring suits you and ${ctx.married}! The farmhouse looks livelier than ever.`;
+    return `Spring mist suits you and ${ctx.married}! Your farmhouse windows glow warmer every twilight.`;
   }
   return null;
 }

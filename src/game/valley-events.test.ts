@@ -59,7 +59,7 @@ describe('Task 57: Seasonal meteor showers & Celestial museum exhibit', () => {
     g.day = 5; // new_day() advances to Summer Day 6 (meteor shower window)
     g.year = 1;
     g.weather = 'Sunny';
-    g.next_weather = 'Sunny';
+    g.tomorrow = 'Sunny';
     await g.new_day('sleep');
     const rockEntries = Object.entries(g.meteor_shower.rocks);
     assert.ok(rockEntries.length >= 3, 'Star Rocks should spawn on dawn after a Summer meteor shower');

@@ -165,11 +165,11 @@ export function matchExperimentalRecipe(
 export type LuckLevel = -2 | -1 | 0 | 1 | 2;
 
 export const LUCK_LABELS: Record<LuckLevel, { name: string; forecast: string; col: string }> = {
-  [-2]: { name: 'Cloudy', forecast: 'A quiet, careful day — keep expectations modest in the mines.', col: '04' },
-  [-1]: { name: 'Mild', forecast: 'Steady skies, nothing extravagant — good for routine farm chores.', col: '05' },
-  [0]: { name: 'Balanced', forecast: 'Even fortune across the valley today.', col: '07' },
-  [1]: { name: 'Bright', forecast: 'Good fortune! Fish bite briskly and veins glint brighter underground.', col: '0B' },
-  [2]: { name: 'Radiant', forecast: 'Radiant luck! Rare mine finds, eager bites, and warmer neighbor chats.', col: '0A' },
+  [-2]: { name: 'Veiled', forecast: 'A mist-shrouded omen — tread softly in the deep shafts and keep a lantern close.', col: '04' },
+  [-1]: { name: 'Hushed', forecast: 'Quiet crows and steady shadows — a calm day for routine furrow chores.', col: '05' },
+  [0]: { name: 'Balanced', forecast: 'Even starlight and gentle fortune across Brackenford Hollow today.', col: '07' },
+  [1]: { name: 'Charmed', forecast: 'Warm lantern-luck! River fish rise briskly and cavern veins gleam brighter.', col: '0B' },
+  [2]: { name: 'Radiant', forecast: 'Radiant harvest-moon luck! Rare mine relics, eager bites, and spirited village chats.', col: '0A' },
 };
 
 export function rollDailyLuck(absday: number, farmSeed: number): LuckLevel {

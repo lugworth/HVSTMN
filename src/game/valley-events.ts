@@ -92,46 +92,46 @@ export interface PetQuirk {
 const DOG_QUIRKS: readonly { label: string; text: string; reduced: string }[] = [
   {
     label: 'Greets Rowan',
-    text: 'trots over to the lane gate, tail thumping as Rowan walks past.',
-    reduced: 'sits happily by the lane gate waiting to greet Rowan.',
+    text: 'trots over to the lantern-lit gate, tail thumping as Rowan walks past through the mist.',
+    reduced: 'sits happily by the lantern gate waiting to greet Rowan.',
   },
   {
-    label: 'Dusk Fireflies',
-    text: 'leaps softly at glowing dusk fireflies drifting over the clover.',
-    reduced: 'watches quiet dusk fireflies hover above the clover.',
+    label: 'Wisp Chaser',
+    text: 'leaps softly at pale dusk wisps and fireflies drifting over the clover.',
+    reduced: 'watches quiet dusk wisps hover above the clover.',
   },
   {
-    label: 'Sunbeam Nap',
-    text: 'curls in a bright patch of porch light, ears twitching at distant crows.',
-    reduced: 'rests peacefully in a warm patch of porch light.',
+    label: 'Porch Vigil',
+    text: 'curls in a warm pool of lantern light, ears twitching at distant hollow owls.',
+    reduced: 'rests peacefully in a warm pool of porch lantern light.',
   },
   {
     label: 'Mail Watch',
-    text: 'sits upright beside the mailbox, sniffing the morning cedar breeze.',
+    text: 'sits upright beside the weathered mailbox, sniffing the cool pine-smoke breeze.',
     reduced: 'keeps quiet watch beside the farmhouse mailbox.',
   },
 ];
 
 const CAT_QUIRKS: readonly { label: string; text: string; reduced: string }[] = [
   {
-    label: 'Fence Perch',
-    text: 'balances deftly along the fence rail, eyeing every fluttering moth.',
-    reduced: 'perches neatly on the fence rail surveying the yard.',
+    label: 'Moon Perch',
+    text: 'balances deftly along the fence rail, eyeing every silver luna moth.',
+    reduced: 'perches neatly on the fence rail surveying the misty yard.',
   },
   {
-    label: 'Hearth Prowl',
-    text: 'stretches long on the warm porch step and purrs like a kettle.',
+    label: 'Hearth Familiar',
+    text: 'stretches long on the warm hearth step and purrs like a simmering cauldron.',
     reduced: 'curls softly on the warm porch step with a gentle purr.',
   },
   {
-    label: 'Window Watch',
-    text: 'bats gently at drifting petals outside the farmhouse windowsill.',
-    reduced: 'gazes calmly at petals outside the farmhouse window.',
+    label: 'Shadow Watch',
+    text: 'bats gently at drifting autumn shadows outside the candlelit sill.',
+    reduced: 'gazes calmly at lantern shadows outside the farmhouse window.',
   },
   {
     label: 'Clover Stalk',
-    text: 'crouches low in the tall clover, pouncing on dancing leaf shadows.',
-    reduced: 'tucks neatly into the cool clover along the path.',
+    text: 'crouches low in the dewy clover, pouncing on dancing lantern-beams.',
+    reduced: 'tucks neatly into the cool clover along the misty path.',
   },
 ];
 
@@ -178,44 +178,44 @@ export interface TravellingTroupeEvent {
 const TROUPE_ACTS: Record<TroupeActId, Omit<TravellingTroupeEvent, 'day' | 'attended'>> = {
   stories: {
     act: 'stories',
-    title: 'Lantern-Side Storytelling',
-    intro: 'A travelling troupe sets a crimson rug in Market Cross, sharing old songs of the coastal hills by warm brass lamps.',
+    title: 'Shadow-Puppet & Lantern Tales',
+    intro: 'A wandering lantern-troupe unrolls a velvet rug in Market Cross, casting friendly ghost-fables across a backlit linen screen.',
     banter: [
-      ['Odessa', 'Listen to that cadence — I’m sketching the storyteller’s cloak before the lamp burns low!'],
-      ['Gideon', 'Nothing warms an evening square like a tall tale and a mug of spiced cider.'],
+      ['Odessa', 'Look at those paper silhouettes — I’m sketching the owl-king puppet before the tallow wick dips!'],
+      ['Gideon', 'Nothing warms a misty square like a gentle ghost story and a steaming mug of spiced cider.'],
     ],
     souvenir: {
       key: 'troupe:stories',
-      name: 'Troupe story ribbon',
-      text: 'Tied by a wandering storyteller after an autumn-lamp tale in Market Cross.',
+      name: 'Shadow-puppet ribbon',
+      text: 'Tied by a wandering storyteller after a cozy ghost-fable beneath the lanterns of Market Cross.',
     },
   },
   lantern_dance: {
     act: 'lantern_dance',
-    title: 'Paper-Lantern Circle Dance',
-    intro: 'Fiddle notes drift across Market Cross as visiting dancers pass paper lanterns in a slow, glowing ring.',
+    title: 'Moon-Lantern Circle Dance',
+    intro: 'Hauntingly sweet fiddle notes drift through Market Cross as visiting dancers pass amber pumpkin-lanterns in a glowing ring.',
     banter: [
-      ['Hollis', 'Step left, turn right — see, even the shyest neighbors join once the lanterns swing!'],
-      ['Tess', 'I’ve never seen the fountain look so bright after sundown.'],
+      ['Hollis', 'Step left, bow to the moon — even the shyest hollow-folk join once the lanterns swing!'],
+      ['Tess', 'The fountain mist catches every candle-glow like a fairy ring after sundown.'],
     ],
     souvenir: {
       key: 'troupe:lantern_dance',
-      name: 'Folded troupe lantern',
-      text: 'A delicate amber paper lantern gifted at an evening square dance.',
+      name: 'Folded moon-lantern',
+      text: 'A delicate amber paper lantern gifted at a twilight lantern-circle dance.',
     },
   },
   cards: {
     act: 'cards',
-    title: 'Moonlight Hearth-Cards Round',
-    intro: 'A sharp-eyed card-juggler deals brisk rounds of Brackenford Rummy under a string of travelling lamps.',
+    title: 'Midnight Fortune & Hearth-Cards',
+    intro: 'A cloaked card-reader deals brisk rounds of Brackenford Rummy and playful autumn fortunes beneath bobbing brass lamps.',
     banter: [
-      ['Nico', 'Ha! Never bet your lucky lure against a travelling card-sharp — play for the laughs!'],
-      ['Rowan', 'Good hand! Better company than staring at cold forge coals.'],
+      ['Nico', 'Ha! Never wager your lucky silver hook against a midnight card-sharp — play for the fortunes!'],
+      ['Rowan', 'Good hand! Beats staring at cold forge embers while the hollow wind whistles.'],
     ],
     souvenir: {
       key: 'troupe:cards',
-      name: 'Gilded troupe trump card',
-      text: 'A painted fox-and-lantern card won during a travelling troupe evening.',
+      name: 'Gilded moon-fox trump card',
+      text: 'A painted fox-and-lantern fortune card won during a travelling troupe evening.',
     },
   },
 };

@@ -688,6 +688,7 @@ type Frame = {
   mineFloor?: number;
   mineType?: 'spring' | 'lake';
   townRank?: string;
+  moonPhase?: string;
 };
 
 const roofShades = (fgCode: string) => {
@@ -1559,7 +1560,7 @@ export function computeFrame(
   const motion = !(ctx?.reducedMotion ?? scr.reducedMotion);
   const skyNow = ctx ? skyFor(ctx) : null;
   // with reduced motion every tile animation (sway, ripples, twinkles) holds its first frame
-  const F: Frame = { buf, tags, theme: themeFor(season, ctx?.day), t: motion ? t : 0, indoor: !!ctx?.indoor, weather: ctx?.weather ?? 'Sunny', amb: skyNow?.amb ?? 1, minutes: ctx?.minutes ?? 720, wetness: ctx?.wetness ?? 0, sea: SEA_MAPS.has(ctx?.mapName ?? ''), map: ctx?.mapName ?? '', season, mineFloor: ctx?.mineFloor, mineType: ctx?.mineType, townRank: ctx?.townRank };
+  const F: Frame = { buf, tags, theme: themeFor(season, ctx?.day), t: motion ? t : 0, indoor: !!ctx?.indoor, weather: ctx?.weather ?? 'Sunny', amb: skyNow?.amb ?? 1, minutes: ctx?.minutes ?? 720, wetness: ctx?.wetness ?? 0, sea: SEA_MAPS.has(ctx?.mapName ?? ''), map: ctx?.mapName ?? '', season, mineFloor: ctx?.mineFloor, mineType: ctx?.mineType, townRank: ctx?.townRank, moonPhase: ctx?.moonPhase };
   const out: OutCell[][] = new Array(H);
 
   for (let y = 0; y < H; y++) {
@@ -1573,34 +1574,48 @@ export function computeFrame(
         if (tag.ent) {
           const under = styleTile(F, x, y, { ...tag, ent: undefined, k: tag.k?.startsWith('obj:') ? undefined : tag.k }, cell);
           const isPlayer = tag.ent === 'player';
+          const isWisp = tag.ent === 'wisp';
           const creature = tag.ent === 'animal' || tag.ent === 'pet';
           const sprite = isPlayer ? '☻' : creature ? CREATURE_GLYPH[cell[0]] ?? cell[0] : cell[0];
           const entCol = toStrictIsotope(pal(cell[1]));
-          const detail = isPlayer && tag.riding
-            ? { ch: '♞', fg: '#ff9900' }
-            : creature && cell[0] === 'c'
-              ? { ch: '·', fg: '#ff0000' }
-              : creature && cell[0] === 'd'
-                ? { ch: '·', fg: '#ff9900' }
-                : creature && cell[0] === 'H'
-                  ? { ch: '`', fg: '#ffffff' }
-                  : tag.winterCoat && tag.ent === 'npc'
-                    ? { ch: '≈', fg: '#ff9900' }
-                    : undefined;
-          o = {
-            ch: sprite,
-            fg: entCol,
-            bg: isPlayer && under.bg === '#000000' ? '#404040' : under.bg,
-            bold: true,
-            glow: isPlayer || tag.ent === 'npc' ? entCol : undefined,
-            glowR: isPlayer ? 5 : tag.ent === 'npc' ? 3 : undefined,
-            token: '#000000',
-            rim: entCol,
-            face: isPlayer ? tag.face : undefined,
-            riding: isPlayer ? tag.riding : undefined,
-            detail,
-            accent: true,
-          };
+          if (isWisp) {
+            o = {
+              ch: sprite,
+              fg: entCol,
+              bg: under.bg,
+              bold: true,
+              plain: true,
+              glow: entCol,
+              glowR: 6,
+              accent: true,
+            };
+          } else {
+            const detail = isPlayer && tag.riding
+              ? { ch: '♞', fg: '#ff9900' }
+              : creature && cell[0] === 'c'
+                ? { ch: '·', fg: '#ff0000' }
+                : creature && cell[0] === 'd'
+                  ? { ch: '·', fg: '#ff9900' }
+                  : creature && cell[0] === 'H'
+                    ? { ch: '`', fg: '#ffffff' }
+                    : tag.winterCoat && tag.ent === 'npc'
+                      ? { ch: '≈', fg: '#ff9900' }
+                      : undefined;
+            o = {
+              ch: sprite,
+              fg: entCol,
+              bg: isPlayer && under.bg === '#000000' ? '#404040' : under.bg,
+              bold: true,
+              glow: isPlayer || tag.ent === 'npc' ? entCol : undefined,
+              glowR: isPlayer ? 5 : tag.ent === 'npc' ? 3 : undefined,
+              token: '#000000',
+              rim: entCol,
+              face: isPlayer ? tag.face : undefined,
+              riding: isPlayer ? tag.riding : undefined,
+              detail,
+              accent: true,
+            };
+          }
         } else {
           o = contourTile(F, tag, styleTile(F, x, y, tag, cell), palette);
           if (o.texture) o.textureGlyph = o.ch;
@@ -1961,6 +1976,7 @@ export function computeFrame(
         const tag = tags[y][x];
         if (!tag || tag.t === 'ui') continue;
         if (tag.ent === 'player' && sky.lanterns) lights.push({ x, y, r: ctx.mapName === 'mine' ? 8 : 10, col: hexToRgb('#ff9900'), k: 1.15 });
+        if (tag.ent === 'wisp') lights.push({ x, y, r: 5.5, col: hexToRgb(toStrictIsotope(pal(buf[y][x][1]))), k: 0.9 });
         const pane = tag.t === 'wall' && tag.k === 'deco' && tag.dch === '=';
         if (pane && beamOn && !beacon) {
           beacon = [x, y];
@@ -2129,6 +2145,25 @@ export function computeFrame(
             o.bold = true;
             o.glow = FIREFLY;
             o.glowR = 8;
+            o.accent = true;
+          }
+        } else if (
+          motion &&
+          outdoorFx &&
+          sky.amb < 0.72 &&
+          (ctx.moonPhase === 'veil_moon' || ctx.moonPhase === 'harvest_moon') &&
+          tag.t === 'grass' &&
+          !tag.ent
+        ) {
+          const wx = tag.wx ?? x;
+          const wy = tag.wy ?? y;
+          if (hash(wx, wy, 191) < 0.022 && hash(wx, wy, 193 + (Math.floor(t * 1.2) % 36)) > 0.42) {
+            const mistCol = ctx.moonPhase === 'veil_moon' ? '#cc00ff' : '#ff9900';
+            o.ch = hash(wx, wy, 197) > 0.5 ? '·' : '~';
+            o.fg = mistCol;
+            o.bold = false;
+            o.glow = mistCol;
+            o.glowR = 5;
             o.accent = true;
           }
         }
@@ -2624,7 +2659,12 @@ function applyLightBlooms(
       if (!tg || tg.t === 'ui' || inBox(x, y)) continue;
       const o = out[y][x];
 
-      // ---- Player subtle personal focus / lantern aura
+      // ---- Player subtle personal focus / lantern aura & Lantern Wisps
+      if (tg.ent === 'wisp') {
+        const wispCol = toStrictIsotope(o.fg);
+        setBloom(x, y, wispCol, 2.3, 0.22 + flick(x, y, 4.2, 0.03));
+        continue;
+      }
       if (tg.ent === 'player') {
         if (isMine || sky.lanterns) {
           setBloom(x, y, '#ff9900', 3.1, 0.23 + flick(x, y, 5.5, 0.02));
@@ -2729,10 +2769,17 @@ function applyLightBlooms(
       } else if (tg.t === 'grass' && o.ch === '·' && o.glow === '#ff9900') {
         // Evening fireflies
         setBloom(x, y, '#ff9900', 1.5, 0.18);
+      } else if (tg.t === 'grass' && o.glow === '#cc00ff') {
+        // Veil Moon drifting mist mote
+        setBloom(x, y, '#cc00ff', 1.4, 0.12);
       } else if ((tg.k || '').startsWith('crop:ripe') && !tg.ent) {
-        // Gentle harvest-ready shimmer on ripe crops
-        const ripeCol = o.fg === '#ff9900' || o.fg === '#ff0099' ? '#ff9900' : '#33ff00';
-        setBloom(x, y, ripeCol, 1.2, 0.08);
+        // Dusk Jack-o'-Lantern warm glow on ripe Pumpkins, gentle shimmer on other ripe crops
+        if (tg.cropName === 'Pumpkin' && !ctx.indoor && sky.amb < 0.72) {
+          setBloom(x, y, '#ff9900', 1.7, 0.16 + flick(x, y, 5.0, 0.02));
+        } else {
+          const ripeCol = o.fg === '#ff9900' || o.fg === '#ff0099' ? '#ff9900' : '#33ff00';
+          setBloom(x, y, ripeCol, 1.2, 0.08);
+        }
       } else if (tg.trap === 'ready') {
         setBloom(x, y, '#ff9900', 1.6, 0.15);
       }

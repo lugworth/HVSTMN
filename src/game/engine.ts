@@ -4,6 +4,18 @@ import { Screen, CellTag, FxExtra, FxKind, BoxStyle, EmoteKind, PaletteMode, typ
 import { COMPACT_MIN_COLS, MIN_ROWS, isCompact, fitMessages, fitText, reflowPages, wrapLine, wrapLines } from './compact';
 import { fencePost, SEASON_GLYPHS } from './chrome';
 import {
+  moonPhaseFor,
+  shouldLunarBoostCrop,
+  rollMapWisps,
+  wispCommuneOutcome,
+  hearthWardPrice,
+  isFreeWardMoon,
+  midnightBroadcastFor,
+  sanitizeWispsCommuned,
+  type LanternWisp,
+  type MoonPhaseInfo,
+} from './spooky';
+import {
   GameMap,
   build_valley,
   open_shortcut,
@@ -929,6 +941,8 @@ export class Game {
   ferry: FerryState = emptyFerryState();
   coziness: CozinessHistoryState = emptyCozinessState();
   guest_cottages: GuestCottagesState = emptyGuestCottages();
+  wisps_communed: string[] = [];
+  hearth_ward_day: number = -1;
   // Transient UI state (never mutated by gameplay or saved)
   soil_lens: boolean = false;
   onSoilLens: ((on: boolean) => void) | null = null;
@@ -986,6 +1000,7 @@ export class Game {
     'cooking_league', 'legacy_projects', 'deep_delve', 'seasonal_goals', 'crops_picked',
     'snow_depth', 'fossils', 'turnip_market', 'chime_sprouts', 'postbox', 'portraits',
     'lost_item', 'ordinance', 'ferry', 'coziness', 'guest_cottages',
+    'wisps_communed', 'hearth_ward_day',
     // player position, map, and world state
     'mapname', 'px', 'py', 'face', 'show_minimap', 'wetness',
     'mine_type', 'mine_floor', 'ladder',
@@ -1132,8 +1147,36 @@ export class Game {
     return this.food_buff;
   }
 
+  moon_phase(): MoonPhaseInfo {
+    return moonPhaseFor(this.absday());
+  }
+
+  has_hearth_ward(): boolean {
+    return this.hearth_ward_day === this.absday();
+  }
+
+  /** Dusk/night Lantern Wisps drifting across the current outdoor map (6:00 PM onward). */
+  active_wisps(): LanternWisp[] {
+    if (this.map?.indoor || this.mapname === 'mine') return [];
+    const rolled = rollMapWisps(this.mapname, this.absday(), this.minutes, this.weather);
+    if (!rolled.length) return [];
+    const m = this.map;
+    return rolled.filter((w) => {
+      if (this.wisps_communed.includes(w.id)) return false;
+      if (w.x < 1 || w.y < 1 || w.x >= m.w - 1 || w.y >= m.h - 1) return false;
+      if (w.x === this.px && w.y === this.py) return false;
+      const t = m.tile(w.x, w.y);
+      return t === 'grass' || t === 'path' || t === 'sand' || t === 'dirt';
+    });
+  }
+
   effective_luck(): number {
-    return this.daily_luck + (this.active_buff()?.kind === 'luck' ? 1 : 0);
+    return (
+      this.daily_luck +
+      (this.active_buff()?.kind === 'luck' ? 1 : 0) +
+      this.moon_phase().luckBonus +
+      (this.has_hearth_ward() ? 1 : 0)
+    );
   }
 
   sync_animal_records(): void {
@@ -1197,6 +1240,8 @@ export class Game {
     this.cursed_days = {};
     this.cursed_blesses = {};
     this.confessed_day = -1;
+    this.wisps_communed = [];
+    this.hearth_ward_day = -1;
     this.water = CAN_CAP[0];
     this.upgrading = null;
     this.tilled = new CoordSet();
@@ -1705,6 +1750,8 @@ export class Game {
       }
       this.farm_works = emptyFarmWorks();
       if (!Number.isInteger(this.confessed_day)) this.confessed_day = -1;
+      if (!Number.isInteger(this.hearth_ward_day)) this.hearth_ward_day = -1;
+      this.wisps_communed = sanitizeWispsCommuned(d.wisps_communed);
       if (!(ROW_RESERVES as readonly number[]).includes(this.row_reserve)) this.row_reserve = ROW_STAMINA_RESERVE;
       this.inv = sanitizeStringRecordNumber(this.inv);
       // an older save (no checklist saved) is an experienced farm: no first-morning checklist
@@ -4177,6 +4224,12 @@ export class Game {
     }
     // People you meet along the trail & dropped scarf (Task 36)
     if (await this.trail_interact_at(tx, ty)) return;
+    // Dusk/night Lantern Wisps drifting over outdoor maps
+    const wisp = this.active_wisps().find((w) => w.x === tx && w.y === ty);
+    if (wisp) {
+      await this.commune_wisp(wisp);
+      return;
+    }
     if (pKey in m.doors) {
       await this.enter(m.doors[pKey]);
       return;
@@ -4761,69 +4814,98 @@ export class Game {
     this.msg('You properly disposed of your fishing trash in the plaza bin!', '0B');
   }
 
+  async commune_wisp(wisp: LanternWisp): Promise<void> {
+    this.wisps_communed.push(wisp.id);
+    const res = wispCommuneOutcome(this.absday(), wisp.id, this.season, this.has_hearth_ward());
+    this.stamina = Math.min(this.max_stamina, this.stamina + res.staminaGain);
+    this.fatigue = Math.max(0, this.fatigue - res.fatigueDrop);
+    this.fx_add('sparkle', wisp.x, wisp.y, 1.1);
+    playSfx('emote');
+    let note = `${res.whisper} (+${res.staminaGain} Stamina, -${res.fatigueDrop} Fatigue)`;
+    if (res.gift) {
+      this.give(res.gift, 1);
+      note += ` The wisp leaves a moon-kissed ${res.gift} in your palm!`;
+    }
+    await this.say(note, wisp.name);
+  }
+
   async tv_menu(): Promise<void> {
     const is444 = Math.floor(this.minutes / 60) % 12 === 4 && this.minutes % 60 === 40;
     if (is444) {
-      await this.say('4:44...4:44...4:44... The TV screen flickers with eerie static before returning to normal!', 'TV (4:44)');
+      await this.say('4:44...4:44...4:44... Candlelight ripples across the glass tube as a chorus of lanterns whispers your name!', 'TV (4:44)');
     }
-    const sel = await this.menu('Farmhouse Television — Choose Channel', [
-      'Ch 1 (Left): Weather Forecast',
-      'Ch 2 (Up): Brackenford News & Calendar',
-      'Ch 3 (Right): Variety, Cooking Show (Tue) & TV Shopping (Sat)',
-      'Ch 4 (Down): Life on the Farm Guide',
+    const phase = this.moon_phase();
+    const sel = await this.menu('Farmhouse Television', [
+      `Ch 1: Weather & Moon (${phase.glyph} ${phase.name})`,
+      'Ch 2: Brackenford Town Crier',
+      'Ch 3: Cauldron Hour (Tue) / Catalog (Sat)',
+      'Ch 4: Old Hollow Almanac & Lore',
+      'Ch 5: Spirit Radio 4:44 (Folklore)',
       'Turn Off',
     ]);
     if (sel === 0) {
       const lk = LUCK_LABELS[this.daily_luck];
+      const wardNote = this.has_hearth_ward() ? ' Brother Lucan’s Hearth Ward glows warm around you (+1 Luck).' : '';
       await this.say(
-        `Tomorrow's weather forecast for Brackenford: ${this.tomorrow}! Today's fortune: ${lk.name} — ${lk.forecast}${this.flush_coming() ? " And after today's rain, look for mushrooms in Cedar Hollow tomorrow morning." : ''}`,
-        'Weather & Fortune',
+        `Tomorrow's skies over Brackenford: ${this.tomorrow}. Tonight's moon: ${phase.glyph} ${phase.name} — ${phase.omen} Daily omen: ${lk.name} (${lk.forecast}).${wardNote}${this.flush_coming() ? " After today's rain, lantern-caps are stirring — look for mushrooms in Cedar Hollow tomorrow morning." : ''}`,
+        'Weather & Lunar Oracle',
       );
     } else if (sel === 1) {
-      await this.say(`Brackenford News:${this.fest_news() || ' All is peaceful in Brackenford today.'}`, 'News Channel');
+      await this.say(`Brackenford Town Crier:${this.fest_news() || ' All lanterns burn steady across Brackenford tonight.'}`, 'Town Crier');
     } else if (sel === 2) {
       if ((this.season === 0 && this.day <= 5) || this.mapname === 'in_cottage') {
         const win = py_rng().random() < 0.7;
         if (win) {
           this.give('Relaxation Tea Leaves', 1);
-          await this.say('Wellkeeper New Year High-Low Gameshow! You guessed right and won Relaxation Tea Leaves!', 'TV Gameshow');
+          await this.say('Wellkeeper’s New Year Oracle Gameshow! Your lantern guess shone true — you won Relaxation Tea Leaves!', 'TV Gameshow');
         } else {
-          await this.say('Wellkeeper New Year High-Low Gameshow! So close—try again tomorrow!', 'TV Gameshow');
+          await this.say('Wellkeeper’s New Year Oracle Gameshow! The mist curled the other way — try again tomorrow!', 'TV Gameshow');
         }
         return;
       }
       if (this.weekday === 1) {
-        // Tuesday: The Delicious Hour
         const unknown = Object.keys(RECIPES).filter((r) => !this.recipes_discovered.includes(r));
         const dish = py_rng().choice(unknown.length ? unknown : Object.keys(RECIPES));
         if (!this.recipes_discovered.includes(dish)) this.recipes_discovered.push(dish);
-        await this.say(`Welcome to THE DELICIOUS HOUR! Today's featured recipe: ${this.recipe_line(dish)}! (Added to your discovered recipes!)`, 'Cooking Show');
+        await this.say(`Welcome to THE HEARTH & CAULDRON HOUR! Tonight's simmering recipe: ${this.recipe_line(dish)}! (Added to your grimoire of recipes!)`, 'Cooking Show');
       } else if (this.weekday === 5) {
-        // Saturday: TV Shopping Network
         const nextItem = TV_SHOPPING_ITEMS.find(([name]) => {
           if (name === 'Heartseed') return !this.berry_sources.includes('tv_shopping');
           return !this.inv[name] && !this.house_flags.includes(name);
         });
         if (!nextItem) {
-          await this.say('TV Shopping Network: You have bought every single item in our catalog! Thank you!', 'TV Shopping');
+          await this.say('Midnight Catalog Network: Every heirloom and curiosity in our vault now rests in your farmhouse!', 'Midnight Catalog');
         } else {
           this.tv_watched_saturday = nextItem[0];
           await this.say(
-            `Welcome to SATURDAY TV SHOPPING! Today's special is the ${nextItem[0]} for just ${nextItem[1]}G! (${nextItem[2]}) Use the Telephone at Gideon's Inn to order!`,
-            'TV Shopping'
+            `Welcome to SATURDAY MIDNIGHT CATALOG! Tonight's curio is the ${nextItem[0]} for ${nextItem[1]}G! (${nextItem[2]}) Ring the brass telephone at Gideon's Inn to order!`,
+            'Midnight Catalog'
           );
         }
       } else {
         const show = py_rng().choice([
-          'Star Rosalind: Space Princess',
-          'Mechabot Ultror',
-          'The Samurai Farmer Chronicles',
-          'Fairy & Me: Episode 14',
+          'Star Rosalind: Witch of the Nebula',
+          'Clockwork Automaton Ultror',
+          'Chronicles of the Lantern-Reaper',
+          'Hearthfolk & Me: The Thirteenth Candle',
         ]);
-        await this.say(`You watch an exciting episode of '${show}'.`, 'Variety Channel');
+        await this.say(`You settle in beside the glowing tube for an eerie, cozy episode of '${show}'.`, 'Variety Channel');
       }
     } else if (sel === 3) {
-      await this.say(py_rng().choice(BOOKS), 'Life on the Farm');
+      await this.say(py_rng().choice(BOOKS), 'Old Hollow Almanac');
+    } else if (sel === 4) {
+      const broadcast = midnightBroadcastFor(this.absday());
+      if (this.minutes >= 20 * 60 || phase.isSpooky) {
+        await this.say(
+          `♪ "${broadcast.title}" — ${broadcast.lines.join(' ')} (${phase.glyph} ${phase.name}: ${phase.shortHint})`,
+          broadcast.speaker,
+        );
+      } else {
+        await this.say(
+          `Soft rain-static crackles from the speaker... A warm voice whispers: "Tune back after 8:00 PM — or on any Veil or Harvest Moon — for tonight's tale: '${broadcast.title}'."`,
+          broadcast.speaker,
+        );
+      }
     }
   }
 
@@ -7700,55 +7782,78 @@ export class Game {
   }
 
   async confession_booth(): Promise<void> {
+    const wardPrice = hearthWardPrice(this.absday());
+    const wardLabel = this.has_hearth_ward()
+      ? 'Hearth Ward (Already Lit Today)'
+      : wardPrice === 0
+        ? `Hearth Ward (Free: ${this.moon_phase().name})`
+        : `Hearth Ward (${wardPrice}G · +1 Luck & Wisps)`;
     const opts = [
-      'Remove Equipped Fey Tool (1000G)',
+      'Unbind Equipped Fey Tool (1000G)',
       'Bless Fey Hoe or Watering Can (1000G)',
-      'Confess: Forgive me for littering / neglecting animals',
-      'Confess: I want to marry the Wellkeeper',
-      'Leave Booth',
+      'Confess: Forgive my farm neglect',
+      'Confess: My heart is the Wellkeeper’s',
+      wardLabel,
+      'Leave Candlelit Booth',
     ];
-    const sel = await this.menu('Church Confession Booth', opts);
-    if (sel === null || sel === 4) return;
+    const sel = await this.menu('Hollow Chapel Confession Booth', opts);
+    if (sel === null || sel === 5) return;
     if (sel === 0) {
       if (this.levels[this.tool] !== 5) {
-        await this.say('You do not currently have a Fey Tool stuck to your hand.', 'Lucan');
+        await this.say('Your fingers are free of Fey iron today — no dark binding clings to your grip.', 'Lucan');
       } else if (['Hoe', 'Watering Can'].includes(this.tool)) {
-        await this.say(`I cannot lift the curse from your Fey ${this.tool}; bless it instead (option 2). No charge.`, 'Lucan');
+        await this.say(`That ancient Fey ${this.tool} refuses a simple unbinding; let us bless it with bell-smoke instead (option 2). No charge.`, 'Lucan');
       } else if (this.gold < 1000) {
-        await this.say('A 1000G donation is required to lift the binding curse.', 'Lucan');
+        await this.say('A 1000G candle-offering is needed to coax the Fey grip open.', 'Lucan');
       } else {
         this.gold -= 1000;
         this.tool = TOOLS.find((t) => this.levels[t] !== 5 && this.tool_list().includes(t)) || 'Hoe';
-        await this.say('May the Wellkeeper cleanse this curse! You can freely switch tools again.', 'Lucan');
+        await this.say('The chapel bell rings once and the cold iron loosens! You may switch tools freely again.', 'Lucan');
       }
     } else if (sel === 1) {
       const cursedTarget = ['Hoe', 'Watering Can'].find((t) => this.levels[t] === 5);
       if (!cursedTarget) {
-        await this.say('You have no Fey Hoe or Fey Watering Can needing blessing. (Sickle/Hammer bless after 10 days; Rod/Axe after 25 uses!)', 'Lucan');
+        await this.say('You carry no Fey Hoe or Watering Can awaiting benediction. (Sickle & Hammer soften after 10 nights; Rod & Axe after 25 swings!)', 'Lucan');
       } else if (this.gold < 1000) {
-        await this.say('Blessing requires a 1000G offering.', 'Lucan');
+        await this.say('The blessing vigil requires a 1000G beeswax offering.', 'Lucan');
       } else {
         this.gold -= 1000;
         this.cursed_blesses[cursedTarget] = (this.cursed_blesses[cursedTarget] || 0) + 5;
         if (this.cursed_blesses[cursedTarget] >= 10) {
           this.levels[cursedTarget] = 6;
-          await this.say(`The curse is gone forever! Your ${cursedTarget} is now a HALLOWED ${cursedTarget}!`, 'Lucan');
+          await this.say(`Silver mist rises and vanishes! Your ${cursedTarget} is cleansed forever — now a HALLOWED ${cursedTarget}!`, 'Lucan');
         } else {
-          await this.say(`I have prayed over your ${cursedTarget} (${this.cursed_blesses[cursedTarget]}/10 blessings). Bless it once more to complete the ritual!`, 'Lucan');
+          await this.say(`Cedar smoke curls over your ${cursedTarget} (${this.cursed_blesses[cursedTarget]}/10 blessings). Return once more to complete the rite!`, 'Lucan');
         }
       }
+    } else if (sel === 4) {
+      if (this.has_hearth_ward()) {
+        await this.say('Your lantern-charm is already glowing warmly for today. Walk easy through the twilight.', 'Lucan');
+      } else if (this.gold < wardPrice) {
+        await this.say(`A beeswax Hearth Ward takes ${wardPrice}G — or come back on a Veil or Harvest Moon when the chapel lights them free!`, 'Lucan');
+      } else {
+        if (wardPrice > 0) this.gold -= wardPrice;
+        this.hearth_ward_day = this.absday();
+        playSfx('rank_up');
+        await this.say(
+          isFreeWardMoon(this.absday())
+            ? `Under the ${this.moon_phase().name}, the chapel shares its Hearth Ward freely! (+1 Luck today & gentler Lantern Wisp gifts.)`
+            : 'Brother Lucan touches a warm sprig of sage to your lantern. (+1 Luck today & richer Lantern Wisp blessings!)',
+          'Lucan',
+        );
+      }
     } else if ((sel === 2 || sel === 3) && this.confessed_day === this.absday()) {
-      await this.say('You have already confessed today. Come back tomorrow.', 'Lucan');
+      await this.say('The belfry has already heard your quiet confession today. Rest easy until tomorrow’s bell.', 'Lucan');
     } else if (sel === 2) {
       this.confessed_day = this.absday();
       for (const n of Object.keys(this.friend)) {
         this.friend[n] = clamp(this.friend[n] + 2, 0, 100);
       }
-      await this.say('The Wellkeeper forgives you. (+2 Villager Friendship!)', 'Lucan');
+      await this.say('The old hollows forgive a contrite heart, and the village feels warmer toward you. (+2 Villager Friendship!)', 'Lucan');
     } else if (sel === 3) {
       this.confessed_day = this.absday();
       this.friend['Wellkeeper'] = clamp((this.friend['Wellkeeper'] || 0) + 10, 0, 100);
-      await this.say('You have my blessing! Present the Promise Ribbon at the Wellkeeper Pond when her heart is Red!', 'Lucan');
+      await this.say('A brave romance with the spirit of the spring! Present the Promise Ribbon at the Wellkeeper Pond when her heart glows Red.', 'Lucan');
     }
   }
 
@@ -10972,13 +11077,26 @@ export class Game {
     // Turned in before closing time: the stall packs up with whatever it sold.
     if (this.stall) report.push('You packed up your stall early.', ...this.stall_close().map((l) => l.trim()).filter(Boolean));
 
-    // Advance crops that were watered yesterday
+    // Advance crops that were watered yesterday (+ Harvest Moon overnight growth surge)
+    const nightAbs = this.absday();
+    let lunarSurged = 0;
     for (const [pKey, c] of Object.entries(this.crops)) {
-      if (this.wet.has(pKey) && c[1] < CROPS[c[0]][2]) {
+      const maxAge = CROPS[c[0]][2];
+      if (this.wet.has(pKey) && c[1] < maxAge) {
         c[1] += 1;
+        if (c[1] < maxAge && shouldLunarBoostCrop(nightAbs, pKey)) {
+          c[1] += 1;
+          lunarSurged += 1;
+        }
       }
     }
+    if (lunarSurged > 0) {
+      report.push(
+        `The Harvest Moon bathed your watered furrows — ${lunarSurged} crop${lunarSurged > 1 ? 's' : ''} surged ahead overnight!`,
+      );
+    }
     this.wet = new CoordSet();
+    this.wisps_communed = [];
 
     // Advance calendar
     this.day += 1;
@@ -11241,7 +11359,8 @@ export class Game {
     this.save(1);
     pushDawnBackup(getBrowserStorage(), this.snapshot());
     this.msgs = [];
-    await this.say(`Good morning! ${this.date_str()}.  Weather: ${this.weather}.`, null);
+    const dawnMoon = this.moon_phase();
+    await this.say(`Good morning! ${this.date_str()}.  Weather: ${this.weather}.  Moon: ${dawnMoon.glyph} ${dawnMoon.name}.`, null);
     for (const r of report) {
       await this.say(r, null);
     }
@@ -11898,6 +12017,7 @@ export class Game {
       mineFloor: this.mapname === 'mine' ? this.mine_floor : undefined,
       mineType: this.mapname === 'mine' ? this.mine_type : undefined,
       townRank: rankGrade,
+      moonPhase: this.moon_phase().id,
       toolTier: UPGRADABLE.includes(this.tool) ? (this.levels[this.tool] || 0) : 0,
       zoom: 1,
       reducedMotion: s.reducedMotion,
@@ -12037,14 +12157,26 @@ export class Game {
     y += titleH + 1 + gap;
     line(y++, `${this.season_name.toUpperCase()} / YEAR ${this.year}`, '0C', true);
     const dayH = compact ? 2 : 3;
+    const moon = this.moon_phase();
     if (y < end) {
       label(y, String(this.day).padStart(2, '0'), compact ? 1.8 : 2.6, 7, dayH);
       s.put(x + 8, y, WEEKDAYS[this.weekday].toUpperCase(), '07', '00', true);
       if (y + 1 < end) s.put(x + 8, y + 1, fmt_time(this.minutes).replace(/(AM|PM)$/, ' $1'), '05');
+      if (!compact && y + 2 < end) {
+        s.put(x + 8, y + 2, clip(`${moon.glyph} ${moon.name}`, Math.max(1, w - 8)), moon.col, '00', moon.isSpooky);
+      }
     }
     y += dayH;
     const weatherMark = this.weather === 'Sunny' ? '*' : this.weather === 'Rain' ? '~' : this.weather === 'Snow' ? '.' : '!';
-    line(y, `${weatherMark} ${this.weather.toUpperCase()}`, WEATHER_COL[this.weather] || '09');
+    const weatherStr = `${weatherMark} ${this.weather.toUpperCase()}`;
+    line(y, weatherStr, WEATHER_COL[this.weather] || '09');
+    if (this.has_hearth_ward() && y < end && w >= weatherStr.length + 8) {
+      const wardBadge = '✦ WARD';
+      s.put(x + w - wardBadge.length, y, wardBadge, '0E', '00', true);
+    } else if (compact && y < end && w >= weatherStr.length + 4) {
+      const compactMoon = clip(`${moon.glyph} ${moon.name}`, Math.max(1, w - weatherStr.length - 1));
+      s.put(x + w - compactMoon.length, y, compactMoon, moon.col);
+    }
     y += 1 + gap;
 
     const tool = this.tool;
@@ -12491,6 +12623,11 @@ export class Game {
         if (b.spooked) continue;
         const def = INSECT_BY_NAME[b.species];
         if (def) at(b.x, b.y, def.glyph, flutter ? def.col : '07', true, 'animal');
+      }
+      // Dusk/night Lantern Wisps drifting across outdoor maps after 6:00 PM
+      const wisps = this.active_wisps();
+      for (const w of wisps) {
+        at(w.x, w.y, flutter ? '✦' : '✧', w.col, true, 'wisp');
       }
     // Player glyph color reflects Stamina & Fatigue state (White -> Orange -> Red -> Blue when exhausted!)
     const playerCol =
@@ -13737,13 +13874,13 @@ export class Game {
 
   async intro(): Promise<void> {
     const t = 'Ambrose';
-    await this.say(`Ho ho! You must be ${this.name}! Welcome to Brackenford! I'm Mayor Ambrose.`, t);
+    await this.say(`Ho ho — step into the lantern-light, ${this.name}! Welcome to Brackenford Hollow. I'm Mayor Ambrose.`, t);
     await this.say(
-      `Your grandfather left you this farm. Clear the field, till soil with your Hoe, sow seeds, and water them daily. Otto picks up your shipping bin ($) at 5:00 PM sharp!`,
+      `Your grandfather left you this moonlit homestead. Clear the brambles, till the dark loam with your Hoe, sow seeds, and water daily — Otto rattles up to your shipping bin ($) at 5:00 PM sharp!`,
       t
     );
     await this.say(
-      `Visit the 7 Hearthfolk at Willow Bend, soak in the Hot Spring on Beacon Hill, explore the 255-floor Spring & Lake Mines, and press M anytime for your Ranch Summary!`,
+      `Befriend the 7 Hearthfolk in Willow Bend, greet dusk Lantern Wisps after 6:00 PM, watch for Harvest Moons on your TV, delve the 255-floor Mines, and press M anytime for your Almanac!`,
       t
     );
   }

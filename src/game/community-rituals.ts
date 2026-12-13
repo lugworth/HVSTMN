@@ -121,10 +121,10 @@ export function classifySoilLens(opts: {
 
 // ---------------------------------------------------------------- Task 79: Valley Postbox & Neighbor Letters
 export const POSTBOX_GREETINGS: readonly string[] = [
-  'Thinking of you across the valley — hope your season is bright!',
-  'Saved a fresh moment from the farm to share with you.',
-  'Stop by the fields whenever the wind turns warm!',
-  'Grateful to have a neighbor like you in Brackenford.',
+  'Thinking of you across the misty hollow — may your lantern burn bright!',
+  'Sealed a quiet dusk-moment from the farm to share with you.',
+  'Follow the lantern path to the fields whenever the night wind softens!',
+  'Grateful to share Brackenford Hollow with a neighbor like you.',
 ];
 
 export interface OutgoingLetter {
@@ -240,17 +240,17 @@ export interface VillagerPortrait {
 }
 
 const PORTRAIT_MOTTOS: Record<string, string> = {
-  Rowan: 'Good steel is patient fire.',
-  Hollis: 'Every root remembers the rain.',
-  Gideon: 'A warm kettle keeps a village whole.',
-  Odessa: 'Watch the light before you lift the brush.',
-  Nico: 'Read the ripple, not the rush.',
-  Ingrid: 'Square timber outlasts the storm.',
-  Silas: 'Quiet notes hold the valley together.',
-  Rosalind: 'Bread rises best in good company.',
-  Tess: 'Save the brightest berries for friends.',
-  Ambrose: 'Small kindnesses build a lasting town.',
-  Margit: 'Walk softly and you will hear the pines.',
+  Rowan: 'Good steel remembers the ember long after night falls.',
+  Hollis: 'Every root listens beneath the autumn mist.',
+  Gideon: 'A lit lantern and a warm cauldron keep the hollow whole.',
+  Odessa: 'Watch the twilight edge before you dip the quill.',
+  Nico: 'Read the dark ripple, never the hurry.',
+  Ingrid: 'True cedar beams outlast every howling gale.',
+  Silas: 'Quiet almanac notes hold the hollow’s secrets.',
+  Rosalind: 'Hearth-bread rises sweetest in kind company.',
+  Tess: 'Keep the brightest preserves for moonlit evenings.',
+  Ambrose: 'Small lantern-kindnesses guard a lasting town.',
+  Margit: 'Walk softly at dusk and the pines will answer.',
 };
 
 export const PORTRAIT_MAX_HEARTS = 100;
@@ -297,11 +297,11 @@ export interface LostItemDef {
 }
 
 export const LOST_ITEMS_POOL: readonly LostItemDef[] = [
-  { id: 'rowan_caliper', item: "Rowan's Brass Caliper", owner: 'Rowan', hint: 'Smells faintly of forge coal and bears a blacksmith anvil mark.', map: 'woods', pos: [26, 9], rewardItem: 'Copper' },
-  { id: 'odessa_sketch', item: "Odessa's Pocket Sketchbook", owner: 'Odessa', hint: 'Pages filled with charcoal studies of Skyline Ridge clouds.', map: 'point', pos: [35, 11], rewardItem: 'Rosecap Flower Seeds' },
-  { id: 'rosalind_tin', item: "Rosalind's Recipe Tin", owner: 'Rosalind', hint: 'Dusted with flour and packed with handwritten pastry cards.', map: 'town', pos: [25, 15], rewardItem: 'Honey' },
-  { id: 'nico_compass', item: "Nico's Brass Compass", owner: 'Nico', hint: 'Salt-scratched dial engraved with a tiny leaping trout.', map: 'river', pos: [22, 11], rewardItem: 'Medium Fish' },
-  { id: 'silas_specs', item: "Silas's Reading Spectacles", owner: 'Silas', hint: 'Round wire frames tucked inside an herbarium cloth case.', map: 'woods', pos: [35, 10], rewardItem: 'Compost' },
+  { id: 'rowan_caliper', item: "Rowan's Brass Caliper", owner: 'Rowan', hint: 'Smells of forge-smoke and bears a crescent-and-anvil smith’s mark.', map: 'woods', pos: [26, 9], rewardItem: 'Copper' },
+  { id: 'odessa_sketch', item: "Odessa's Pocket Sketchbook", owner: 'Odessa', hint: 'Charcoal studies of lantern-wisps and Skyline Ridge fog banks.', map: 'point', pos: [35, 11], rewardItem: 'Rosecap Flower Seeds' },
+  { id: 'rosalind_tin', item: "Rosalind's Recipe Tin", owner: 'Rosalind', hint: 'Dusted with spiced flour and crammed with autumn cauldron-pie cards.', map: 'town', pos: [25, 15], rewardItem: 'Honey' },
+  { id: 'nico_compass', item: "Nico's Brass Compass", owner: 'Nico', hint: 'Salt-tarnished dial engraved with a moon-leaping trout.', map: 'river', pos: [22, 11], rewardItem: 'Medium Fish' },
+  { id: 'silas_specs', item: "Silas's Reading Spectacles", owner: 'Silas', hint: 'Round wire frames tucked inside a moth-embroidered herbarium cloth.', map: 'woods', pos: [35, 10], rewardItem: 'Compost' },
 ];
 
 export interface LostItemState {
@@ -472,31 +472,31 @@ export interface MysteryIsletDef {
 export const MYSTERY_ISLETS: Record<MysteryIsletTheme, MysteryIsletDef> = {
   bloom_isle: {
     theme: 'bloom_isle',
-    name: 'Off-Season Bloom Isle',
-    shanty: '♪ Row past the headland where warm currents sleep, where blossoms wake early and wild honey keeps! ♪',
+    name: 'Moon-Bloom Phantom Isle',
+    shanty: '♪ Row past the headland where warm currents sleep, where night-blossoms wake and wild honey keeps! ♪',
     foragePool: ['Duskbell Flower', 'Rosecap Flower', 'Wild Grape', 'Honey'],
     rareDrop: 'Clay Chime Shard',
     fishBonus: 'Coral Snapper',
   },
   moss_hollow: {
     theme: 'moss_hollow',
-    name: 'Glowing-Moss Hollow',
-    shanty: '♪ Lantern-green lichen and cedar-root spray, drift with the ferryman out of the bay! ♪',
+    name: 'Foxfire-Moss Hollow',
+    shanty: '♪ Lantern-green lichen and cedar-root spray, drift with the ferryman out through the gray! ♪',
     foragePool: ['Morel', 'Truffle', 'Medicinal Herb', 'Mushroom'],
     rareDrop: 'Copper Chime Shard',
     fishBonus: 'Cave Eel',
   },
   tide_reef: {
     theme: 'tide_reef',
-    name: 'Rare Tide-Pool Reef',
-    shanty: '♪ Low water glitters on amethyst stone, shells for the pocket and crabs on their own! ♪',
+    name: 'Whispering Tide-Pool Reef',
+    shanty: '♪ Low water glitters on amethyst stone, sea-ghosts keep shells till the fog-horn is blown! ♪',
     foragePool: ['Seaweed', 'Clam', 'Coral', 'Large Fish'],
     rareDrop: 'Clay Chime Shard',
     fishBonus: 'Storm Marlin',
   },
   star_shore: {
     theme: 'star_shore',
-    name: 'Star-Shard Shore',
+    name: 'Star-Wisp Shore',
     shanty: '♪ Where fallen stars cool in the indigo foam, fill up your rucksack before we row home! ♪',
     foragePool: ['Starlight Shard', 'Quartz', 'Moonstone', 'Sunstone'],
     rareDrop: 'Copper Chime Shard',
@@ -684,11 +684,11 @@ export const COTTAGE_VISITORS: readonly CottageVisitorDef[] = [
   {
     id: 'vespera',
     name: 'Vespera',
-    role: 'Travelling Botanist',
+    role: 'Moonlight Botanist',
     requiredTags: ['lamp', 'flower'],
     stayDays: 3,
     dailyGift: 'Duskbell Flower Seeds',
-    quote: 'Your lantern-lit cottage feels like a greenhouse at twilight — I could press specimens here for days!',
+    quote: 'Your lantern-lit cottage feels like a twilight conservatory — I could press moon-petals here for ages!',
   },
   {
     id: 'pip',
@@ -697,16 +697,16 @@ export const COTTAGE_VISITORS: readonly CottageVisitorDef[] = [
     requiredTags: ['bench', 'chime'],
     stayDays: 3,
     dailyGift: 'Herb Tea',
-    quote: 'That gentle wind-chime by the bench tunes my strings every morning. Thank you for hosting me!',
+    quote: 'That gentle wind-chime by the bench hums in tune with the dusk wisps. Thank you for hosting me!',
   },
   {
     id: 'bram_stay',
     name: 'Bram',
-    role: 'Heirloom Seed Trader',
+    role: 'Midnight Seed Trader',
     requiredTags: ['lamp', 'bench'],
     stayDays: 2,
     dailyGift: 'Compost',
-    quote: 'A warm lamp and cedar bench beat sleeping beside my seed cart any week!',
+    quote: 'A warm wrought-iron lamp and cedar bench beat sleeping beneath my creaking seed wagon any moon!',
   },
   {
     id: 'maren_stay',
@@ -715,7 +715,7 @@ export const COTTAGE_VISITORS: readonly CottageVisitorDef[] = [
     requiredTags: ['lamp', 'coastal'],
     stayDays: 3,
     dailyGift: 'Lumber',
-    quote: 'Driftwood joinery and harbor glass — this guest cottage has real coastal craft!',
+    quote: 'Salt-bleached driftwood and sea-glass lanterns — this cottage has proper coastal ghost-ship craft!',
   },
 ];
 

@@ -9,23 +9,23 @@ export const PERSONALITIES: readonly AnimalPersonality[] = ['timid', 'curious', 
 
 export const PERSONALITY_NOTES: Record<AnimalPersonality, { chicken: string; livestock: string; talk: string }> = {
   timid: {
-    chicken: 'hugs close to the coop doorway',
-    livestock: 'stays gently near the barn wall',
-    talk: 'blinks shyly, then leans into your hand.',
+    chicken: 'tucks beneath the warm coop lantern',
+    livestock: 'stays gently near the candlelit barn wall',
+    talk: 'blinks shyly at the mist, then leans into your hand.',
   },
   curious: {
-    chicken: 'pecks right up to the fence line',
-    livestock: 'trots over to greet you by the barn fence',
-    talk: 'sniffs your sleeves eagerly for treats!',
+    chicken: 'pecks right up to the misty fence line',
+    livestock: 'trots over to sniff your lantern by the barn gate',
+    talk: 'noses your cloak sleeves eagerly for treats!',
   },
   calm: {
-    chicken: 'preens steadily in the warm sun',
-    livestock: 'chews cud peacefully in the middle of the meadow',
-    talk: 'lets out a long, contented sigh.',
+    chicken: 'preens calmly beneath the cool autumn eaves',
+    livestock: 'chews clover peacefully in the misty meadow',
+    talk: 'lets out a long, cozy, contented sigh.',
   },
   playful: {
-    chicken: 'flutters in short hops across the yard',
-    livestock: 'kicks up its heels in a lively trot',
+    chicken: 'flutters in lively hops chasing drifting moths',
+    livestock: 'kicks up its heels in a spirited twilight trot',
     talk: 'bounces excitedly and nudges your shoulder!',
   },
 };
