@@ -21,6 +21,8 @@ export type OutCell = {
   bold: boolean;
   glow?: string;
   glowR?: number;
+  /** Soft radial light pool painted behind glyphs on canvas (`col` is always a strict Isotope hex). */
+  bloom?: { col: string; r: number; a: number };
   /** A small second glyph in its own colour on the upper right of the cell (fruit on a tree): a two-tone tile. */
   detail?: { ch: string; fg: string };
   /** Lettering: always drawn as its own glyph, never swapped for a high-res texture. */
@@ -232,6 +234,7 @@ function snapStrictIsotopeFrame(frame: OutCell[][]) {
       o.fg = toStrictIsotope(o.fg);
       o.bg = toStrictIsotope(o.bg);
       if (o.glow) o.glow = toStrictIsotope(o.glow);
+      if (o.bloom) o.bloom = { ...o.bloom, col: toStrictIsotope(o.bloom.col) };
       if (o.token) o.token = toStrictIsotope(o.token);
       if (o.rim) o.rim = toStrictIsotope(o.rim);
       if (o.foamCol) o.foamCol = toStrictIsotope(o.foamCol);
@@ -945,10 +948,10 @@ export function styleTile(F: Frame, x: number, y: number, tag: CellTag, cell: Ce
       if (dewy && hs < 0.03 && hash(wx * 2, wy, 140 + (Math.floor(F.t * 2) % 20)) > 0.45) {
         return { ch: '✧', fg: '#ffffff', bg: gb, bold: true };
       }
-      if (hs < 0.1) return { ch: "'", fg: th.grassDetail, bg: gb, bold: false };
-      if (hs > 0.62 && hs < 0.8) return { ch: '˙', fg: '#404040', bg: gb, bold: false };
-      if (hs < 0.15) return { ch: '`', fg: th.grassDetail, bg: gb, bold: false };
-      return { ch: ' ', fg: th.grassDetail, bg: gb, bold: false };
+      if (hs < 0.06) return { ch: '·', fg: '#404040', bg: gb, bold: false };
+      if (hs > 0.72 && hs < 0.8) return { ch: '˙', fg: '#404040', bg: gb, bold: false };
+      if (hs < 0.09) return { ch: '`', fg: '#404040', bg: gb, bold: false };
+      return { ch: ' ', fg: '#404040', bg: gb, bold: false };
     }
     case 'flower': {
       const gb = grassBg(F, wx, wy);
@@ -1053,12 +1056,12 @@ export function styleTile(F: Frame, x: number, y: number, tag: CellTag, cell: Ce
       const walled = (n: CellTag | null | undefined) => !!n && (n.t === 'wall' || n.t === 'door');
       const above = y > 0 ? F.tags[y - 1][x] : null;
       let o: OutCell = base
-        ? { ch: '▀', fg: '#ff9900', bg: '#404040', bold: false }
-        : { ch: '═', fg: '#ff9900', bg: '#404040', bold: false };
+        ? { ch: '▀', fg: '#808080', bg: '#404040', bold: false }
+        : { ch: '─', fg: '#808080', bg: '#404040', bold: false };
       if (!base && !walled(F.tags[y][x - 1])) o = { ...o, ch: '║', fg: '#c0c0c0' };
       else if (!base && !walled(F.tags[y][x + 1])) o = { ...o, ch: '║', fg: '#c0c0c0' };
       if (above && above.t === 'roof') {
-        o = { ...o, bg: '#000000', fg: '#808080' };
+        o = { ...o, bg: '#000000', fg: '#606060' };
         if (th.snow && hash(wx * 2, wy, 74) < 0.55) o = { ...o, ch: '╷', fg: '#ffffff' };
       }
       return o;
@@ -1076,13 +1079,10 @@ export function styleTile(F: Frame, x: number, y: number, tag: CellTag, cell: Ce
       const dn = F.tags[y + 1]?.[x];
       const lf = F.tags[y]?.[x - 1];
       const rt = F.tags[y]?.[x + 1];
-      if ((!up || up.t !== 'iwall') && dn && dn.t === 'floor') {
-        return { ch: '▄', fg: '#3300ff', bg: '#000000', bold: false };
+      if ((dn && dn.t === 'floor') || (up && up.t === 'floor') || (lf && lf.t === 'floor') || (rt && rt.t === 'floor')) {
+        return { ch: '░', fg: '#3300ff', bg: '#000000', bold: false };
       }
-      if ((!lf || lf.t !== 'iwall') || (!rt || rt.t !== 'iwall')) {
-        return { ch: '▓', fg: '#3300ff', bg: '#000000', bold: false };
-      }
-      return { ch: '▒', fg: '#3300ff', bg: '#000000', bold: false };
+      return { ch: '░', fg: '#404040', bg: '#000000', bold: false };
     }
     case 'pocket_seam':
       return { ch: '≋', fg: '#ff9900', bg: '#000000', bold: true, glow: '#ff9900', glowR: 3, accent: true };
@@ -1097,8 +1097,10 @@ export function styleTile(F: Frame, x: number, y: number, tag: CellTag, cell: Ce
       return { ch: hs < 0.5 ? '▓' : '▒', fg: '#606060', bg: '#000000', bold: false };
     }
     case 'floor': {
-      const nearTable = [[-2, 0], [2, 0], [0, -1], [0, 1], [-2, 1], [2, 1], [-2, -1], [2, -1]].some(([dx, dy]) => F.tags[y + dy]?.[x + dx]?.t === 'table');
-      if (nearTable) return { ch: '░', fg: '#ff0099', bg: '#000000', bold: false };
+      const orthoTable = [[-2, 0], [2, 0], [0, -1], [0, 1], [-1, 0], [1, 0]].some(([dx, dy]) => F.tags[y + dy]?.[x + dx]?.t === 'table');
+      const diagTable = !orthoTable && [[-2, 1], [2, 1], [-2, -1], [2, -1]].some(([dx, dy]) => F.tags[y + dy]?.[x + dx]?.t === 'table');
+      if (diagTable) return { ch: '░', fg: '#ff0099', bg: '#000000', bold: false };
+      if (orthoTable) return { ch: '░', fg: '#404040', bg: '#000000', bold: false };
       return { ch: hs < 0.08 ? '·' : wy % 2 ? '─' : ' ', fg: '#404040', bg: '#000000', bold: false };
     }
     case 'mfloor': {
@@ -1122,13 +1124,13 @@ export function styleTile(F: Frame, x: number, y: number, tag: CellTag, cell: Ce
     case 'bed': {
       const left = F.tags[y][x - 1];
       const head = !left || left.t !== 'bed';
-      if (head) return { ch: '▀', fg: '#ffffff', bg: '#3300ff', bold: false };
-      return { ch: hs < 0.5 ? '░' : '▒', fg: '#00ffff', bg: '#3300ff', bold: false };
+      if (head) return { ch: '▀', fg: '#ffffff', bg: '#404040', bold: false };
+      return { ch: '░', fg: '#00ffff', bg: '#000000', bold: false };
     }
     case 'tv':
       return { ch: '▣', fg: '#00ffff', bg: '#000000', bold: true, glow: '#00ffff', glowR: 6, accent: true };
     case 'cal':
-      return { ch: '▤', fg: '#ffffff', bg: '#000000', bold: false, detail: { ch: '▪', fg: '#ff0099' }, accent: true };
+      return { ch: '▤', fg: '#d0d0d0', bg: '#000000', bold: false, detail: { ch: '▪', fg: '#ff0099' }, accent: true };
     case 'table':
       return { ch: '▀', fg: '#ff9900', bg: '#000000', bold: false };
     case 'counter':
@@ -1140,19 +1142,19 @@ export function styleTile(F: Frame, x: number, y: number, tag: CellTag, cell: Ce
     case 'bookcase':
       return { ch: hs < 0.5 ? '▌' : '▐', fg: pick(['#ff0000', '#0066ff', '#33ff00', '#ff9900', '#cc00ff'], hash(wx * 2, wy, 60)), bg: '#000000', bold: false };
     case 'bath':
-      return { ch: hs < 0.5 ? '≈' : '∼', fg: '#00ffff', bg: '#3300ff', bold: false };
+      return { ch: hs < 0.5 ? '≈' : '∼', fg: '#00ffff', bg: '#000000', bold: false };
     case 'clock':
       return { ch: '◷', fg: '#00ffff', bg: '#000000', bold: true, accent: true };
     case 'mirror':
-      return { ch: '▯', fg: '#ffffff', bg: '#3300ff', bold: true, accent: true };
+      return { ch: '▯', fg: '#d0d0d0', bg: '#404040', bold: true, accent: true };
     case 'fridge':
-      return { ch: '▤', fg: '#ffffff', bg: '#404040', bold: true, accent: true };
+      return { ch: '▤', fg: '#d0d0d0', bg: '#404040', bold: true, accent: true };
     case 'cabinet':
       return { ch: '▤', fg: '#ff9900', bg: '#000000', bold: true, accent: true };
     case 'record_player':
       return { ch: '♪', fg: '#ff0099', bg: '#000000', bold: true, glow: '#cc00ff', glowR: 4, accent: true };
     case 'rug':
-      return { ch: (wx + wy) % 2 ? '░' : '▒', fg: '#ff0099', bg: '#3300ff', bold: false };
+      return { ch: '░', fg: (wx + wy) % 4 === 0 ? '#ff0099' : '#606060', bg: '#000000', bold: false };
     case 'lamp':
       return { ch: '✶', fg: '#ff9900', bg: '#000000', bold: true, glow: '#ff9900', glowR: 8, accent: true };
     case 'up':
@@ -1320,8 +1322,8 @@ const COMPOST_SOIL = '#404040';
 const COMPOST_CRUMB = '#ff9900';
 /** The blossom that marks a companion pairing under a seed bag's aim. */
 const COMPANION_MARK = '#ff0099';
-// Ornate strict-16 Base16 Isotope Dark jewel cartouche chrome (matching the opening title screen)
-const FENCE_RAIL = '#3300ff';
+// Comfort-tuned strict-16 Base16 Isotope Dark chrome: calm #606060 passive rails, pinpoint #00ffff jewel posts, #0066ff active sign board
+const FENCE_RAIL = '#606060';
 const FENCE_POST = '#00ffff';
 const SIGN_BOARD = '#0066ff';
 /** Pure obsidian interior backing for HUD-integrated dialogs and panels. */
@@ -1655,8 +1657,8 @@ export function computeFrame(
         else if (k === 'bar') o = { ch: '█', fg: toStrictIsotope(pal(cell[1])), bg: '#000000', bold: false };
         else if (k === 'bar:empty') o = { ch: '░', fg: '#404040', bg: '#000000', bold: false };
         else if (k === 'hud:fence') o = { ch: cell[0], fg: cell[0] === '+' ? FENCE_POST : FENCE_RAIL, bg: '#000000', bold: false };
-        else if (k === 'hud:legend') o = { ch: cell[0], fg: '╭─╮│╰╯'.includes(cell[0]) ? FENCE_POST : toStrictIsotope(pal(cell[1])), bg: '#000000', bold: cell[3] };
-        else if (k === 'valley:link') o = { ch: cell[0], fg: FENCE_POST, bg: '#000000', bold: false };
+        else if (k === 'hud:legend') o = { ch: cell[0], fg: '╭╮╰╯'.includes(cell[0]) ? FENCE_POST : '─│'.includes(cell[0]) ? FENCE_RAIL : toStrictIsotope(pal(cell[1])), bg: '#000000', bold: cell[3] };
+        else if (k === 'valley:link') o = { ch: cell[0], fg: FENCE_RAIL, bg: '#000000', bold: false };
         else if (k === 'hud:sign') o = { ch: cell[0], fg: toStrictIsotope(pal(cell[1])), bg: SIGN_BOARD, bold: cell[3] };
         else o = { ch: cell[0], fg: toStrictIsotope(pal(cell[1])), bg: toStrictIsotope(pal(cell[2], '#000000')), bold: cell[3] };
         if (tag.label) {
@@ -2145,6 +2147,11 @@ export function computeFrame(
   if (ctx.fx?.length) drawFx(out, ctx.fx, v, W, H, motion);
   if (!ctx.indoor) worldMargin(out, tags, buf, v, ctx.divX, ctx.divY, boxes);
   else if (ctx.mapName !== 'mine') indoorFrame(out, tags, buf, v, ctx.divX, ctx.divY, boxes);
+  if (palette === 'isotope' && !scr.highContrast) {
+    applyFocusPool(out, tags, v, W, H, !!ctx.indoor, lightMap, boxes);
+    applyBreathingHalos(out, tags, v, W, H, boxes);
+    applyLightBlooms(out, tags, v, W, H, ctx, sky, F, boxes, beacon, motion ? t : 0);
+  }
 
   const tod = toneFor(ctx.minutes, ctx.weather, !!ctx.indoor, ctx.mapName);
   if (palette !== 'isotope') {
@@ -2158,6 +2165,7 @@ export function computeFrame(
     for (let y = 0; y < H; y++) {
       for (let x = 0; x < W; x++) {
         const c = out[y][x];
+        c.bloom = undefined;
         const tg = tags[y]?.[x];
         const isUi = !tg || tg.t === 'ui';
         if (isUi && c.ch !== ' ') {
@@ -2366,6 +2374,7 @@ function indoorFrame(
   const wide = fx1 - fx0 >= 16;
   const tall = fy1 - fy0 >= 8;
 
+  const ROOM_RAIL = '#3300ff';
   for (let x = fx0 + 1; x < fx1; x++) {
     if (wide && x === midX) {
       setFrame(x, fy0, '❖', FENCE_POST, true);
@@ -2374,8 +2383,8 @@ function indoorFrame(
       setFrame(x, fy0, '╪', FENCE_POST);
       setFrame(x, fy1, '╪', FENCE_POST);
     } else {
-      setFrame(x, fy0, '═', FENCE_RAIL);
-      setFrame(x, fy1, '═', FENCE_RAIL);
+      setFrame(x, fy0, '═', ROOM_RAIL);
+      setFrame(x, fy1, '═', ROOM_RAIL);
     }
   }
   for (let y = fy0 + 1; y < fy1; y++) {
@@ -2383,14 +2392,352 @@ function indoorFrame(
       setFrame(fx0, y, '◈', FENCE_POST, true);
       setFrame(fx1, y, '◈', FENCE_POST, true);
     } else {
-      setFrame(fx0, y, '║', FENCE_RAIL);
-      setFrame(fx1, y, '║', FENCE_RAIL);
+      setFrame(fx0, y, '║', ROOM_RAIL);
+      setFrame(fx1, y, '║', ROOM_RAIL);
     }
   }
   setFrame(fx0, fy0, '╭', FENCE_POST);
   setFrame(fx1, fy0, '╮', FENCE_POST);
   setFrame(fx0, fy1, '╰', FENCE_POST);
   setFrame(fx1, fy1, '╯', FENCE_POST);
+}
+
+const FOCUS_EXEMPT_TILES = new Set(['door', 'tv', 'fireplace', 'lamp', 'farm_lamp', 'farm_shell_lamp', 'town_lantern', 'bed', 'cal', 'clock', 'record_player', 'kitchen', 'pocket_seam', 'pocket_geode', 'pocket_moss', 'up', 'down', 'exit']);
+const HALO_SURFACES = new Set(['grass', 'floor', 'rug', 'field', 'path', 'sand']);
+
+/**
+ * Brogue-style focus-pool lighting falloff: keeps full Base16 Isotope vibrancy around
+ * the player, villagers, doorways, and warm light fixtures while gently stepping distant
+ * peripheral terrain and far walls down into calm Isotope greys (#808080 -> #606060 -> #404040).
+ */
+function applyFocusPool(
+  out: OutCell[][],
+  tags: (CellTag | null)[][],
+  v: RenderCtx['view'],
+  W: number,
+  H: number,
+  indoor: boolean,
+  lightMap: Float32Array | null,
+  boxes: Screen['boxes'],
+) {
+  const anchors: { x: number; y: number; rx: number; ry: number }[] = [];
+  let hasPlayer = false;
+  const rxP = indoor ? 9 : 19;
+  const ryP = indoor ? 6 : 10;
+  for (let y = v.y; y < v.y + v.h && y < H; y++) {
+    for (let x = v.x; x < v.x + v.w && x < W; x++) {
+      const tg = tags[y][x];
+      if (!tg || tg.t === 'ui') continue;
+      if (tg.ent === 'player') {
+        hasPlayer = true;
+        anchors.push({ x, y, rx: rxP, ry: ryP });
+      } else if (
+        tg.ent === 'npc' ||
+        tg.t === 'door' ||
+        tg.t === 'tv' ||
+        tg.t === 'fireplace' ||
+        tg.t === 'lamp' ||
+        tg.t === 'farm_lamp' ||
+        tg.t === 'farm_shell_lamp' ||
+        tg.t === 'town_lantern' ||
+        (tg.k === 'deco' && tg.dch === '=')
+      ) {
+        anchors.push({ x, y, rx: indoor ? 6 : 8, ry: indoor ? 4 : 5 });
+      }
+    }
+  }
+  if (!hasPlayer) return;
+
+  const calmMid = (hex: string): string =>
+    hex === '#000000' || hex === '#404040'
+      ? hex
+      : hex === '#606060'
+        ? '#404040'
+        : hex === '#808080'
+          ? '#606060'
+          : hex === '#3300ff' || hex === '#0066ff'
+            ? '#606060'
+            : '#808080';
+
+  const calmFar = (hex: string): string =>
+    hex === '#000000' || hex === '#404040'
+      ? hex
+      : hex === '#606060' || hex === '#3300ff'
+        ? '#404040'
+        : '#606060';
+
+  const inBox = (x: number, y: number) => inAnyBox(boxes, x, y);
+  const y0 = indoor ? Math.max(1, v.y - 1) : v.y;
+  const y1 = indoor ? Math.min(H, v.y + v.h + 1) : Math.min(H, v.y + v.h);
+  const x0 = indoor ? Math.max(0, v.x - 2) : v.x;
+  const x1 = indoor ? Math.min(W, v.x + v.w + 2) : Math.min(W, v.x + v.w);
+
+  for (let y = y0; y < y1; y++) {
+    for (let x = x0; x < x1; x++) {
+      if (inBox(x, y)) continue;
+      const tg = tags[y]?.[x];
+      const o = out[y][x];
+      // Soften far indoor cartouche rails ('═' / '║') while preserving pinpoint cyan clasps & corners
+      if (!tg) {
+        if (indoor && o.ui && (o.ch === '═' || o.ch === '║')) {
+          let dMin = 99;
+          for (const a of anchors) {
+            const d = Math.hypot((x - a.x) / a.rx, (y - a.y) / a.ry);
+            if (d < dMin) dMin = d;
+          }
+          if (dMin > 1.25) o.fg = '#404040';
+          else if (dMin > 0.92) o.fg = '#606060';
+        }
+        continue;
+      }
+      if (
+        tg.t === 'ui' ||
+        tg.ent ||
+        tg.cropName ||
+        tg.fishPocket ||
+        tg.fixture ||
+        tg.k?.startsWith('obj:forage') ||
+        FOCUS_EXEMPT_TILES.has(tg.t) ||
+        o.aoeCol
+      ) {
+        continue;
+      }
+      if (lightMap && lightMap[y * W + x] >= 0.14) continue;
+
+      let dMin = 99;
+      for (const a of anchors) {
+        const d = Math.hypot((x - a.x) / a.rx, (y - a.y) / a.ry);
+        if (d < dMin) dMin = d;
+      }
+      const d = dMin + (blueNoise(tg.wx ?? x, tg.wy ?? y) - 0.5) * 0.24;
+      if (d <= 1.0) continue;
+
+      if (d > 1.48) {
+        o.fg = calmFar(o.fg);
+        if (o.bg !== '#000000') o.bg = o.bg === '#3300ff' ? '#000000' : '#404040';
+        o.bold = false;
+        o.glow = undefined;
+        o.detail = undefined;
+      } else {
+        o.fg = calmMid(o.fg);
+        if (o.bg === '#3300ff' && !WATERY.has(tg.t)) o.bg = '#000000';
+        o.bold = false;
+        o.glow = undefined;
+        if (o.detail) o.detail = { ch: o.detail.ch, fg: '#606060' };
+      }
+    }
+  }
+}
+
+/**
+ * 1-cell dark breathing halos around focal entities and glowing fixtures so vivid
+ * Base16 Isotope sprites never clash directly against neighboring saturated tiles.
+ */
+function applyBreathingHalos(
+  out: OutCell[][],
+  tags: (CellTag | null)[][],
+  v: RenderCtx['view'],
+  W: number,
+  H: number,
+  boxes: Screen['boxes'],
+) {
+  const inBox = (x: number, y: number) => inAnyBox(boxes, x, y);
+  const foci: [number, number][] = [];
+  for (let y = v.y; y < v.y + v.h && y < H; y++) {
+    for (let x = v.x; x < v.x + v.w && x < W; x++) {
+      const tg = tags[y][x];
+      if (!tg || tg.t === 'ui') continue;
+      if (tg.ent === 'player' || tg.ent === 'npc' || tg.t === 'door' || tg.t === 'tv' || tg.t === 'fireplace' || tg.t === 'lamp') {
+        foci.push([x, y]);
+      }
+    }
+  }
+  if (!foci.length) return;
+
+  for (const [fx, fy] of foci) {
+    const center = out[fy][fx];
+    const cTag = tags[fy][fx];
+    if (cTag && !WATERY.has(cTag.t) && !center.aoeCol && !inBox(fx, fy) && (center.bg === '#3300ff' || center.bg === '#0066ff')) {
+      center.bg = '#000000';
+    }
+    for (let dy = -1; dy <= 1; dy++) {
+      for (let dx = -1; dx <= 1; dx++) {
+        if (!dx && !dy) continue;
+        const nx = fx + dx;
+        const ny = fy + dy;
+        if (nx < v.x || ny < v.y || nx >= v.x + v.w || ny >= v.y + v.h || nx >= W || ny >= H) continue;
+        if (inBox(nx, ny)) continue;
+        const nt = tags[ny][nx];
+        if (!nt || nt.t === 'ui' || nt.ent || nt.cropName || nt.fixture || nt.fishPocket || nt.k?.startsWith('obj:forage')) continue;
+        if (!HALO_SURFACES.has(nt.t)) continue;
+        const no = out[ny][nx];
+        if (no.aoeCol) continue;
+        if (no.bg === '#3300ff' || no.bg === '#0066ff') no.bg = '#000000';
+        if ((nt.t === 'rug' || nt.t === 'floor') && (no.fg === '#ff0099' || no.fg === '#3300ff')) {
+          no.fg = '#404040';
+        }
+      }
+    }
+  }
+}
+
+/**
+ * Assign soft radial canvas light blooms to indoor fixtures, doorways, clerestory sunbeams,
+ * outdoor windows, lanterns, water glints, fireflies, ripe crops, mine torches, and the player.
+ * Every bloom color is strictly one of the 16 Base16 Isotope Dark hexes and alpha values stay
+ * gentle (0.08–0.30) so pools look warm and luminous without causing glare or eye fatigue.
+ */
+function applyLightBlooms(
+  out: OutCell[][],
+  tags: (CellTag | null)[][],
+  v: RenderCtx['view'],
+  W: number,
+  H: number,
+  ctx: RenderCtx,
+  sky: Sky,
+  F: Frame,
+  boxes: Screen['boxes'],
+  beacon: [number, number] | null,
+  t: number,
+) {
+  const inBox = (x: number, y: number) => inAnyBox(boxes, x, y);
+  const h = (((ctx.minutes / 60) % 24) + 24) % 24;
+  const fair = ctx.weather !== 'Rain' && ctx.weather !== 'Typhoon' && ctx.weather !== 'Blizzard';
+  const goldenHour = fair && ((h >= 6 && h < 8) || (h >= 16.5 && h < 18.75));
+  const daytime = h >= 6 && h < 18.5;
+  const isMine = ctx.mapName === 'mine';
+  // Quantized ~6Hz phase keeps organic fire/TV flicker smooth without thrashing dirty rects
+  const qT = t > 0 ? Math.floor(t * 6) / 6 : 0;
+  const flick = (x: number, y: number, speed: number, amp: number) =>
+    qT > 0 ? Math.sin(qT * speed + x * 1.3 + y * 2.1) * amp : 0;
+  const setBloom = (x: number, y: number, col: string, r: number, a: number) => {
+    const o = out[y]?.[x];
+    if (!o || o.ui || inBox(x, y)) return;
+    const qa = Math.round(Math.max(0.06, Math.min(0.32, a)) * 100) / 100;
+    const qr = Math.round(Math.max(1.0, Math.min(3.5, r)) * 10) / 10;
+    if (!o.bloom || qa > o.bloom.a) o.bloom = { col, r: qr, a: qa };
+  };
+
+  for (let y = v.y; y < v.y + v.h && y < H; y++) {
+    for (let x = v.x; x < v.x + v.w && x < W; x++) {
+      const tg = tags[y][x];
+      if (!tg || tg.t === 'ui' || inBox(x, y)) continue;
+      const o = out[y][x];
+
+      // ---- Player subtle personal focus / lantern aura
+      if (tg.ent === 'player') {
+        if (isMine || sky.lanterns) {
+          setBloom(x, y, '#ff9900', 3.1, 0.23 + flick(x, y, 5.5, 0.02));
+        } else if (ctx.indoor) {
+          const nightIn = h >= 18.5 || h < 5.5;
+          setBloom(x, y, nightIn ? '#ff9900' : '#ffffff', nightIn ? 2.6 : 2.1, nightIn ? 0.17 : 0.10);
+        } else if (goldenHour) {
+          setBloom(x, y, '#ff9900', 2.4, 0.13);
+        } else {
+          setBloom(x, y, '#ffffff', 2.0, 0.09);
+        }
+        continue;
+      }
+
+      // ---- Indoor fixtures & natural light openings
+      if (ctx.indoor && !isMine) {
+        if (tg.t === 'tv') {
+          setBloom(x, y, '#00ffff', 2.4, 0.21 + flick(x, y, 4.8, 0.03));
+        } else if (tg.t === 'fireplace') {
+          setBloom(x, y, '#ff9900', 3.1, 0.26 + flick(x, y, 6.7, 0.04));
+        } else if (tg.t === 'lamp') {
+          setBloom(x, y, '#ff9900', 2.6, 0.22 + flick(x, y, 4.1, 0.02));
+        } else if (tg.t === 'kitchen') {
+          setBloom(x, y, '#ff9900', 2.0, 0.15 + flick(x, y, 5.2, 0.02));
+        } else if (tg.t === 'record_player') {
+          setBloom(x, y, '#cc00ff', 1.7, 0.14 + flick(x, y, 3.0, 0.02));
+        } else if (tg.t === 'exit' || tg.t === 'door') {
+          if (daytime && fair) {
+            setBloom(x, y, '#ff9900', 2.8, goldenHour ? 0.26 : 0.23);
+          } else {
+            setBloom(x, y, fair ? '#0066ff' : '#00ffff', 2.1, 0.15);
+          }
+        } else if (tg.t === 'iwall' && tg.k === 'deco' && tg.dch === '=') {
+          setBloom(x, y, daytime && fair ? '#00ffff' : '#0066ff', 2.1, daytime && fair ? 0.17 : 0.13);
+        } else if (
+          daytime &&
+          fair &&
+          tg.t === 'iwall' &&
+          tags[y + 1]?.[x]?.t === 'floor' &&
+          (tg.wx ?? x) % 6 === 2
+        ) {
+          // Clerestory daylight shaft spilling downward onto the oak floor
+          setBloom(x, y + 1, '#ff9900', 2.1, goldenHour ? 0.16 : 0.13);
+        } else if (tg.t === 'clock') {
+          setBloom(x, y, '#00ffff', 1.4, 0.09);
+        }
+        continue;
+      }
+
+      // ---- Mine torches, mineral veins, geodes & exits
+      if (isMine) {
+        if (tg.t === 'mwall' && isTorch(F, x, y, tg)) {
+          setBloom(x, y, '#ff9900', 3.1, 0.27 + flick(x, y, 6.9, 0.04));
+        } else if (tg.t === 'pocket_geode') {
+          setBloom(x, y, '#00ffff', 1.8, 0.16 + flick(x, y, 3.2, 0.02));
+        } else if (tg.t === 'pocket_seam') {
+          setBloom(x, y, '#ff9900', 1.8, 0.15 + flick(x, y, 3.8, 0.02));
+        } else if (tg.t === 'up' || tg.t === 'down' || tg.t === 'exit') {
+          setBloom(x, y, '#00ffff', 1.9, 0.15);
+        } else if (tg.t === 'mfloor' && o.ch === '✦') {
+          setBloom(x, y, '#00ffff', 1.3, 0.11);
+        }
+        continue;
+      }
+
+      // ---- Outdoor windows, doors, lanterns, fireplaces, glints, ripe crops & fireflies
+      const pane = tg.t === 'wall' && tg.k === 'deco' && tg.dch === '=';
+      if (pane) {
+        const beaconHere = !!beacon && beacon[0] === x && beacon[1] === y;
+        if (beaconHere) {
+          setBloom(x, y, '#ffffff', 3.4, 0.30);
+        } else if (sky.windowsLit && windowLit(ctx.minutes, tg.wx ?? x, tg.wy ?? y)) {
+          setBloom(x, y, '#ff9900', 2.4, 0.23 + flick(x, y, 3.5, 0.02));
+        } else if (fair && sky.amb > 0.72) {
+          setBloom(x, y, goldenHour ? '#ff9900' : '#00ffff', 1.5, 0.11);
+        }
+      } else if (tg.t === 'door') {
+        if (sky.windowsLit) {
+          setBloom(x, y, '#ff9900', 2.4, 0.22 + flick(x, y, 3.3, 0.02));
+        } else if (o.ch === '▯') {
+          setBloom(x, y, '#ff9900', 2.2, 0.19);
+        } else if (fair) {
+          setBloom(x, y, '#ff9900', 1.6, 0.11);
+        }
+      } else if (tg.t === 'farm_lamp' || tg.t === 'farm_shell_lamp' || tg.t === 'town_lantern') {
+        const gold = tg.t === 'town_lantern' && ctx.townRank === 'S';
+        const shell = tg.t === 'farm_shell_lamp';
+        const col = gold ? '#ffffff' : shell ? '#00ffff' : '#ff9900';
+        if (sky.windowsLit) {
+          setBloom(x, y, col, gold ? 3.4 : 3.0, (gold ? 0.28 : 0.24) + flick(x, y, 5.1, 0.03));
+        } else {
+          setBloom(x, y, col, 1.5, 0.10);
+        }
+      } else if (tg.t === 'fireplace') {
+        setBloom(x, y, '#ff9900', 3.0, 0.26 + flick(x, y, 6.7, 0.04));
+      } else if (WATERY.has(tg.t)) {
+        if (o.ch === '✦') {
+          setBloom(x, y, '#00ffff', 1.5, 0.14);
+        } else if ((tg.t === 'spring' || tg.t === 'fountain') && (tg.wx ?? x) % 3 === 0 && (tg.wy ?? y) % 2 === 0) {
+          setBloom(x, y, '#00ffff', 1.9, 0.10);
+        }
+      } else if (tg.t === 'grass' && o.ch === '·' && o.glow === '#ff9900') {
+        // Evening fireflies
+        setBloom(x, y, '#ff9900', 1.5, 0.18);
+      } else if ((tg.k || '').startsWith('crop:ripe') && !tg.ent) {
+        // Gentle harvest-ready shimmer on ripe crops
+        const ripeCol = o.fg === '#ff9900' || o.fg === '#ff0099' ? '#ff9900' : '#33ff00';
+        setBloom(x, y, ripeCol, 1.2, 0.08);
+      } else if (tg.trap === 'ready') {
+        setBloom(x, y, '#ff9900', 1.6, 0.15);
+      }
+    }
+  }
 }
 
 const MIRROR: Record<string, string> = { '▄': '▀', '▀': '▄', '◢': '◥', '◣': '◤', '▲': '▼' };
@@ -3182,9 +3529,43 @@ function indoorAtmosphere(
   const h = (((ctx.minutes / 60) % 24) + 24) % 24;
   const fair = ctx.weather !== 'Rain' && ctx.weather !== 'Typhoon' && ctx.weather !== 'Blizzard';
   const slant = h >= 12 ? 1 : -1;
+  const moteTick = Math.floor(t * 1.5);
 
-  // Daytime (6:00 AM - 5:30 PM): angled warm sunbeams from north clerestory windows
-  if (h >= 6 && h < 17.5 && fair) {
+  // Fixture surface spill: TV casts a soft cyan reflection on the floor directly beneath it,
+  // and doorways spill warm sunlit dust motes inward during fair daytime & twilight.
+  for (let y = v.y; y < v.y + v.h && y < H; y++) {
+    for (let x = v.x; x < v.x + v.w && x < W; x++) {
+      const tg = tags[y][x];
+      if (!tg) continue;
+      if (tg.t === 'tv') {
+        const below = tags[y + 1]?.[x];
+        const bo = out[y + 1]?.[x];
+        if (below && below.t === 'floor' && !below.ent && bo && (bo.ch === ' ' || bo.ch === '─')) {
+          bo.ch = '·';
+          bo.fg = '#00ffff';
+          bo.plain = true;
+        }
+      } else if ((tg.t === 'exit' || tg.t === 'door') && h >= 6 && h < 18.5 && fair) {
+        // Warm sunlit threshold dust motes on the floor immediately inside the doorway
+        for (const [dx, dy] of [[0, -1], [-1, -1], [1, -1], [0, 1]]) {
+          const nx = x + dx;
+          const ny = y + dy;
+          if (ny < v.y || ny >= v.y + v.h || nx < v.x || nx >= v.x + v.w || ny >= H || nx >= W) continue;
+          const nt = tags[ny]?.[nx];
+          const no = out[ny]?.[nx];
+          if (!nt || nt.t !== 'floor' || nt.ent || !no) continue;
+          if ((no.ch === ' ' || no.ch === '─') && hash((nt.wx ?? nx) + moteTick, nt.wy ?? ny, 243) < 0.34) {
+            no.ch = '·';
+            no.fg = '#ff9900';
+            no.plain = true;
+          }
+        }
+      }
+    }
+  }
+
+  // Daytime & twilight (6:00 AM - 6:30 PM): angled warm sunbeams from north clerestory windows
+  if (h >= 6 && h < 18.5 && fair) {
     const origins: [number, number, number][] = [];
     for (let y = v.y; y < v.y + v.h && y < H; y++) {
       for (let x = v.x; x < v.x + v.w && x < W; x++) {
@@ -3197,7 +3578,6 @@ function indoorAtmosphere(
         }
       }
     }
-    const moteTick = Math.floor(t * 1.5);
     for (const [ox, oy, dySign] of origins) {
       for (let step = 1; step <= 3; step++) {
         const bx = ox + (dySign > 0 ? slant * Math.floor(step / 2) : 0);
@@ -3206,8 +3586,9 @@ function indoorAtmosphere(
         const tg = tags[by][bx];
         if (!tg || tg.t !== 'floor') break;
         const o = out[by][bx];
-        o.bg = step === 1 ? '#606060' : '#404040';
-        if (!tg.ent && o.ch === ' ' && hash((tg.wx ?? bx) + moteTick, tg.wy ?? by, 241) < 0.22) {
+        // Calm charcoal sun-patch (#404040) paired with soft radial bloom avoids harsh grey slabs
+        if (step <= 2) o.bg = '#404040';
+        if (!tg.ent && o.ch === ' ' && hash((tg.wx ?? bx) + moteTick, tg.wy ?? by, 241) < 0.24) {
           o.ch = '˙';
           o.fg = '#ff9900';
           o.plain = true;
@@ -3225,6 +3606,7 @@ function indoorAtmosphere(
         const tg = tags[y][x];
         if (!tg || tg.t === 'ui') continue;
         if (tg.t === 'fireplace') lights.push({ x, y, r: 6.5, col: hexToRgb('#ff9900'), k: 0.95 });
+        else if (tg.t === 'lamp') lights.push({ x, y, r: 5.5, col: hexToRgb('#ff9900'), k: 0.85 });
         else if (tg.t === 'tv') lights.push({ x, y, r: 4.2, col: hexToRgb('#00ffff'), k: 0.55 });
         else if (tg.t === 'kitchen') lights.push({ x, y, r: 4.0, col: hexToRgb('#ff9900'), k: 0.6 });
         else if (tg.t === 'exit') lights.push({ x, y, r: 3.5, col: hexToRgb('#ff9900'), k: 0.5 });
@@ -3392,6 +3774,8 @@ function decorateBoxes(out: OutCell[][], boxes: Screen['boxes'], W: number, H: n
           } else {
             o.bg = '#000000';
             if ('─├┤'.includes(o.ch)) o.fg = '#404040';
+            else if (o.ch === '═') o.fg = '#3300ff';
+            else if (o.ch === '╪') o.fg = '#00ffff';
           }
         }
       }
@@ -3408,6 +3792,7 @@ function decorateBoxes(out: OutCell[][], boxes: Screen['boxes'], W: number, H: n
     }
     const accentHex = b.accent ? toStrictIsotope(pal(b.accent, '')) : '';
     const cardBg = b.fillBoard ? '#3300ff' : HUD_PANEL_BG;
+    const modalRail = b.accent || b.w >= 40 ? '#3300ff' : FENCE_RAIL;
     const midX = b.x + Math.floor(b.w / 2);
     // Detect title span on top rail so jewelled '◈' finials flank any box title cleanly
     let titleL = -1;
@@ -3424,6 +3809,7 @@ function decorateBoxes(out: OutCell[][], boxes: Screen['boxes'], W: number, H: n
       for (let x = b.x; x < b.x + b.w && x < W; x++) {
         if (y < 0 || x < 0) continue;
         const o = out[y][x];
+        o.bloom = undefined;
         const border = y === b.y || y === b.y + b.h - 1 || x === b.x || x === b.x + b.w - 1;
         if (border) {
           o.bg = cardBg;
@@ -3445,7 +3831,7 @@ function decorateBoxes(out: OutCell[][], boxes: Screen['boxes'], W: number, H: n
             } else if (b.kind === 'tv' || b.fillBoard) {
               o.fg = FENCE_POST;
             } else {
-              o.fg = FENCE_RAIL;
+              o.fg = modalRail;
             }
           } else if (y === b.y && x > b.x && x < b.x + b.w - 1) {
             o.bg = b.fillBoard ? '#3300ff' : '#000000';
@@ -3468,8 +3854,8 @@ function decorateBoxes(out: OutCell[][], boxes: Screen['boxes'], W: number, H: n
             o.bold = true;
           }
         } else if (b.kind === 'tv') {
-          // Strict-16 CRT phosphor scanline rows across interior TV broadcast panels
-          o.bg = (y - b.y) % 2 === 0 ? '#000000' : '#3300ff';
+          // Calm charcoal scanlines across interior TV broadcast panels for comfortable reading
+          o.bg = (y - b.y) % 2 === 0 ? '#000000' : '#404040';
         } else {
           if (o.bg === '#000000') o.bg = cardBg;
           if ('─├┤'.includes(o.ch)) o.fg = b.fillBoard ? FENCE_POST : FENCE_RAIL;
@@ -3526,9 +3912,11 @@ export function frameDirtyRect(prev: OutCell[][] | null, next: OutCell[][]): Dir
           if (label) labels.push({ x0: x, y0: y, x1: x + label.w, y1: y + label.h });
         }
       }
+      const bloomChanged =
+        p.bloom?.col !== n.bloom?.col || p.bloom?.r !== n.bloom?.r || p.bloom?.a !== n.bloom?.a;
       if (
         p.ch !== n.ch || p.fg !== n.fg || p.bg !== n.bg || p.bold !== n.bold ||
-        p.glow !== n.glow || p.glowR !== n.glowR || p.token !== n.token || p.rim !== n.rim ||
+        p.glow !== n.glow || p.glowR !== n.glowR || bloomChanged || p.token !== n.token || p.rim !== n.rim ||
         p.face?.[0] !== n.face?.[0] || p.face?.[1] !== n.face?.[1] || p.riding !== n.riding ||
         p.shift?.[0] !== n.shift?.[0] || p.shift?.[1] !== n.shift?.[1] || p.ghost !== n.ghost ||
         p.plain !== n.plain || p.ui !== n.ui || p.accent !== n.accent || p.seed !== n.seed ||
@@ -3543,10 +3931,20 @@ export function frameDirtyRect(prev: OutCell[][] | null, next: OutCell[][]): Dir
         p.subBar?.frac !== n.subBar?.frac || p.subBar?.pos !== n.subBar?.pos ||
         p.subBar?.col !== n.subBar?.col || p.subBar?.track !== n.subBar?.track
       ) {
-        if (x < minX) minX = x;
-        if (x > maxX) maxX = x;
-        if (y < minY) minY = y;
-        if (y > maxY) maxY = y;
+        if (bloomChanged) {
+          const maxR = Math.max(p.bloom?.r ?? 0, n.bloom?.r ?? 0);
+          const rx = Math.ceil(maxR * 2.4);
+          const ry = Math.ceil(maxR);
+          if (x - rx < minX) minX = x - rx;
+          if (x + rx > maxX) maxX = x + rx;
+          if (y - ry < minY) minY = y - ry;
+          if (y + ry > maxY) maxY = y + ry;
+        } else {
+          if (x < minX) minX = x;
+          if (x > maxX) maxX = x;
+          if (y < minY) minY = y;
+          if (y > maxY) maxY = y;
+        }
       }
     }
   }
@@ -3627,6 +4025,69 @@ export function drawFrame(g: CanvasRenderingContext2D, frame: OutCell[][], m: Me
       // +1px overlap on both axes so scaled canvases show no seams between cells
       g.fillRect(Math.floor(x0 * cw), Math.floor(y * ch), Math.ceil((x - x0) * cw) + 1, Math.ceil(ch) + 1);
       x0 = x;
+    }
+  }
+  // Soft radial light blooms: painted in additive mode over obsidian/world backgrounds and clipped
+  // to the dirty rect; UI cells are re-masked immediately after so HUD and modals never bleed light.
+  if (typeof g.createRadialGradient === 'function' && X1 > X0 && Y1 > Y0) {
+    const fW = frame[0]?.length ?? 0;
+    const fH = frame.length;
+    const bx0 = Math.max(0, X0 - 9);
+    const by0 = Math.max(0, Y0 - 5);
+    const bx1 = Math.min(fW, X1 + 9);
+    const by1 = Math.min(fH, Y1 + 5);
+    const clipX = Math.floor(X0 * cw);
+    const clipY = Math.floor(Y0 * ch);
+    const clipW = Math.ceil((X1 - X0) * cw) + 1;
+    const clipH = Math.ceil((Y1 - Y0) * ch) + 1;
+    let hadBloom = false;
+    for (let y = by0; y < by1; y++) {
+      const row = frame[y];
+      for (let x = bx0; x < bx1; x++) {
+        const b = row[x].bloom;
+        if (!b || row[x].ui) continue;
+        const cx = (x + 0.5) * cw;
+        const cy = (y + 0.5) * ch;
+        const rad = b.r * ch;
+        if (cx + rad < clipX || cx - rad > clipX + clipW || cy + rad < clipY || cy - rad > clipY + clipH) continue;
+        if (!hadBloom) {
+          hadBloom = true;
+          g.save();
+          if (typeof g.rect === 'function' && typeof g.clip === 'function') {
+            g.beginPath();
+            g.rect(clipX, clipY, clipW, clipH);
+            g.clip();
+          }
+          g.globalCompositeOperation = 'lighter';
+        }
+        const [r, gr, bl] = hexToRgb(b.col);
+        const grad = g.createRadialGradient(cx, cy, 0, cx, cy, rad);
+        grad.addColorStop(0, `rgba(${r},${gr},${bl},${b.a})`);
+        grad.addColorStop(0.42, `rgba(${r},${gr},${bl},${(b.a * 0.42).toFixed(3)})`);
+        grad.addColorStop(1, `rgba(${r},${gr},${bl},0)`);
+        g.fillStyle = grad;
+        g.beginPath();
+        g.arc(cx, cy, rad, 0, Math.PI * 2);
+        g.fill();
+      }
+    }
+    if (hadBloom) {
+      g.restore();
+      // Keep HUD rails, sidebars, room cartouche margin, and modal cards crisp and light-tight
+      for (let y = Y0; y < Y1; y++) {
+        const row = frame[y];
+        let ux0 = -1;
+        for (let x = X0; x <= X1; x++) {
+          const isUi = x < X1 && !!row[x].ui;
+          if (isUi && ux0 < 0) {
+            ux0 = x;
+          } else if (ux0 >= 0 && (!isUi || row[x].bg !== row[ux0].bg)) {
+            g.fillStyle = row[ux0].bg;
+            g.fillRect(Math.floor(ux0 * cw), Math.floor(y * ch), Math.ceil((x - ux0) * cw) + 1, Math.ceil(ch) + 1);
+            ux0 = isUi ? x : -1;
+          }
+        }
+      }
     }
   }
   let curFont = '';
@@ -3903,6 +4364,6 @@ export function drawFrame(g: CanvasRenderingContext2D, frame: OutCell[][], m: Me
 /** Cheap change detection so we only repaint when something visible changed. */
 export function frameSignature(frame: OutCell[][]): string {
   let s = '';
-  for (const row of frame) for (const o of row) s += o.ch + o.fg + o.bg + (o.bold ? 1 : 0) + (o.glow ? 'g' : '') + (o.seed ? (o.seed * 97) | 0 : '') + (o.foam ? 'f' + o.foam + o.foamCol : '') + (o.plot ? 'p' + o.plot + o.plotCol : '') + (o.aoe ? 'a' + o.aoe + o.aoeCol : '') + (o.aoePrimary ? 'P' : '') + (o.actionReticle ? 'A' : '') + (o.face ? `F${o.face[0]},${o.face[1]}` : '') + (o.riding ? 'R' : '') + (o.shift ? `S${o.shift[0].toFixed(3)},${o.shift[1].toFixed(3)}` : '') + (o.ghost ? `G${o.ghost}` : '') + (o.detail ? 'd' + o.detail.ch + o.detail.fg : '') + (o.texture ? `t${o.texture.kind}:${o.texture.x}:${o.texture.y}:${o.textureGlyph}` : '') + (o.label ? `l${o.label.text}:${o.label.scale}:${o.label.w}:${o.label.h}` : '') + (o.subBar ? `b${Math.round(o.subBar.frac * 100)}:${o.subBar.pos}${o.subBar.col}${o.subBar.track}` : '');
+  for (const row of frame) for (const o of row) s += o.ch + o.fg + o.bg + (o.bold ? 1 : 0) + (o.glow ? 'g' : '') + (o.bloom ? `B${o.bloom.col}${o.bloom.r},${o.bloom.a}` : '') + (o.seed ? (o.seed * 97) | 0 : '') + (o.foam ? 'f' + o.foam + o.foamCol : '') + (o.plot ? 'p' + o.plot + o.plotCol : '') + (o.aoe ? 'a' + o.aoe + o.aoeCol : '') + (o.aoePrimary ? 'P' : '') + (o.actionReticle ? 'A' : '') + (o.face ? `F${o.face[0]},${o.face[1]}` : '') + (o.riding ? 'R' : '') + (o.shift ? `S${o.shift[0].toFixed(3)},${o.shift[1].toFixed(3)}` : '') + (o.ghost ? `G${o.ghost}` : '') + (o.detail ? 'd' + o.detail.ch + o.detail.fg : '') + (o.texture ? `t${o.texture.kind}:${o.texture.x}:${o.texture.y}:${o.textureGlyph}` : '') + (o.label ? `l${o.label.text}:${o.label.scale}:${o.label.w}:${o.label.h}` : '') + (o.subBar ? `b${Math.round(o.subBar.frac * 100)}:${o.subBar.pos}${o.subBar.col}${o.subBar.track}` : '');
   return s;
 }

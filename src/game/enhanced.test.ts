@@ -1894,3 +1894,179 @@ describe('allocation-free helpers', () => {
     assert.deepEqual(frameDirtyRect(a, b), { x0: 6, y0: 4, x1: 9, y1: 7 }); // the changed cell plus one cell of overhang
   });
 });
+
+describe('eye-comfort ASCII lighting & contrast (2+3+4)', () => {
+  test('lower-ink indoor walls and rugs avoid solid neon slabs while preserving strict Isotope accents', () => {
+    const s = scene({ indoor: true, mapName: 'house' });
+    for (let y = 2; y < 14; y++) {
+      for (let x = 10; x < 24; x++) {
+        const wall = y === 2 || y === 13 || x === 10 || x === 23;
+        s.put(x, y, wall ? '#' : '.', '05', '00');
+        s.tag(x, y, { t: wall ? 'iwall' : 'floor', wx: x, wy: y });
+      }
+    }
+    s.tag(16, 7, { t: 'table', wx: 16, wy: 7 });
+    s.tag(13, 5, { t: 'floor', ent: 'player', wx: 13, wy: 5 });
+    const out = computeFrame(s, 0);
+    assert.notEqual(out[6][10].ch, '▓', 'side walls use light-shade rather than heavy solid blocks');
+    assert.equal(out[8][16].ch, '░', 'woven rug stays under the table');
+    assert.equal(out[8][16].fg, '#404040', 'rug body uses calm charcoal weave rather than solid neon');
+    assert.equal(out[8][18].fg, '#ff0099', 'outer rug corners keep delicate rose accents');
+    assert.equal(FARM_CHROME.rail, '#606060', 'passive HUD rails use calm mid-grey');
+    assert.equal(FARM_CHROME.post, '#00ffff', 'jewel clasps stay pinpoint cyan');
+  });
+
+  test('focus-pool lighting keeps nearby trees vivid and steps far peripheral trees down to Isotope greys', () => {
+    const s = scene({ mapName: 'farm', weather: 'Sunny', minutes: 12 * 60 });
+    s.put(4, 5, '@', '07', '00', true);
+    s.tag(4, 5, { t: 'grass', ent: 'player', wx: 4, wy: 5 });
+    // Nearby tree inside the focus pool vs distant trees in the far corner
+    for (const [x, y] of [[8, 6], [46, 17], [47, 17], [48, 17], [46, 18], [47, 18]]) {
+      s.put(x, y, 'T', '0B', '00', true);
+      s.tag(x, y, { t: 'tree', wx: x, wy: y });
+    }
+    const out = computeFrame(s, 0);
+    const greys = new Set(['#404040', '#606060', '#808080']);
+    const nearTree = out[6][8];
+    const farTrees = [[46, 17], [47, 17], [48, 17], [46, 18], [47, 18]].map(([x, y]) => out[y][x]);
+    assert.ok(!greys.has(nearTree.fg), `nearby tree keeps vivid Isotope colour (${nearTree.fg})`);
+    assert.ok(farTrees.every((o) => greys.has(o.fg) && !o.bold), 'far peripheral trees step down to calm Isotope greys');
+  });
+
+  test('dark breathing halos keep a #000000 cushion around the player and soften adjacent neon rug cells', () => {
+    const s = scene({ indoor: true, mapName: 'house' });
+    for (let y = 2; y < 14; y++) {
+      for (let x = 10; x < 24; x++) {
+        s.put(x, y, '.', '05', '00');
+        s.tag(x, y, { t: 'floor', wx: x, wy: y });
+      }
+    }
+    s.tag(16, 7, { t: 'table', wx: 16, wy: 7 });
+    // Stand directly beside the rose rug corner at (18, 8)
+    s.put(19, 8, '@', '07', '00', true);
+    s.tag(19, 8, { t: 'floor', ent: 'player', wx: 19, wy: 8 });
+    const out = computeFrame(s, 0);
+    assert.ok(out[8][19].bg === '#000000' || out[8][19].bg === '#404040', 'player sits on a calm neutral cell');
+    assert.equal(out[8][18].fg, '#404040', 'adjacent rose rug corner softens to calm charcoal next to the player');
+    assert.equal(out[8][18].bg, '#000000', 'adjacent tile carries obsidian breathing room');
+  });
+});
+
+describe('atmospheric radial lighting & fixture pools', () => {
+  test('indoor fixtures emit strict-16 Isotope radial blooms and surface spills for TV, doorway, hearth, and sunbeams', () => {
+    const s = scene({ indoor: true, mapName: 'house', minutes: 10 * 60, weather: 'Sunny' });
+    for (let y = 2; y < 14; y++) {
+      for (let x = 10; x < 24; x++) {
+        const wall = y === 2 || y === 13 || x === 10 || x === 23;
+        s.put(x, y, wall ? '#' : '.', '05', '00');
+        s.tag(x, y, { t: wall ? 'iwall' : 'floor', wx: x, wy: y });
+      }
+    }
+    s.put(12, 3, 'T', '0C', '00', true);
+    s.tag(12, 3, { t: 'tv', wx: 12, wy: 3 });
+    s.put(20, 3, '^', '09', '00', true);
+    s.tag(20, 3, { t: 'fireplace', wx: 20, wy: 3 });
+    s.put(16, 13, '>', '09', '00', true);
+    s.tag(16, 13, { t: 'exit', wx: 16, wy: 13 });
+    s.put(15, 7, '@', '07', '00', true);
+    s.tag(15, 7, { t: 'floor', ent: 'player', wx: 15, wy: 7 });
+
+    const out = computeFrame(s, 0);
+    const strict = new Set<string>(STRICT_ISOTOPE_HEXES);
+    assert.equal(out[3][12].bloom?.col, '#00ffff', 'TV emits a cyan phosphor bloom');
+    assert.equal(out[4][12].fg, '#00ffff', 'floor tile below TV catches subtle cyan light spill');
+    assert.equal(out[3][20].bloom?.col, '#ff9900', 'fireplace emits warm amber hearth bloom');
+    assert.equal(out[13][16].bloom?.col, '#ff9900', 'daytime doorway spills warm amber sunlight inward');
+    assert.equal(out[12][16].bg, '#000000', 'threshold floor stays smooth obsidian under the radial doorway bloom');
+    assert.ok(out[7][15].bloom && out[7][15].bloom.a <= 0.12, 'player carries a gentle low-glare focus aura');
+
+    for (const row of out) {
+      for (const cell of row) {
+        if (cell.bloom) {
+          assert.ok(strict.has(cell.bloom.col), `bloom color ${cell.bloom.col} must be strict Base16 Isotope`);
+          assert.ok(cell.bloom.a > 0 && cell.bloom.a <= 0.32, `bloom alpha ${cell.bloom.a} stays restful`);
+        }
+      }
+    }
+  });
+
+  test('outdoor dusk windows, lanterns, ripe crops, and mine torches emit blooms while highContrast and title opt out', () => {
+    const dusk = scene({ mapName: 'farm', minutes: 20 * 60, weather: 'Sunny' });
+    dusk.put(8, 5, '=', '09', '00', true);
+    dusk.tag(8, 5, { t: 'wall', k: 'deco', dch: '=', wx: 8, wy: 5 });
+    dusk.put(12, 8, '†', '09', '00', true);
+    dusk.tag(12, 8, { t: 'farm_lamp', wx: 12, wy: 8 });
+    dusk.put(16, 8, '†', '0C', '00', true);
+    dusk.tag(16, 8, { t: 'farm_shell_lamp', wx: 16, wy: 8 });
+    dusk.put(20, 8, '✿', '0B', '00', true);
+    dusk.tag(20, 8, { t: 'field', k: 'crop:ripe', cropName: 'Turnip', wx: 20, wy: 8 });
+    dusk.put(10, 10, '@', '07', '00', true);
+    dusk.tag(10, 10, { t: 'grass', ent: 'player', wx: 10, wy: 10 });
+
+    const outDusk = computeFrame(dusk, 0);
+    assert.equal(outDusk[8][12].bloom?.col, '#ff9900', 'farm lamp emits warm amber pool at dusk');
+    assert.equal(outDusk[8][16].bloom?.col, '#00ffff', 'shell lamp emits cool cyan pool at dusk');
+    assert.ok(outDusk[8][20].bloom, 'ripe crop gets subtle harvest-ready shimmer');
+    assert.equal(outDusk[10][10].bloom?.col, '#ff9900', 'player lantern glows warm amber at night');
+
+    dusk.highContrast = true;
+    const outHc = computeFrame(dusk, 0);
+    assert.equal(outHc[8][12].bloom, undefined, 'highContrast disables soft blooms for pure crispness');
+    assert.equal(outHc[10][10].bloom, undefined, 'highContrast disables player bloom');
+
+    const title = new Screen(40, 20);
+    title.put(10, 4, 'G', '09', '00', true);
+    title.tag(10, 4, { t: 'ui', k: 'logo' });
+    const outTitle = computeFrame(title, 1.5);
+    assert.ok(outTitle.every((r) => r.every((c) => !c.bloom)), 'opening title page stays 100% untouched without blooms');
+  });
+
+  test('frameDirtyRect expands for changed blooms and drawFrame paints radial gradients cleanly', () => {
+    const base: OutCell[][] = Array.from({ length: 12 }, () =>
+      Array.from({ length: 24 }, () => ({ ch: ' ', fg: '#808080', bg: '#000000', bold: false })),
+    );
+    const next = base.map((row) => row.map((c) => ({ ...c })));
+    next[6][12].bloom = { col: '#00ffff', r: 2.0, a: 0.2 };
+    next[0][0].ui = true;
+    next[0][0].bg = '#000000';
+
+    const dirty = frameDirtyRect(base, next);
+    assert.ok(dirty, 'adding a bloom marks a dirty rectangle');
+    assert.ok(dirty.x0 <= 7 && dirty.x1 >= 17 && dirty.y0 <= 4 && dirty.y1 >= 9, 'dirty rect covers full radial bloom footprint');
+    assert.notEqual(frameSignature(base), frameSignature(next), 'frameSignature tracks bloom changes');
+
+    let gradients = 0;
+    const stops: string[] = [];
+    const compositeModes: string[] = [];
+    let currentComp = 'source-over';
+    const canvas = {
+      save() {},
+      restore() {},
+      beginPath() {},
+      rect() {},
+      clip() {},
+      arc() {},
+      fill() {},
+      fillRect() {},
+      fillText() {},
+      stroke() {},
+      get globalCompositeOperation() { return currentComp; },
+      set globalCompositeOperation(v: string) { currentComp = v; compositeModes.push(v); },
+      createRadialGradient() {
+        gradients++;
+        return {
+          addColorStop(_o: number, col: string) {
+            stops.push(col);
+          },
+        };
+      },
+    } as unknown as CanvasRenderingContext2D;
+
+    drawFrame(canvas, next, { cw: 10, ch: 20, fontPx: 16, font: 'monospace', dpr: 1 });
+    assert.equal(gradients, 1, 'drawFrame creates one radial gradient per bloom emitter');
+    assert.ok(compositeModes.includes('lighter'), 'blooms blend in additive lighter mode');
+    assert.equal(stops[0], 'rgba(0,255,255,0.2)', 'bloom gradient uses exact Base16 Isotope RGB');
+  });
+});
+
+

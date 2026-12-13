@@ -53,8 +53,8 @@
   --base0D: #0066ff;
   --base0E: #cc00ff;
   --base0F: #3300ff;
-  /* Ornate strict Base16 Isotope Dark royal-indigo & cyan-jewel chrome, matching FARM_CHROME on canvas. */
-  --fence-rail: #3300ff;
+  /* Comfort-tuned strict Base16 Isotope Dark chrome, matching FARM_CHROME on canvas. */
+  --fence-rail: #606060;
   --fence-post: #00ffff;
   --sign-board: #0066ff;
 }
