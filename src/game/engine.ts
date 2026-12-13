@@ -855,6 +855,8 @@ export class Game {
   face: [number, number] = [0, -1];
   /** Eased camera top-left, in map cells. Null means snap on the next frame. */
   cam_x: number | null = null;
+  /** Where the camera is heading (top-left map cell), from the last map draw. */
+  cam_target: [number, number] | null = null;
   cam_y: number | null = null;
   /** The map the camera position belongs to. */
   cam_map: string | null = null;
@@ -2235,6 +2237,16 @@ export class Game {
     if (!st.from) st.from = prev && prev.map === this.mapname ? [prev.x - sx, prev.y - sy] : [0, 0];
     const [dx, dy] = st.from;
     return dx || dy ? { kind: 'slide', at: [sx, sy], dx, dy, born } : undefined;
+  }
+
+  /**
+   * True while the eased camera is still on its way to the player. The UI keeps redrawing the map
+   * until it lands, so the view glides to rest after the last step instead of waiting for a key.
+   */
+  camera_settling(): boolean {
+    if (!this.started || this.modal_depth > 0 || this.cam_x === null || this.cam_y === null || !this.cam_target) return false;
+    if (this.cam_map !== this.mapname) return false;
+    return this.cam_x !== this.cam_target[0] || this.cam_y !== this.cam_target[1];
   }
 
   /** Record a step for the slide animation, or a bump when a wall stopped it (same map only). */
@@ -12453,7 +12465,11 @@ export class Game {
     } else {
       this.cam_x += (targetX - this.cam_x) * 0.28;
       this.cam_y += (targetY - this.cam_y) * 0.28;
+      // land exactly once within half a cell, so the ease ends instead of creeping forever
+      if (Math.abs(targetX - this.cam_x) < 0.5) this.cam_x = targetX;
+      if (Math.abs(targetY - this.cam_y) < 0.5) this.cam_y = targetY;
     }
+    this.cam_target = [targetX, targetY];
     this.cam_map = this.mapname;
     // Never look past the edge of the map, whatever the camera was doing before.
     const cx = clamp(Math.round(this.cam_x), 0, Math.max(0, m.w - vw));
