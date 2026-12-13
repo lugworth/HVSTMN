@@ -13,6 +13,17 @@ export default function nextConfig(phase: string): NextConfig {
     typescript: {
       ignoreBuildErrors: true,
     },
+    webpack: (config, { dev }) => {
+      if (dev) {
+        const prev = config.watchOptions?.ignored;
+        const extra = ['**/.playwright-cli/**'];
+        config.watchOptions = {
+          ...config.watchOptions,
+          ignored: Array.isArray(prev) ? [...prev, ...extra] : extra,
+        };
+      }
+      return config;
+    },
   };
 }
 

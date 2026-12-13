@@ -934,3 +934,66 @@ export function build_house_upgraded(flags: Set<string> | string[]): GameMap {
   return m;
 }
 
+/** Task 67: Mutate valley map tiles/landmarks for completed Multi-Season Valley Legacy Project phases. */
+export function applyLegacyProjectsToMaps(
+  maps: Record<string, GameMap>,
+  phases: { orchard_gazebo: number; riverside_boathouse: number; ridge_observatory: number },
+): void {
+  const woods = maps['woods'];
+  if (woods && phases.orchard_gazebo > 0) {
+    woods.set(30, 8, phases.orchard_gazebo >= 3 ? 'legacy_gazebo' : 'bench');
+    woods.signs[pkey(30, 8)] = `Orchard Gazebo (Phase ${phases.orchard_gazebo}/3)`;
+    if (phases.orchard_gazebo >= 2) woods.set(29, 8, 'farm_path');
+    if (phases.orchard_gazebo >= 3) woods.set(31, 8, 'town_lantern');
+  }
+  const river = maps['river'];
+  if (river && phases.riverside_boathouse > 0) {
+    river.set(24, 10, phases.riverside_boathouse >= 3 ? 'legacy_boathouse' : 'pier');
+    river.signs[pkey(24, 10)] = `Riverside Boathouse (Phase ${phases.riverside_boathouse}/3)`;
+    if (phases.riverside_boathouse >= 2) river.set(23, 10, 'pier');
+    if (phases.riverside_boathouse >= 3) river.set(25, 10, 'town_lantern');
+  }
+  const ridge = maps['ridge'];
+  if (ridge && phases.ridge_observatory > 0) {
+    ridge.set(28, 5, phases.ridge_observatory >= 3 ? 'legacy_observatory' : 'sign');
+    ridge.signs[pkey(28, 5)] = `Ridge Observatory (Phase ${phases.ridge_observatory}/3)`;
+    if (phases.ridge_observatory >= 2) ridge.set(27, 5, 'farm_path');
+    if (phases.ridge_observatory >= 3) ridge.set(29, 5, 'town_lantern');
+  }
+}
+
+/** Task 83: Procedurally build one of 4 Old Ferryman Mystery Islets seeded by day/theme. */
+export function build_mystery_islet(
+  theme: 'bloom_isle' | 'moss_hollow' | 'tide_reef' | 'star_shore',
+  absday: number,
+  returnPoint: [number, number] = [44, 15],
+): GameMap {
+  const titles: Record<typeof theme, string> = {
+    bloom_isle: 'Off-Season Bloom Isle',
+    moss_hollow: 'Glowing-Moss Hollow',
+    tide_reef: 'Rare Tide-Pool Reef',
+    star_shore: 'Star-Shard Shore',
+  };
+  const m = new GameMap('islet', titles[theme], 28, 16, 'water', false);
+  const ground = theme === 'tide_reef' || theme === 'star_shore' ? 'sand' : 'grass';
+  m.rect(4, 3, 20, 10, ground);
+  m.rect(6, 2, 16, 12, ground);
+  // Natural shoreline variation seeded by absday
+  const rng = py_rng(absday * 37 + theme.length * 13);
+  for (let i = 0; i < 6; i++) {
+    const tx = rng.randint(6, 21);
+    const ty = rng.randint(3, 11);
+    if (Math.abs(tx - 14) + Math.abs(ty - 12) > 3) {
+      m.set(tx, ty, theme === 'star_shore' ? 'rock' : theme === 'tide_reef' ? 'water' : 'tree');
+    }
+  }
+  // Ferry return dock on southern shore
+  m.set(13, 13, 'pier');
+  m.set(14, 13, 'pier');
+  m.set(14, 14, 'ferry_boat');
+  m.signs[pkey(14, 14)] = 'ferry_return';
+  m.warps[pkey(13, 14)] = ['point', returnPoint[0], returnPoint[1], [0, -1]];
+  return m;
+}
+
+

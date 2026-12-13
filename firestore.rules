@@ -1,0 +1,155 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Pillar 0: Default-deny global safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---- Reusable Hardened Primitives ----
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isVerifiedUser() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidSlotId(id) {
+      return id is string && id.size() >= 4 && id.size() <= 16 && id.matches('^(auto|slot1|slot2)$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function hasUserProfile(userId) {
+      return exists(/databases/$(database)/documents/users/$(userId));
+    }
+
+    // ---- Validation Blueprints (Synchronized verbatim with firebase-blueprint.json) ----
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'displayName', 'email', 'photoURL', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'email', 'photoURL', 'createdAt', 'updatedAt'])
+        && data.uid is string && data.uid.size() >= 1 && data.uid.size() <= 128 && data.uid.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.uid == request.auth.uid
+        && data.uid == userId
+        && data.displayName is string && data.displayName.size() <= 120
+        && data.email is string && data.email.size() <= 254
+        && data.photoURL is string && data.photoURL.size() <= 500
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCloudSave(data, userId, slotId) {
+      return data.keys().hasAll([
+          'uid', 'slotId', 'version', 'farmer', 'farm',
+          'year', 'season', 'day', 'gold', 'mapname',
+          'savedAt', 'payload', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'slotId', 'version', 'farmer', 'farm',
+          'year', 'season', 'day', 'gold', 'mapname',
+          'savedAt', 'payload', 'createdAt', 'updatedAt'
+        ])
+        && data.uid is string && data.uid.size() >= 1 && data.uid.size() <= 128 && data.uid.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.uid == request.auth.uid
+        && data.uid == userId
+        && data.slotId is string && data.slotId.size() >= 4 && data.slotId.size() <= 16 && data.slotId.matches('^(auto|slot1|slot2)$')
+        && data.slotId == slotId
+        && data.version is int && data.version >= 1 && data.version <= 100
+        && data.farmer is string && data.farmer.size() >= 1 && data.farmer.size() <= 64
+        && data.farm is string && data.farm.size() >= 1 && data.farm.size() <= 64
+        && data.year is int && data.year >= 1 && data.year <= 9999
+        && data.season is int && data.season >= 0 && data.season <= 3
+        && data.day is int && data.day >= 1 && data.day <= 30
+        && data.gold is int && data.gold >= 0 && data.gold <= 999999999
+        && data.mapname is string && data.mapname.size() >= 1 && data.mapname.size() <= 64 && data.mapname.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.savedAt is int && data.savedAt >= 0
+        && data.payload is map && data.payload.size() >= 1 && data.payload.size() <= 250
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // ---- Collection: /users/{userId} (Owner-private PII) ----
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isOwner(userId)
+        && isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isOwner(userId)
+        && isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action: Update Google profile details
+          incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'photoURL', 'updatedAt'])
+        );
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      // ---- Subcollection: /users/{userId}/saves/{slotId} (Master Gate enforced) ----
+      match /saves/{slotId} {
+        allow get: if isOwner(userId)
+          && isValidId(userId)
+          && isValidSlotId(slotId)
+          && hasUserProfile(userId);
+
+        allow list: if isOwner(userId)
+          && isValidId(userId)
+          && existing().uid == request.auth.uid
+          && hasUserProfile(userId);
+
+        allow create: if isOwner(userId)
+          && isValidId(userId)
+          && isValidSlotId(slotId)
+          && isValidCloudSave(incoming(), userId, slotId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && hasUserProfile(userId);
+
+        allow update: if isOwner(userId)
+          && isValidId(userId)
+          && isValidSlotId(slotId)
+          && isValidCloudSave(incoming(), userId, slotId)
+          && incoming().uid == existing().uid
+          && incoming().slotId == existing().slotId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            // Action: Overwrite cloud save slot
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'version', 'farmer', 'farm', 'year', 'season', 'day',
+              'gold', 'mapname', 'savedAt', 'payload', 'updatedAt'
+            ])
+          )
+          && hasUserProfile(userId);
+
+        allow delete: if isOwner(userId)
+          && isValidId(userId)
+          && isValidSlotId(slotId)
+          && hasUserProfile(userId);
+      }
+    }
+  }
+}

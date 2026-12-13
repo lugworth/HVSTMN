@@ -53,11 +53,10 @@
   --base0D: #0066ff;
   --base0E: #cc00ff;
   --base0F: #3300ff;
-  /* Farm chrome: weathered wood from the dark end of the Isotope orange ramp, the same three
-     values the canvas HUD snaps its fence rails, posts and sign board to. */
-  --fence-rail: #6f4013;
-  --fence-post: #9a5a11;
-  --sign-board: #3d2310;
+  /* Ornate strict Base16 Isotope Dark royal-indigo & cyan-jewel chrome, matching FARM_CHROME on canvas. */
+  --fence-rail: #3300ff;
+  --fence-post: #00ffff;
+  --sign-board: #0066ff;
 }
 
 html, body {
@@ -248,8 +247,8 @@ html, body {
   flex-direction: column;
   padding: 0;
   border: 1px solid var(--fence-post);
-  background: #0c0703;
-  box-shadow: 0 0 0 1px var(--sign-board), 0 10px 28px rgba(0, 0, 0, 0.88);
+  background: var(--base00);
+  box-shadow: inset 0 0 0 1px var(--base00), inset 0 0 0 2px var(--fence-rail), 0 12px 32px rgba(0, 0, 0, 0.92);
   overflow: auto;
   overscroll-behavior: contain;
 }
@@ -322,7 +321,7 @@ html, body {
 }
 .menu-item[aria-disabled="true"] { color: var(--base02); cursor: default; }
 .menu-item[aria-disabled="true"]:focus {
-  background: #1a120a;
+  background: var(--base00);
   color: var(--base03);
   font-weight: 400;
   box-shadow: inset 3px 0 0 var(--base02);
@@ -368,12 +367,12 @@ html, body {
   min-height: 44px;
   padding: 4px 6px;
   border: 1px solid var(--fence-rail);
-  background: #140b04;
+  background: var(--base00);
   color: var(--base06);
   font-weight: 700;
   text-align: center;
   white-space: normal;
-  box-shadow: inset 0 1px 0 rgba(154, 90, 17, 0.22);
+  box-shadow: inset 0 0 0 1px var(--base00);
   touch-action: manipulation;
 }
 .game-menu-sheet .menu-item:active {
@@ -428,7 +427,7 @@ html, body {
     "stage stage"
     "util util"
     "move act";
-  background: #070401;
+  background: var(--base00);
   touch-action: none;
   overscroll-behavior: none;
 }
@@ -448,7 +447,7 @@ html, body {
   padding: 8px 10px 0;
   border-top: 1px solid var(--fence-rail);
   box-shadow: inset 0 1px 0 var(--sign-board);
-  background: #070401;
+  background: var(--base00);
 }
 .touch-ui .t-util-a,
 .touch-ui .t-util-b {
@@ -493,7 +492,7 @@ html, body {
     align-content: start;
     gap: var(--gap);
     padding-top: 8px;
-    background: #070401;
+    background: var(--base00);
   }
   .touch-ui .t-util-a {
     grid-area: util-a;
@@ -529,11 +528,11 @@ html, body {
   padding: 0 5px;
   border-radius: 0;
   border: 1px solid var(--fence-rail);
-  background: #140b04;
+  background: var(--base00);
   color: var(--base06);
   font: 700 clamp(10.5px, calc(var(--u, 44px) * 0.23), 13.5px)/1.1 var(--font-display);
   letter-spacing: 0.03em;
-  box-shadow: inset 0 1px 0 rgba(154, 90, 17, 0.26), 0 2px 0 var(--base00);
+  box-shadow: inset 0 1px 0 rgba(0, 255, 255, 0.16), 0 2px 0 var(--base00);
   touch-action: none;
   user-select: none;
   -webkit-user-select: none;
@@ -584,11 +583,11 @@ html, body {
   touch-action: none;
 }
 .dpad-arm {
-  background: #1a0f06;
+  background: var(--base00);
   border-color: var(--fence-post);
   color: var(--base05);
   font-size: calc(var(--u) * 0.34);
-  box-shadow: inset 0 1px 0 rgba(255, 153, 0, 0.16), 0 2px 0 var(--base00);
+  box-shadow: inset 0 1px 0 rgba(0, 255, 255, 0.18), 0 2px 0 var(--base00);
   pointer-events: none; /* the D-pad surface tracks the thumb */
 }
 .dpad-up { grid-area: 1 / 2; border-bottom-color: var(--fence-rail); }
@@ -608,9 +607,9 @@ html, body {
   justify-content: center;
   margin: 12%;
   border-radius: 0;
-  background: #140b04;
+  background: var(--base00);
   border: 1px solid var(--fence-rail);
-  box-shadow: inset 0 0 0 2px #090502;
+  box-shadow: inset 0 0 0 2px var(--base00);
   color: var(--fence-post);
   font: 700 calc(var(--u) * 0.28)/1 var(--font-display);
   pointer-events: none;
@@ -633,12 +632,12 @@ html, body {
 }
 .act-tool,
 .act-menu {
-  background: #140b04;
+  background: var(--base00);
   border-color: var(--fence-rail);
   color: var(--base05);
 }
 .act-use {
-  background: #241408;
+  background: var(--base00);
   border-color: var(--fence-post);
   color: var(--base07);
 }
@@ -661,7 +660,7 @@ html, body {
   word-spacing: 100vw; /* one word per line: "USE / HAMMER" */
 }
 .act-grid .act-a:active {
-  background: #0a2428;
+  background: var(--base0F);
   border-color: var(--base07);
   color: var(--base0C);
 }
@@ -677,8 +676,8 @@ html, body {
   padding: 6px;
   border: 1px solid var(--fence-post);
   border-radius: 0;
-  background: #0c0703;
-  box-shadow: 0 0 0 2px var(--base00), inset 0 1px 0 var(--sign-board);
+  background: var(--base00);
+  box-shadow: 0 0 0 2px var(--base00), inset 0 0 0 1px var(--fence-rail);
 }
 /* Hidden but focusable: the field must already be in the page when a prompt opens. */
 .type-bar.type-off {
@@ -732,4 +731,554 @@ html, body {
 .game-root[data-text-scale="xlarge"] .dpad-arm {
   font-size: clamp(13.5px, calc(var(--u, 44px) * 0.29), 17px);
   min-height: 48px;
+}
+
+/* ---- Google Account & Cloud Saves (Base16 Isotope + Weathered Timber aesthetic) ---- */
+.game-icon-cloud { color: var(--base0C); }
+.game-cloud-btn {
+  border-color: var(--fence-rail);
+  color: var(--base06);
+}
+.game-cloud-btn.is-signed-in {
+  border-color: var(--base0B);
+  color: var(--base07);
+}
+.game-cloud-btn.is-signed-in .game-icon-cloud {
+  color: var(--base0B);
+}
+.touch-cloud-btn {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 25;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 5px 10px;
+  border: 1px solid var(--fence-post);
+  background: rgba(0, 0, 0, 0.92);
+  color: var(--base06);
+  font: 700 12px/1 var(--font-display);
+  letter-spacing: 0.06em;
+  box-shadow: inset 0 0 0 1px var(--fence-rail), 0 2px 6px rgba(0, 0, 0, 0.75);
+  cursor: pointer;
+}
+.touch-cloud-btn.is-signed-in {
+  border-color: var(--base0B);
+  color: var(--base0B);
+}
+.touch-cloud-btn.is-signed-in .game-icon-cloud {
+  color: var(--base0B);
+}
+.cloud-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: rgba(0, 0, 0, 0.82);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px;
+  touch-action: manipulation;
+}
+.cloud-modal {
+  width: min(640px, 100%);
+  max-height: min(90dvh, 720px);
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--fence-post);
+  background: var(--base00);
+  color: var(--base05);
+  box-shadow: inset 0 0 0 1px var(--base00), inset 0 0 0 2px var(--fence-rail), 0 16px 40px rgba(0, 0, 0, 0.92);
+  font-family: "HRVSTMN Mono", ui-monospace, "DejaVu Sans Mono", Menlo, monospace;
+  overflow: hidden;
+}
+.cloud-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px;
+  background: var(--sign-board);
+  border-bottom: 1px solid var(--fence-rail);
+}
+.cloud-title-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.cloud-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--base07);
+}
+.cloud-close-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border: 1px solid var(--fence-rail);
+  background: var(--base00);
+  color: var(--base06);
+  cursor: pointer;
+}
+.cloud-close-btn:hover,
+.cloud-close-btn:focus-visible {
+  border-color: var(--base0C);
+  color: var(--base0C);
+  outline: none;
+}
+.cloud-body {
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.cloud-account-box {
+  border: 1px solid var(--fence-rail);
+  background: var(--base00);
+  padding: 12px;
+}
+.cloud-signed-out {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.cloud-copy {
+  flex: 1 1 260px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.cloud-signed-in {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.cloud-user-meta {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  flex: 1 1 200px;
+}
+.cloud-avatar {
+  width: 34px;
+  height: 34px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--base0B);
+  background: var(--sign-board);
+  color: var(--base0B);
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 16px;
+}
+.cloud-strong {
+  color: var(--base07);
+  font-size: 13px;
+  font-weight: 700;
+}
+.cloud-muted {
+  margin: 0;
+  color: var(--base04);
+  font-size: 12px;
+  line-height: 1.45;
+}
+.cloud-account-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.cloud-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 5px 11px;
+  border: 1px solid var(--fence-post);
+  background: var(--base00);
+  color: var(--base06);
+  font-family: var(--font-display);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.cloud-btn:hover:not(:disabled),
+.cloud-btn:focus-visible:not(:disabled) {
+  border-color: var(--base0C);
+  color: var(--base07);
+  background: var(--sign-board);
+  outline: none;
+}
+.cloud-btn:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+.cloud-btn-primary {
+  border-color: var(--base0C);
+  background: var(--sign-board);
+  color: var(--base07);
+}
+.cloud-btn-accent {
+  border-color: var(--base0B);
+  color: var(--base0B);
+}
+.cloud-btn-ghost {
+  border-color: var(--fence-rail);
+  background: transparent;
+  color: var(--base04);
+}
+.cloud-btn-danger {
+  border-color: var(--fence-rail);
+  color: var(--base08);
+}
+.cloud-btn-danger-solid {
+  border-color: var(--base08);
+  background: var(--base08);
+  color: var(--base07);
+}
+.cloud-btn-sm {
+  min-height: 30px;
+  padding: 4px 9px;
+  font-size: 12px;
+}
+.cloud-banner {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 10px;
+  font-size: 12px;
+  line-height: 1.4;
+  border: 1px solid;
+}
+.cloud-banner-ok {
+  border-color: var(--base0B);
+  background: rgba(51, 255, 0, 0.08);
+  color: var(--base0B);
+}
+.cloud-banner-err {
+  border-color: var(--base09);
+  background: rgba(255, 153, 0, 0.1);
+  color: var(--base09);
+}
+.cloud-banner-dismiss {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-size: 16px;
+  line-height: 1;
+  padding: 0 4px;
+  cursor: pointer;
+}
+.cloud-slots {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.cloud-slot-card {
+  border: 1px solid var(--fence-rail);
+  background: var(--base00);
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.cloud-slot-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.cloud-slot-name {
+  font-family: var(--font-display);
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--base07);
+  letter-spacing: 0.05em;
+}
+.cloud-slot-badge {
+  font-family: var(--font-display);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  padding: 1px 6px;
+  border: 1px solid;
+}
+.cloud-slot-compare {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+@media (max-width: 540px) {
+  .cloud-slot-compare {
+    grid-template-columns: 1fr;
+  }
+}
+.cloud-side {
+  border-left: 2px solid var(--fence-rail);
+  padding-left: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.cloud-side-label {
+  font-family: var(--font-display);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  color: var(--fence-post);
+}
+.cloud-side-line {
+  font-size: 11.5px;
+  color: var(--base06);
+  line-height: 1.35;
+}
+.cloud-side-sub {
+  font-size: 11px;
+  color: var(--base04);
+}
+.cloud-side-empty {
+  font-size: 11.5px;
+  color: var(--base03);
+  font-style: italic;
+}
+.cloud-slot-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding-top: 4px;
+  border-top: 1px solid var(--fence-rail);
+}
+.cloud-confirm-row {
+  display: inline-flex;
+  gap: 6px;
+}
+.cloud-footer-note {
+  font-size: 11px;
+  color: var(--base03);
+  text-align: center;
+  padding-top: 2px;
+}
+
+/* ---- Task 69: "Today at a Glance" single-line HUD strip ---- */
+.glance-strip {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 26px;
+  padding: 3px 12px;
+  border: 0;
+  border-top: 1px solid var(--fence-rail);
+  background: var(--base00);
+  color: var(--base06);
+  font: 600 12px/1.2 "HRVSTMN Mono", ui-monospace, "DejaVu Sans Mono", Menlo, monospace;
+  letter-spacing: 0.02em;
+  cursor: pointer;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.glance-strip:hover,
+.glance-strip:focus-visible {
+  background: var(--sign-board);
+  color: var(--base07);
+  outline: none;
+}
+.glance-strip[data-accent="0A"] .glance-strip-text { color: var(--base0A); }
+.glance-strip[data-accent="0C"] .glance-strip-text { color: var(--base0C); }
+.glance-strip[data-accent="0D"] .glance-strip-text { color: var(--base0D); }
+.glance-strip[data-accent="0E"] .glance-strip-text { color: var(--base0E); }
+.glance-strip-label {
+  color: var(--base09);
+  font-family: var(--font-display);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  font-size: 10.5px;
+  flex: none;
+}
+.glance-strip-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.glance-lens-tag {
+  flex: none;
+  padding: 1px 5px;
+  border: 1px solid var(--base0B);
+  color: var(--base0B);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+}
+.glance-strip-key {
+  flex: none;
+  padding: 1px 5px;
+  border: 1px solid var(--fence-rail);
+  background: var(--base00);
+  color: var(--base04);
+  font-size: 10px;
+}
+.glance-strip-touch {
+  position: absolute;
+  left: 4px;
+  right: 4px;
+  bottom: 4px;
+  z-index: 18;
+  width: auto;
+  min-height: 24px;
+  padding: 2px 8px;
+  border: 1px solid var(--fence-rail);
+  background: rgba(0, 0, 0, 0.92);
+  font-size: 11px;
+}
+.game-root[data-text-scale="large"] .glance-strip { font-size: 13.5px; min-height: 30px; }
+.game-root[data-text-scale="xlarge"] .glance-strip { font-size: 15px; min-height: 34px; }
+
+/* ---- Strict Base16 Isotope Dark Opening Page Chrome (00..0F only, zero warm-timber browns) ---- */
+.game-root[data-opening="1"] {
+  --fence-rail: var(--base01);
+  --fence-post: var(--base0F);
+  --sign-board: var(--base00);
+}
+.game-root[data-opening="1"] .game-toolbar {
+  border-top-color: var(--base0F);
+  box-shadow: none;
+  background: var(--base00);
+}
+.game-root[data-opening="1"] .game-control:hover {
+  background: var(--base00);
+  border-color: var(--base0C);
+  color: var(--base07);
+}
+.game-root[data-opening="1"] .game-control-primary {
+  background: var(--base00);
+  border-color: var(--base0C);
+  color: var(--base07);
+}
+.game-root[data-opening="1"] .game-control-primary:hover {
+  background: var(--base0D);
+  border-color: var(--base0C);
+  color: var(--base07);
+}
+.game-root[data-opening="1"] .game-sep {
+  color: var(--base0E);
+}
+.game-root[data-opening="1"] .game-icon-menu {
+  color: var(--base0C);
+}
+.game-root[data-opening="1"] .game-menu {
+  background: var(--base00);
+  border-color: var(--base0F);
+  box-shadow: 0 0 0 1px var(--base00);
+}
+.game-root[data-opening="1"] .menu-header {
+  background: var(--base00);
+  border-bottom-color: var(--base0F);
+}
+.game-root[data-opening="1"] .menu-group::before {
+  color: var(--base09);
+}
+.game-root[data-opening="1"] .menu-item:focus {
+  background: var(--base0D);
+  color: var(--base07);
+}
+.game-root[data-opening="1"] .menu-item[aria-disabled="true"]:focus {
+  background: var(--base00);
+  color: var(--base03);
+}
+.game-root[data-opening="1"] .game-menu-sheet .menu-item {
+  background: var(--base00);
+  border-color: var(--base01);
+  box-shadow: none;
+}
+.game-root[data-opening="1"].touch-ui,
+.game-root[data-opening="1"].touch-ui .t-util,
+.game-root[data-opening="1"].touch-ui .t-util-a,
+.game-root[data-opening="1"].touch-ui .t-util-b {
+  background: var(--base00);
+  box-shadow: none;
+}
+.game-root[data-opening="1"].touch-ui .t-util {
+  border-top-color: var(--base0F);
+}
+.game-root[data-opening="1"] .pad-btn,
+.game-root[data-opening="1"] .dpad-arm,
+.game-root[data-opening="1"] .dpad-hub,
+.game-root[data-opening="1"] .act-tool,
+.game-root[data-opening="1"] .act-menu,
+.game-root[data-opening="1"] .act-use {
+  background: var(--base00);
+  border-color: var(--base01);
+  box-shadow: none;
+}
+.game-root[data-opening="1"] .dpad-arm {
+  border-color: var(--base0F);
+}
+.game-root[data-opening="1"] .dpad-hub {
+  color: var(--base0C);
+  border-color: var(--base01);
+}
+.game-root[data-opening="1"] .act-use {
+  border-color: var(--base09);
+}
+.game-root[data-opening="1"] .act-grid .act-a {
+  background: var(--base00);
+  border-color: var(--base0C);
+  box-shadow: inset 0 0 0 2px var(--base00), inset 0 0 0 3px var(--base0F);
+}
+.game-root[data-opening="1"] .act-grid .act-a:active,
+.game-root[data-opening="1"] .pad-btn:active,
+.game-root[data-opening="1"] .dpad-arm[data-on="1"] {
+  background: var(--base0D);
+  border-color: var(--base0C);
+  color: var(--base07);
+  box-shadow: none;
+}
+.game-root[data-opening="1"] .touch-cloud-btn {
+  background: var(--base00);
+  border-color: var(--base0C);
+  box-shadow: none;
+}
+@media (max-width: 600px) {
+  .game-root[data-opening="1"] .touch-cloud-btn {
+    top: auto;
+    bottom: 6px;
+    right: 8px;
+    min-height: 26px;
+    padding: 3px 8px;
+    font-size: 11px;
+  }
+}
+.game-root[data-opening="1"] .type-bar {
+  background: var(--base00);
+  border-color: var(--base0C);
+  box-shadow: 0 0 0 2px var(--base00);
+}
+.game-root[data-opening="1"] .type-bar .type-done {
+  background: var(--base00);
+  border-color: var(--base0B);
+  color: var(--base0B);
 }

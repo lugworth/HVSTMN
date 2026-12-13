@@ -96,7 +96,85 @@ export function ensureAnimalRecord(a: any, idx: number, fallbackDay: number): an
   if (!Array.isArray(a.parents)) {
     a.parents = ['Highmeadow Herd', null];
   }
+  if (!Number.isInteger(a.generation) || a.generation < 1) {
+    a.generation = a.parents[0] && a.parents[0] !== 'Highmeadow Herd' ? 2 : 1;
+  }
+  if (typeof a.champion !== 'boolean') {
+    a.champion = false;
+  }
   return a;
+}
+
+/** Task 66: Deterministic offspring personality inheritance from both parents. */
+export function inheritPersonality(
+  damPersonality: AnimalPersonality | undefined,
+  sirePersonality: AnimalPersonality | undefined,
+  roll: number,
+): AnimalPersonality {
+  const r = Math.max(0, Math.min(0.9999, roll));
+  if (damPersonality && r < 0.45) return damPersonality;
+  if (sirePersonality && r < 0.8) return sirePersonality;
+  return PERSONALITIES[Math.floor(r * 100) % PERSONALITIES.length];
+}
+
+/** Task 66: Champion bloodline check — emerges from Gen 2+ rare-coated or champion-parented livestock. */
+export function rollChampionBloodline(
+  dam: { coat?: string; champion?: boolean; generation?: number; kind?: string },
+  sire: { coat?: string; champion?: boolean; generation?: number; kind?: string } | null | undefined,
+  roll: number,
+): boolean {
+  const kind = dam.kind === 'sheep' ? 'sheep' : 'cow';
+  const damRare = coatInfo(kind, dam.coat).rare;
+  const sireRare = sire ? coatInfo(kind, sire.coat).rare : false;
+  const gen = Math.max(dam.generation ?? 1, sire?.generation ?? 1) + 1;
+  let chance = 0;
+  if (dam.champion || sire?.champion) chance += 0.45;
+  if (damRare && sireRare) chance += 0.35;
+  else if (damRare || sireRare) chance += 0.15;
+  if (gen >= 3) chance += 0.2;
+  return chance > 0 && roll < Math.min(0.85, chance);
+}
+
+/** Task 66: Golden product name for champion bloodline livestock. */
+export function championProductFor(kind: string): 'Golden Milk' | 'Golden Wool' {
+  return kind === 'sheep' ? 'Golden Wool' : 'Golden Milk';
+}
+
+export interface LineageAnimal {
+  name: string;
+  kind: string;
+  coat?: string;
+  personality?: AnimalPersonality;
+  parents?: [string | null, string | null];
+  bornDay?: number;
+  generation?: number;
+  champion?: boolean;
+}
+
+/** Task 66: Render a compact multi-generation barn family tree fitting both 80x24 and phone widths. */
+export function formatBarnFamilyTree(animal: LineageAnimal, herd: readonly LineageAnimal[], maxWidth = 44): string[] {
+  const clip = (s: string) => (s.length > maxWidth ? `${s.slice(0, Math.max(4, maxWidth - 1))}…` : s);
+  const byName = new Map(herd.map((h) => [h.name, h]));
+  const coat = coatInfo(animal.kind, animal.coat).label;
+  const badge = animal.champion ? ' ★Champion' : '';
+  const gen = animal.generation ?? 1;
+  const lines: string[] = [
+    clip(`${animal.name} (Gen ${gen}${badge})`),
+    clip(`  Coat: ${coat} · Trait: ${animal.personality ?? 'calm'}`),
+  ];
+  const damName = animal.parents?.[0] ?? 'Highmeadow Herd';
+  const sireName = animal.parents?.[1] ?? 'Valley Sire';
+  const dam = byName.get(damName);
+  const sire = byName.get(sireName);
+  lines.push(clip(`  ├─ Dam: ${damName}${dam ? ` [${coatInfo(dam.kind, dam.coat).label}]` : ''}`));
+  if (dam?.parents && dam.parents[0] && dam.parents[0] !== 'Highmeadow Herd') {
+    lines.push(clip(`  │   └─ Granddam: ${dam.parents[0]}`));
+  }
+  lines.push(clip(`  └─ Sire: ${sireName}${sire ? ` [${coatInfo(sire.kind, sire.coat).label}]` : ''}`));
+  if (sire?.parents && sire.parents[0] && sire.parents[0] !== 'Highmeadow Herd') {
+    lines.push(clip(`      └─ Grandsire: ${sire.parents[0]}`));
+  }
+  return lines;
 }
 
 /** Observable grazing position on the farm yard based on personality & enrichment. */
@@ -189,7 +267,7 @@ export function sanitizeEnrichmentState(raw: unknown): EnrichmentState {
   return { perch: r.perch === true, shadeTree: r.shadeTree === true };
 }
 
-// ---------------------------------------------------------------- G15: Multiple pets (Farm Cat) & morning pet gifts
+// ---------------------------------------------------------------- G15 & Task 58: Multiple pets, quirks & weekly porch gifts
 export const CAT_SPOT: readonly [number, number] = [20, 6];
 export const CAT_UNLOCK_DOG_AFF = 60;
 
@@ -199,6 +277,8 @@ export interface PetExtrasState {
   catAff: number;
   bowlGift: string | null;
   catClue: string | null;
+  porchGift: string | null;
+  porchGiftWeek: number;
 }
 
 export const emptyPetExtras = (): PetExtrasState => ({
@@ -207,6 +287,8 @@ export const emptyPetExtras = (): PetExtrasState => ({
   catAff: 25,
   bowlGift: null,
   catClue: null,
+  porchGift: null,
+  porchGiftWeek: -1,
 });
 
 export function sanitizePetExtras(raw: unknown): PetExtrasState {
@@ -218,6 +300,8 @@ export function sanitizePetExtras(raw: unknown): PetExtrasState {
   if (typeof r.catAff === 'number' && Number.isFinite(r.catAff)) base.catAff = Math.max(0, Math.min(100, Math.round(r.catAff)));
   if (typeof r.bowlGift === 'string' && r.bowlGift.trim()) base.bowlGift = r.bowlGift;
   if (typeof r.catClue === 'string' && r.catClue.trim()) base.catClue = r.catClue.slice(0, 120);
+  if (typeof r.porchGift === 'string' && r.porchGift.trim()) base.porchGift = r.porchGift;
+  if (Number.isInteger(r.porchGiftWeek) && (r.porchGiftWeek as number) >= -1) base.porchGiftWeek = r.porchGiftWeek as number;
   return base;
 }
 

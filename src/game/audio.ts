@@ -386,3 +386,29 @@ export function playMelody(trackId: string): boolean {
   const track = TRACKS.find((t) => t.id === trackId);
   return track ? playSteps(track.notes) : false;
 }
+
+// Seasonal pentatonic intervals for placed farm wind-chimes (Task 78)
+const CHIME_SCALES: Record<number, readonly number[]> = {
+  0: [523.25, 659.25, 783.99, 1046.5], // Spring C major pentatonic
+  1: [587.33, 739.99, 880.0, 1174.66], // Summer D major pentatonic
+  2: [440.0, 523.25, 659.25, 880.0], // Fall A minor pentatonic
+  3: [523.25, 587.33, 783.99, 987.77], // Winter crystalline fifths
+};
+
+/** Compute wind-chime harmony steps synced to seasonal music scale (pure, testable). */
+export function windChimeNotes(kind: string, season: number): NoteStep[] {
+  const scale = CHIME_SCALES[((season % 4) + 4) % 4] ?? CHIME_SCALES[0];
+  const wave: OscillatorType = kind.includes('Copper') ? 'triangle' : 'sine';
+  const shift = kind.includes('Sea-Glass') ? 1.25 : kind.includes('Copper') ? 1.0 : 0.85;
+  return [
+    { freq: scale[0] * shift, dur: 0.14, type: wave, gain: 0.04, delay: 0 },
+    { freq: scale[2] * shift, dur: 0.16, type: 'sine', gain: 0.035, delay: 0.09 },
+    { freq: scale[3] * shift, dur: 0.22, type: 'sine', gain: 0.03, delay: 0.19 },
+  ];
+}
+
+/** Play soft procedural wind-chime harmony respecting SFX/Music mute controls. */
+export function playWindChime(kind: string, season: number): boolean {
+  if (!sfxEnabled && !musicEnabled) return false;
+  return playSteps(windChimeNotes(kind, season));
+}

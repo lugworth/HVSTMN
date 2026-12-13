@@ -758,3 +758,238 @@ export function plantingForecast(day: number, grow: number, regrow: number, seas
   if (regrow > 0) for (let d = first + regrow; d <= seasonDays; d += regrow) repeats.push(d);
   return { first, repeats };
 }
+
+// ---------------------------------------------------------------- Maker mastery tiers (mechanics task 61)
+export const MAKER_MASTERY_THRESHOLDS = [50, 100, 200] as const;
+
+export interface MakerMasteryInfo {
+  tier: 0 | 1 | 2 | 3;
+  title: 'Apprentice' | 'Journeyman' | 'Artisan' | 'Grandmaster';
+  batches: number;
+  nextAt: number | null;
+  speedMult: number;
+  bonusChance: number;
+  upgradeGrade: boolean;
+  perkText: string;
+}
+
+const MAKER_OUTPUT_LADDERS: readonly (readonly string[])[] = [
+  ['Small Mayonnaise', 'Medium Mayonnaise', 'Large Mayonnaise', 'Golden Mayonnaise', 'P Mayonnaise', 'X Mayonnaise'],
+  ['Small Cheese', 'Medium Cheese', 'Large Cheese', 'Golden Cheese', 'P Cheese', 'X Cheese'],
+  ['Small Yarn', 'Medium Yarn', 'Large Yarn', 'Golden Yarn', 'P Yarn', 'X Yarn'],
+];
+
+/** Lifetime mastery tier & active perks for a walk-up Maker (thresholds: 50 / 100 / 200 batches). */
+export function makerMasteryTier(batches: number): MakerMasteryInfo {
+  const count = Math.max(0, Math.floor(Number.isFinite(batches) ? batches : 0));
+  if (count >= 200) {
+    return {
+      tier: 3,
+      title: 'Grandmaster',
+      batches: count,
+      nextAt: null,
+      speedMult: 0.75,
+      bonusChance: 0.2,
+      upgradeGrade: true,
+      perkText: '-25% cycle time, 20% bonus unit, +1 output grade',
+    };
+  }
+  if (count >= 100) {
+    return {
+      tier: 2,
+      title: 'Artisan',
+      batches: count,
+      nextAt: 200,
+      speedMult: 0.75,
+      bonusChance: 0.2,
+      upgradeGrade: false,
+      perkText: '-25% cycle time, 20% chance of +1 bonus unit',
+    };
+  }
+  if (count >= 50) {
+    return {
+      tier: 1,
+      title: 'Journeyman',
+      batches: count,
+      nextAt: 100,
+      speedMult: 0.75,
+      bonusChance: 0,
+      upgradeGrade: false,
+      perkText: '-25% cycle time',
+    };
+  }
+  return {
+    tier: 0,
+    title: 'Apprentice',
+    batches: count,
+    nextAt: 50,
+    speedMult: 1,
+    bonusChance: 0,
+    upgradeGrade: false,
+    perkText: 'First perk unlocks at 50 batches',
+  };
+}
+
+/** Effective processing duration in in-game minutes after Maker mastery speed perk. */
+export function makerCycleMinutes(baseHours: number, batches: number): number {
+  const info = makerMasteryTier(batches);
+  return Math.max(30, Math.round(baseHours * 60 * info.speedMult));
+}
+
+/** Step a maker output item up by one quality grade (capped at X grade). */
+export function upgradeMakerOutput(output: string): string {
+  for (const ladder of MAKER_OUTPUT_LADDERS) {
+    const idx = ladder.indexOf(output);
+    if (idx >= 0) return ladder[Math.min(ladder.length - 1, idx + 1)];
+  }
+  return output;
+}
+
+/**
+ * Apply Maker mastery collection perks (Tier 3 quality upgrade, Tier 2 bonus unit) to a batch
+ * without mutating the input steps. `roll` is a number in [0, 1).
+ */
+export function applyMakerMastery(
+  steps: MakerStep[],
+  batches: number,
+  roll: number = 0.5,
+): { steps: MakerStep[]; bonusCount: number; upgraded: boolean } {
+  const info = makerMasteryTier(batches);
+  let upgraded = false;
+  const out: MakerStep[] = steps.map((st) => {
+    if (!info.upgradeGrade) return { ...st };
+    const next = upgradeMakerOutput(st.output);
+    if (next !== st.output) upgraded = true;
+    return { ...st, output: next };
+  });
+  let bonusCount = 0;
+  if (out.length > 0 && info.bonusChance > 0 && roll < info.bonusChance) {
+    out[0] = { ...out[0], qty: out[0].qty + 1 };
+    bonusCount = 1;
+  }
+  return { steps: out, bonusCount, upgraded };
+}
+
+/** Sanitize persisted maker batch counters; older or corrupt saves default safely to 0. */
+export function sanitizeMakerBatches(raw: unknown, makerNames: readonly string[]): Record<string, number> {
+  const out: Record<string, number> = {};
+  const src = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {};
+  for (const name of makerNames) {
+    const v = Number(src[name]);
+    out[name] = Number.isFinite(v) && v > 0 ? Math.floor(v) : 0;
+  }
+  return out;
+}
+
+// ---------------------------------------------------------------- Tomorrow's Outlook bedtime toast (mechanics task 72)
+export interface TomorrowOutlookInput {
+  tomorrowWeather: string;
+  tomorrowSeason: number; // 0..3
+  tomorrowDay: number;    // 1..30
+  tomorrowWeekday: number; // 0=Mon..5=Sat,6=Sun
+  festivalName: string | null;
+  birthdays: string[];
+  flushComing: boolean;
+  reminderText: string | null;
+  favorText: string | null;
+  eveningCatch: boolean;
+  cropsMaturing: number;
+}
+
+/**
+ * Deterministic one-line preview of tomorrow's highest-priority consequence (no RNG calls).
+ * Used at bedtime so the player gets a grounded heads-up matching next morning's state.
+ */
+export function buildTomorrowOutlook(input: TomorrowOutlookInput): string {
+  const w = input.tomorrowWeather || 'Sunny';
+  if (input.festivalName) {
+    return `Tomorrow: ${input.festivalName} (${w}) — shops close for the festival!`;
+  }
+  if (w === 'Typhoon' || w === 'Blizzard') {
+    return `Tomorrow: ${w} sweeping in — brace the fields and stay stocked.`;
+  }
+  if (input.flushComing) {
+    return `Tomorrow: ${w} — rain-fed mushrooms flush in Cedar Hollow at dawn!`;
+  }
+  if (input.birthdays.length > 0) {
+    const names = input.birthdays.length === 1 ? input.birthdays[0] : `${input.birthdays.slice(0, -1).join(', ')} & ${input.birthdays[input.birthdays.length - 1]}`;
+    return `Tomorrow: ${names}'s birthday (${w}) — bring a gift for 5x friendship!`;
+  }
+  if (input.tomorrowWeekday === 5) {
+    return `Tomorrow: Saturday Market Cross stall opens (${w}) — stock your best goods.`;
+  }
+  if (input.reminderText) {
+    return `Tomorrow: ★ ${input.reminderText} (${w}).`;
+  }
+  if (input.favorText) {
+    return `Tomorrow: ${input.favorText} (${w}).`;
+  }
+  if (input.eveningCatch) {
+    return `Tomorrow: Evening Catch at Willow Bend, 6–8 PM (${w}).`;
+  }
+  if (w === 'Rain') {
+    return 'Tomorrow: Rain at dawn — fields auto-watered, extra time to roam!';
+  }
+  if (input.cropsMaturing > 0) {
+    return `Tomorrow: ${w} — ${input.cropsMaturing} crop${input.cropsMaturing > 1 ? 's' : ''} ripen at dawn!`;
+  }
+  if (input.tomorrowDay === 1) {
+    const sName = SEASONS[((input.tomorrowSeason % 4) + 4) % 4] ?? 'Spring';
+    return `Tomorrow: ${sName} begins at dawn (${w}).`;
+  }
+  return `Tomorrow: ${w} skies over Brackenford.`;
+}
+
+// ---------------------------------------------------------------- Shoreline message bottles (mechanics task 76)
+export interface BottlePostcard {
+  id: string;
+  from: string;
+  note: string;
+}
+
+export const BOTTLE_POSTCARDS: readonly BottlePostcard[] = [
+  { id: 'ferry_bell', from: 'Old Ferryman Bramwell', note: 'Still hear the headland fog-bell from the outer shoals. Keep the shore lantern trimmed.' },
+  { id: 'salt_baker', from: 'Mina of Saltwick Cove', note: 'Tossed this off the morning mail boat—try this from my harbor galley if it makes Brackenford.' },
+  { id: 'keeper_niece', from: 'Lark (Keeper’s Niece)', note: 'Grandad always said the east tide carries letters straight to Lighthouse Point.' },
+  { id: 'net_mender', from: 'Capt. Oswin, South Shoals', note: 'Glass floats and cedar shavings ride the swell all week. Put this sketch to good use ashore.' },
+  { id: 'botanist', from: 'Dr. Fenwick, Tidewater Isles', note: 'Cataloguing coastal blooms across the sound—sharing a note from our camp kettle.' },
+  { id: 'glassblower', from: 'Vespera of Greenwater', note: 'Sea-tumbled bottle glass catches twilight better than brass. May your farm glow warm.' },
+  { id: 'sail_maker', from: 'Tamsin at Redcliff Pier', note: 'Remembering the old Brackenford ferry crossing—hot tea on the pier after autumn squalls.' },
+  { id: 'shell_collector', from: 'Pebble & Pip, Gull Rock', note: 'We wrote this at low tide and dared the waves to carry it past the point!' },
+];
+
+export type BottleReward =
+  | { kind: 'recipe'; postcard: BottlePostcard; recipe: string }
+  | { kind: 'schematic'; postcard: BottlePostcard; schematic: string }
+  | { kind: 'fallback'; postcard: BottlePostcard; item: string; qty: number; gold: number };
+
+/**
+ * Deterministic daily reward for opening a shoreline message bottle at Lighthouse Point.
+ * Alternates between undiscovered recipes and undiscovered coastal DIY schematics when both
+ * pools have items remaining; yields a friendly coastal keepsake + coin pouch once all are learned.
+ */
+export function rollShorelineBottleReward(
+  absday: number,
+  recipesDiscovered: readonly string[],
+  allRecipes: readonly string[],
+  schematicsUnlocked: readonly string[],
+  allSchematics: readonly string[],
+): BottleReward {
+  const hash = Math.abs(Math.imul(absday + 41, 2654435761) ^ Math.imul(absday + 8, 1597334677));
+  const postcard = BOTTLE_POSTCARDS[hash % BOTTLE_POSTCARDS.length];
+  const missingRecipes = allRecipes.filter((r) => !recipesDiscovered.includes(r));
+  const missingSchematics = allSchematics.filter((s) => !schematicsUnlocked.includes(s));
+
+  const preferSchematic = ((absday % 2) + 2) % 2 === 0;
+  if (missingSchematics.length > 0 && (preferSchematic || missingRecipes.length === 0)) {
+    const schematic = missingSchematics[Math.floor(hash / 7) % missingSchematics.length];
+    return { kind: 'schematic', postcard, schematic };
+  }
+  if (missingRecipes.length > 0) {
+    const recipe = missingRecipes[Math.floor(hash / 11) % missingRecipes.length];
+    return { kind: 'recipe', postcard, recipe };
+  }
+  // All recipes and schematics already known: friendly coastal fallback reward
+  return { kind: 'fallback', postcard, item: 'Sea Urchin', qty: 1, gold: 120 };
+}
+

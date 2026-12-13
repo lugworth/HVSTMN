@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { Screen, VisualStyle } from './screen';
 import { Game } from './engine';
-import { computeFrame, drawFrame, isotopeRamps, rgbToHex, FARM_CHROME, type OutCell } from './enhanced';
+import { computeFrame, drawFrame, STRICT_ISOTOPE_HEXES, FARM_CHROME, type OutCell } from './enhanced';
 import { FENCE_PITCH, SEASON_GLYPHS, fencePost } from './chrome';
 
 const store: Record<string, string> = {};
@@ -319,8 +319,8 @@ describe('season, weather, and status chrome', () => {
 });
 
 describe('chrome colours', () => {
-  test('wood comes from the Isotope ramps, on desktop and compact, day and night', () => {
-    const allowed = new Set(isotopeRamps().map((c) => rgbToHex(c)));
+  test('chrome and world cells come strictly from the 16 Base16 Isotope Dark colours, day and night', () => {
+    const allowed = new Set(STRICT_ISOTOPE_HEXES);
     for (const hex of Object.values(FARM_CHROME)) assert.ok(allowed.has(hex), hex);
     for (const cols of [80, 50]) {
       for (const minutes of [12 * 60, 23 * 60]) {
@@ -368,7 +368,7 @@ describe('chrome colours', () => {
 
 describe('tool XP sub-bar', () => {
   test('desktop: upgradable tool level row carries a snapped cyan subBar that tracks tool_exp', () => {
-    const allowed = new Set(isotopeRamps().map((c) => rgbToHex(c)));
+    const allowed = new Set(STRICT_ISOTOPE_HEXES);
     const { s, out } = farm(80, 24, (g) => {
       g.tool = 'Hoe';
       g.tool_exp['Hoe'] = 45;

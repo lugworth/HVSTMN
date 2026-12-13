@@ -7,9 +7,12 @@
     "build": "NODE_ENV=production next build",
     "start": "next start -p 3000 -H 0.0.0.0",
     "lint": "tsc --noEmit",
-    "test": "node --import tsx --test src/game/*.test.ts"
+    "test": "node --import tsx --test --test-concurrency=2 src/game/*.test.ts"
   },
   "dependencies": {
+    "@firebase/eslint-plugin-security-rules": "^0.0.2",
+    "eslint": "^10.17.0",
+    "firebase": "^13.5.0",
     "lucide-react": "^0.475.0 || ^1.0.0",
     "motion": "^12.4.7",
     "next": "15.5.28",

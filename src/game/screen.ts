@@ -75,8 +75,10 @@ export type CellTag = {
   label?: HudLabel;
   /** Thin bottom-edge progress rule (e.g. Tool XP bar in the right-side HUD). */
   subBar?: { frac: number; pos: number; len: number; col: string; track: string };
-  /** Optional interactive hit-target identifier for canvas pointer clicks in modals. */
+  /** Optional interactive hit-target identifier for canvas pointer clicks in modals or HUD. */
   hit?: string;
+  /** Toggleable soil moisture & fertility lens marker (task 70, zero state mutation). */
+  soilLens?: { glyph: string; fg: string; bg: string };
 };
 
 export type FxKind = 'dust' | 'sparkle' | 'splash' | 'coin' | 'swing' | 'flash' | 'debris' | 'text' | 'emote';
@@ -132,6 +134,10 @@ export type RenderCtx = {
   zoom: number;
   /** OS-level or user-chosen reduced motion. Freezes ambient animation. */
   reducedMotion?: boolean;
+  /** Toggleable Soil Moisture & Fertility overlay lens active on the farm (task 70). */
+  soilLensOn?: boolean;
+  /** Persistent winter snow accumulation depth 0..1 (task 73). */
+  snowDepth?: number;
   /** Screen rectangle occupied by the map viewport. */
   view: { x: number; y: number; w: number; h: number };
   /** Column of the vertical divider and row of the horizontal divider. */
@@ -171,7 +177,7 @@ export class Screen {
   /** When each panel first appeared, so menus can ease in once. */
   private boxAges = new Map<string, number>();
   style: VisualStyle = 'enhanced';
-  paletteMode: PaletteMode = 'mono';
+  paletteMode: PaletteMode = 'isotope';
   reducedMotion: boolean = false;
   /** Colourblind-safe state cues: ripe/ wet/ ready markers in addition to colour. */
   accessibleCues: boolean = false;

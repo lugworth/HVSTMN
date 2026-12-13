@@ -7,6 +7,7 @@ export type ToolbarIconId =
   | 'axe'
   | 'watering_can'
   | 'fishing_rod'
+  | 'bug_net'
   | 'act'
   | 'swap'
   | 'bag'
@@ -17,7 +18,8 @@ export type ToolbarIconId =
   | 'map'
   | 'horse'
   | 'row'
-  | 'info';
+  | 'info'
+  | 'cloud';
 
 export const ICON_GRID = 7;
 
@@ -76,6 +78,15 @@ export const PIXEL_ICONS: Record<ToolbarIconId, readonly string[]> = {
     '#......',
     '......#',
     '.....#.',
+  ],
+  bug_net: [
+    '..####.',
+    '.#.##.#',
+    '.####.#',
+    '..###..',
+    '..#....',
+    '.#.....',
+    '#......',
   ],
   act: [
     '...#...',
@@ -176,6 +187,15 @@ export const PIXEL_ICONS: Record<ToolbarIconId, readonly string[]> = {
     '.#...#.',
     '..###..',
   ],
+  cloud: [
+    '.......',
+    '..###..',
+    '.#####.',
+    '#######',
+    '#######',
+    '.#####.',
+    '.......',
+  ],
 };
 
 const TOOL_TO_ICON: Record<string, ToolbarIconId> = {
@@ -185,6 +205,7 @@ const TOOL_TO_ICON: Record<string, ToolbarIconId> = {
   Axe: 'axe',
   'Watering Can': 'watering_can',
   'Fishing Rod': 'fishing_rod',
+  'Bug Net': 'bug_net',
 };
 
 /** Maps the equipped engine tool name to its matching pixel sprite. */

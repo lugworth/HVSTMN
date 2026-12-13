@@ -20,6 +20,9 @@ import {
   type Dir,
 } from '@/src/game/viewport';
 import GameMenu, { type MenuClose, type MenuItem, type MenuSection } from './GameMenu';
+import CloudSavesModal from './CloudSavesModal';
+import { useFirebaseCloud } from './FirebaseProvider';
+import type { SaveSlot } from '@/src/game/save';
 import { PIXEL_ICONS, bitmapToBoxShadow, toolIconId, type ToolbarIconId } from '@/src/game/toolbarIcons';
 import {
   TEXT_SCALES,
@@ -135,14 +138,32 @@ const TITLE_TOOLBAR = [
 ] as const;
 
 /** What the controls need to know about the engine, polled a few times a second. */
-type Hud = { label: string; modal: boolean; typing: boolean; tool: string; idle: boolean; started: boolean };
+type Hud = {
+  label: string;
+  modal: boolean;
+  typing: boolean;
+  tool: string;
+  idle: boolean;
+  started: boolean;
+  glanceText: string;
+  glanceAccent: string;
+  soilLens: boolean;
+};
 const sameHud = (a: Hud, b: Hud) =>
-  a.label === b.label && a.modal === b.modal && a.typing === b.typing && a.tool === b.tool && a.idle === b.idle && a.started === b.started;
+  a.label === b.label &&
+  a.modal === b.modal &&
+  a.typing === b.typing &&
+  a.tool === b.tool &&
+  a.idle === b.idle &&
+  a.started === b.started &&
+  a.glanceText === b.glanceText &&
+  a.glanceAccent === b.glanceAccent &&
+  a.soilLens === b.soilLens;
 type PadKey = { key: string; label: string; color: string; title: string; icon: ToolbarIconId };
 
 // Touch utility buttons (colours from base16 Isotope Dark).
 const UTIL_A: PadKey[] = [
-  { key: 'i', label: 'BAG', color: '#9a5a11', title: 'Rucksack (I)', icon: 'bag' },
+  { key: 'i', label: 'BAG', color: '#ff9900', title: 'Rucksack (I)', icon: 'bag' },
   { key: 'y', label: 'TODAY', color: '#ff9900', title: "Today's plan (Y)", icon: 'today' },
   { key: 'n', label: 'MAP', color: '#00ffff', title: 'Minimap (N)', icon: 'map' },
   { key: 'r', label: 'NOTES', color: '#ff0099', title: 'Villager notes (R)', icon: 'notes' },
@@ -214,7 +235,17 @@ export default function GameScreen() {
   /** True only when the engine loop threw: quitting returns to the title screen instead of ending. */
   const [crashed, setCrashed] = useState(false);
   const [ready, setReady] = useState(false);
-  const [hud, setHud] = useState<Hud>({ label: 'USE', modal: false, typing: false, tool: '', idle: false, started: false });
+  const [hud, setHud] = useState<Hud>({
+    label: 'USE',
+    modal: false,
+    typing: false,
+    tool: '',
+    idle: false,
+    started: false,
+    glanceText: '',
+    glanceAccent: '0C',
+    soilLens: false,
+  });
   const [compact, setCompact] = useState(false);
   /** The game menu: closed (null), or open with focus on its first or last item ('none' on touch). */
   const [menu, setMenu] = useState<'first' | 'last' | 'none' | null>(null);
@@ -254,9 +285,21 @@ export default function GameScreen() {
   const highContrastRef = useRef(false);
   const [sfxOn, setSfxOnState] = useState(true);
   const [musicOn, setMusicOnState] = useState(true);
+  const [soilLens, setSoilLensState] = useState(false);
   const [assist, setAssistState] = useState<AssistSettings>(defaultAssist());
   const keyBindingsRef = useRef<KeyBindings>({});
   const relayoutRef = useRef<(() => void) | null>(null);
+
+  const { user: cloudUser, busy: cloudBusy, queueAutoUpload, syncAllSlots, signIn: cloudSignIn, signOut: cloudSignOut } = useFirebaseCloud();
+  const [cloudOpen, setCloudOpen] = useState(false);
+  const cloudOpenRef = useRef(false);
+  const queueAutoUploadRef = useRef(queueAutoUpload);
+  useEffect(() => {
+    queueAutoUploadRef.current = queueAutoUpload;
+  }, [queueAutoUpload]);
+  useEffect(() => {
+    cloudOpenRef.current = cloudOpen;
+  }, [cloudOpen]);
 
   // Send a key to the game engine
   const sendKey = useCallback((name: string) => {
@@ -519,8 +562,33 @@ export default function GameScreen() {
   );
 
   useEffect(() => {
-    if (gameRef.current) gameRef.current.paused = menu !== null;
-  }, [menu]);
+    if (gameRef.current) gameRef.current.paused = menu !== null || cloudOpen;
+  }, [menu, cloudOpen]);
+
+  const openCloudModal = useCallback(() => {
+    stopRow();
+    if (gameRef.current) gameRef.current.row = null;
+    if (menu) {
+      menuOpenRef.current = false;
+      setMenu(null);
+    }
+    setCloudOpen(true);
+  }, [menu, stopRow]);
+
+  const closeCloudModal = useCallback(() => {
+    setCloudOpen(false);
+    focusGame();
+  }, [focusGame]);
+
+  const handleLoadedCloudSave = useCallback((slot: SaveSlot, data: Record<string, any>) => {
+    const game = gameRef.current;
+    if (!game) return;
+    game.loadCloudSnapshot(data, slot);
+    if (game.started) {
+      setCloudOpen(false);
+      focusGame();
+    }
+  }, [focusGame]);
 
   const onToolbarKey = (e: React.KeyboardEvent<HTMLElement>) => {
     if ((e.target as Element).closest('[role="menu"]')) return; // the open menu handles its own keys
@@ -575,7 +643,42 @@ export default function GameScreen() {
       disabled: busy,
       run: () => press(k),
     });
+    const accountLabel = cloudUser
+      ? (cloudUser.displayName || cloudUser.email?.split('@')[0] || 'Google').slice(0, 14)
+      : '';
     const sections: MenuSection[] = [
+      {
+        title: 'Account',
+        items: cloudUser
+          ? [
+              { id: 'cloud-open', label: `Cloud saves (${accountLabel})`, run: openCloudModal },
+              {
+                id: 'cloud-sync',
+                label: cloudBusy ? 'Syncing cloud…' : 'Sync saves now',
+                disabled: cloudBusy,
+                run: () => {
+                  void syncAllSlots().then((r) => {
+                    const g = gameRef.current;
+                    if (g?.started) {
+                      g.msg(
+                        r.uploaded || r.downloaded
+                          ? `Cloud sync: ${r.uploaded} up, ${r.downloaded} down.`
+                          : 'Cloud saves already up to date.',
+                        '0C',
+                      );
+                      g.render();
+                      screenRef.current?.onRender?.();
+                    }
+                  });
+                },
+              },
+              { id: 'cloud-signout', label: 'Sign out of Google', disabled: cloudBusy, run: () => void cloudSignOut() },
+            ]
+          : [
+              { id: 'cloud-signin', label: 'Sign in with Google', disabled: cloudBusy, run: () => void cloudSignIn() },
+              { id: 'cloud-open', label: 'Cloud saves & sync', run: openCloudModal },
+            ],
+      },
       {
         title: 'Game',
         items: [
@@ -593,6 +696,15 @@ export default function GameScreen() {
           key('horse', 'Call horse', 'H', 'Shift+H'),
           key('bell', 'Grazing bell', 'b', 'B'),
           key('memo', 'Ranch memo', 'm', 'M'),
+          {
+            id: 'soil-lens',
+            label: 'Soil moisture lens',
+            shortcut: 'Shift+L',
+            kind: 'checkbox',
+            checked: soilLens,
+            disabled: busy,
+            run: () => press('L'),
+          },
           ...(compact ? [key('panel', 'Status panel', 'p', 'P')] : []),
         ],
       },
@@ -731,7 +843,7 @@ export default function GameScreen() {
     };
     let savedPalette: PaletteMode = 'isotope';
     try {
-      const rawPalette = window.localStorage.getItem('hrvstmn-palette');
+      const rawPalette = window.localStorage.getItem('hrvstmn-palette-v2');
       if (rawPalette === 'mono' || rawPalette === 'duotone' || rawPalette === 'isotope') {
         savedPalette = rawPalette;
       }
@@ -745,7 +857,7 @@ export default function GameScreen() {
       paletteModeRef.current = next;
       setPaletteModeState(next);
       try {
-        window.localStorage.setItem('hrvstmn-palette', next);
+        window.localStorage.setItem('hrvstmn-palette-v2', next);
       } catch {
         // storage unavailable; the choice still applies this session
       }
@@ -956,6 +1068,7 @@ export default function GameScreen() {
 
     // Keyboard handling
     const onKeyDown = (e: KeyboardEvent) => {
+      if (cloudOpenRef.current) return;
       if (e.metaKey || e.altKey) return;
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
       // The toolbar and menu handle their own keys while they have focus.
@@ -1043,7 +1156,9 @@ export default function GameScreen() {
     const game = new Game(screen, autostart);
     gameRef.current = game;
     setPaceState(game.pace);
+    setSoilLensState(game.soil_lens);
     game.onPace = (p) => setPaceState(p);
+    game.onSoilLens = (on) => setSoilLensState(on);
     game.onTextScale = (sc) => {
       textScaleRef.current = sc;
       setTextScaleState(sc);
@@ -1055,6 +1170,7 @@ export default function GameScreen() {
     };
     game.onSfx = (on) => setSfxOnState(on);
     game.onMusic = (on) => setMusicOnState(on);
+    game.onSave = (slot, data) => queueAutoUploadRef.current(slot, data);
     // Focus the name field (touch only; it stays mounted) inside the tap that opened the prompt,
     // so the phone keyboard comes up without a second tap.
     game.onTyping = () => {
@@ -1073,7 +1189,18 @@ export default function GameScreen() {
         const room = gm.indoor && gm.name !== 'mine' ? gm.name : '';
         if (room !== lastRoom) relayoutRef.current?.();
       }
-      const next: Hud = { label: a.label, modal, typing: game.typing, tool: game.tool, idle: game.started && !modal, started: game.started };
+      const glance = game.started ? game.today_glance_strip(screen.w) : { text: '', accent: '0C', target: 'today' as const };
+      const next: Hud = {
+        label: a.label,
+        modal,
+        typing: game.typing,
+        tool: game.tool,
+        idle: game.started && !modal,
+        started: game.started,
+        glanceText: glance.text,
+        glanceAccent: glance.accent,
+        soilLens: game.soil_lens,
+      };
       setHud((prev) => (sameHud(prev, next) ? prev : next));
       if (canvas && game.started) {
         canvas.dataset.map = game.mapname;
@@ -1083,6 +1210,7 @@ export default function GameScreen() {
         canvas.dataset.items = String(Object.keys(game.inv).length);
         canvas.dataset.crops = String(Object.keys(game.crops).length);
         canvas.dataset.tilled = String(game.tilled.size);
+        canvas.dataset.soilLens = game.soil_lens ? '1' : '0';
       }
     }, 200);
 
@@ -1150,6 +1278,10 @@ export default function GameScreen() {
     }
   }, [hud.typing]);
 
+  useEffect(() => {
+    document.body.dataset.state = !hud.started ? 'title' : hud.modal || Boolean(menu) ? 'paused' : 'playing';
+  }, [hud.started, hud.modal, menu]);
+
   // Tap/click modal targets (on any device) or tap the map to walk there (touch only, outside menus).
   const tapRef = useRef<{ id: number; x: number; y: number; t: number } | null>(null);
   const onStagePointerDown = (e: React.PointerEvent) => {
@@ -1189,7 +1321,11 @@ export default function GameScreen() {
 
   const rootBase = 'game-root bg-[#000000] text-[#d0d0d0] overflow-hidden select-none';
   return (
-    <div className={isTouch ? `${rootBase} touch-ui` : `${rootBase} flex flex-col`} data-text-scale={textScale}>
+    <div
+      className={isTouch ? `${rootBase} touch-ui` : `${rootBase} flex flex-col`}
+      data-text-scale={textScale}
+      data-opening={!hud.started ? '1' : undefined}
+    >
       {/* Canvas Area */}
       <div
         ref={stageRef}
@@ -1246,11 +1382,64 @@ export default function GameScreen() {
           </form>
         )}
 
+        {/* Touch Title Screen: compact Google Cloud Sign-In signboard in top-right corner */}
+        {isTouch && !hud.started && !hud.typing && (
+          <button
+            type="button"
+            className={`touch-cloud-btn${cloudUser ? ' is-signed-in' : ''}`}
+            data-ui=""
+            aria-label={cloudUser ? 'Open Google cloud saves' : 'Sign in with Google for cloud saves'}
+            onClick={openCloudModal}
+          >
+            <PixelIcon icon="cloud" className="game-icon-cloud" />
+            <span>{cloudUser ? 'CLOUD ✓' : 'SIGN IN'}</span>
+          </button>
+        )}
+
+        {/* Touch: "Today at a Glance" single-line tappable HUD strip docked cleanly along the stage bottom */}
+        {isTouch && hud.started && !hud.modal && !hud.typing && hud.glanceText && (
+          <button
+            type="button"
+            className="glance-strip glance-strip-touch"
+            data-ui=""
+            data-accent={hud.glanceAccent}
+            title="Open Today's Plan (Y)"
+            aria-label={`Today at a glance: ${hud.glanceText}. Tap to open Today's Plan.`}
+            onPointerDown={(e) => e.stopPropagation()}
+            onPointerUp={(e) => e.stopPropagation()}
+            onClick={() => press('y')}
+          >
+            <span className="glance-strip-text">{hud.glanceText}</span>
+            {hud.soilLens && <span className="glance-lens-tag">LENS</span>}
+          </button>
+        )}
+
         {/* Touch: the game menu as a sheet over the map */}
         {isTouch && menu && (
           <GameMenu id={MENU_ID} variant="sheet" sections={menuSections()} focus={menu === 'none' ? null : menu} onClose={closeMenu} />
         )}
       </div>
+
+      {/* Desktop: "Today at a Glance" single-line clickable HUD strip (Task 69) */}
+      {inputMode === 'desktop' && hud.started && !hud.modal && hud.glanceText && (
+        <button
+          type="button"
+          className="glance-strip"
+          data-ui=""
+          data-accent={hud.glanceAccent}
+          title="Click to jump straight to Today's Plan (Y)"
+          aria-label={`Today at a glance: ${hud.glanceText}. Click to open Today's Plan.`}
+          onClick={() => {
+            sendKey('y');
+            focusGame();
+          }}
+        >
+          <span className="glance-strip-label">TODAY</span>
+          <span className="glance-strip-text">{hud.glanceText}</span>
+          {hud.soilLens && <span className="glance-lens-tag">SOIL LENS</span>}
+          <kbd className="glance-strip-key">Y</kbd>
+        </button>
+      )}
 
       {/* Desktop toolbar (WAI-ARIA toolbar: one Tab stop, arrow keys between controls, Escape back
           to the game). Each command returns focus to the game so its keys keep working. */}
@@ -1309,6 +1498,23 @@ export default function GameScreen() {
           )}
           <span role="separator" aria-orientation="vertical" className="game-sep game-sep-end" />
           <button
+            type="button"
+            title={cloudUser ? `Google Cloud Saves (${cloudUser.email || cloudUser.displayName})` : 'Sign in with Google for Cloud Saves'}
+            className={`game-control game-cloud-btn${cloudUser ? ' is-signed-in' : ''}`}
+            aria-haspopup="dialog"
+            aria-expanded={cloudOpen}
+            tabIndex={toolbarFocus === (hud.started ? TOOLBAR_FLAT.length : TITLE_TOOLBAR.length) ? 0 : -1}
+            onFocus={() => setToolbarFocus(hud.started ? TOOLBAR_FLAT.length : TITLE_TOOLBAR.length)}
+            onClick={openCloudModal}
+          >
+            <PixelIcon icon="cloud" className="game-icon-cloud" />
+            <span className="game-label">
+              {cloudUser
+                ? (cloudUser.displayName?.split(' ')[0] || 'CLOUD').slice(0, 10).toUpperCase()
+                : 'SIGN IN'}
+            </span>
+          </button>
+          <button
             ref={menuBtnRef}
             type="button"
             title="Game menu: tools, saving, settings and help (F10)"
@@ -1317,8 +1523,8 @@ export default function GameScreen() {
             aria-expanded={menu !== null}
             aria-controls={MENU_ID}
             aria-keyshortcuts="F10"
-            tabIndex={toolbarFocus === (hud.started ? TOOLBAR_FLAT.length : TITLE_TOOLBAR.length) ? 0 : -1}
-            onFocus={() => setToolbarFocus(hud.started ? TOOLBAR_FLAT.length : TITLE_TOOLBAR.length)}
+            tabIndex={toolbarFocus === (hud.started ? TOOLBAR_FLAT.length + 1 : TITLE_TOOLBAR.length + 1) ? 0 : -1}
+            onFocus={() => setToolbarFocus(hud.started ? TOOLBAR_FLAT.length + 1 : TITLE_TOOLBAR.length + 1)}
             onClick={(e) => (menu ? closeMenu('escape') : openMenu('first', e.currentTarget))}
             onKeyDown={(e) => {
               if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
@@ -1411,7 +1617,7 @@ export default function GameScreen() {
               <PadButton
                 label="MENU"
                 icon="menu"
-                iconColor="#9a5a11"
+                iconColor="#00ffff"
                 title="Game menu: tools, saving, settings and help (F10)"
                 className="pad-util pad-menu"
                 menu={menu !== null}
@@ -1511,6 +1717,13 @@ export default function GameScreen() {
           </div>
         </>
       )}
+
+      <CloudSavesModal
+        open={cloudOpen}
+        gameStarted={hud.started}
+        onClose={closeCloudModal}
+        onLoadedCloudSave={handleLoadedCloudSave}
+      />
 
       {/* Only an engine error ends up here. Nothing was saved by it, so say what is still safe. */}
       {crashed && (

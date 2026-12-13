@@ -17,6 +17,8 @@ import {
   build_mine,
   edgeEntrances,
   footbridge_cells,
+  applyLegacyProjectsToMaps,
+  build_mystery_islet,
 } from './map';
 import {
   SECS_PER_10MIN,
@@ -119,6 +121,8 @@ import {
   PLOT_SIGN_PRICE,
   PLOT_NAME_MAX,
   EXHIBITS,
+  SPECIAL_EXHIBITS,
+  ALL_EXHIBITS,
   POCKETS,
   POCKET_CHANCE,
   POCKET_MIN_FLOOR,
@@ -168,9 +172,10 @@ import { migrateLegacySave } from './legacy_names';
 import type { CatchOdds, MakerStep } from './rules';
 import {
   HYBRIDS, HYBRID_CROPS, HYBRID_RECROSS_FEE, ORCHARD_SPOTS, SAPLING, SAPLING_PRICE, TREE_DAYS, FRUIT_DAYS, BARREL_SPOT, CHANNEL_CELLS, BARREL_CAP, CHANNEL_COST,
-  GLASS_SPOT, GLASS_CELLS, GLASS_SET, GLASS_COST, PIECE_LIMIT, FARM_PIECES, FARM_PIECE_NAMES, FARM_USE_TILES, isFarmPiece, emptyFarmWorks, restoreFarmWorks, fixtureCoverage, sprinklerCoverage,
+  GLASS_SPOT, GLASS_CELLS, GLASS_SET, GLASS_COST, PIECE_LIMIT, FARM_PIECES, FARM_PIECE_NAMES, WIND_CHIME_PIECE_SET, BOTTLE_SCHEMATICS, BOTTLE_SCHEMATIC_SET, FARM_USE_TILES, isFarmPiece, emptyFarmWorks, restoreFarmWorks, fixtureCoverage, sprinklerCoverage,
 } from './farm-works';
 import type { FarmWorks } from './farm-works';
+import { buildTitleCrest, buildTitleDiorama, TITLE_DIORAMA_WIDTH } from './title-art';
 import {
   CASK_RACK, CASK_CAP, WINE_FRUIT, AGE_TIERS, caskPhase, caskItem, caskNextIn, caskMilestone,
   wineBatch, cheeseBatch, sanitiseCasks,
@@ -238,6 +243,12 @@ import {
   absdayLabel,
   worksNeeds,
   worksSummary,
+  makerMasteryTier,
+  makerCycleMinutes,
+  applyMakerMastery,
+  sanitizeMakerBatches,
+  buildTomorrowOutlook,
+  rollShorelineBottleReward,
 } from './rules';
 import {
   type InvCategory,
@@ -299,6 +310,7 @@ import {
 } from './town-life';
 import {
   PERSONALITY_NOTES, pickPersonality, coatInfo, breedCoat, ensureAnimalRecord, animalYardSpot,
+  inheritPersonality, rollChampionBloodline, championProductFor, formatBarnFamilyTree,
   PASTURE_GRAZE_COST, emptyPastureState, sanitizePastureState, pastureMorning, type PastureState,
   PERCH_SPOT, SHADE_TREE_SPOT, PERCH_COST, SHADE_TREE_COST, emptyEnrichmentState, sanitizeEnrichmentState, type EnrichmentState,
   CAT_SPOT, CAT_UNLOCK_DOG_AFF, emptyPetExtras, sanitizePetExtras, rollPetGift, type PetExtrasState, type AnimalPersonality,
@@ -329,7 +341,7 @@ import {
   type TextScale, type KeyBindings,
 } from './accessibility';
 import {
-  playSfx, playHarvestChime, isSfxEnabled, setSfxEnabled, loadSfxPreference,
+  playSfx, playHarvestChime, playWindChime, isSfxEnabled, setSfxEnabled, loadSfxPreference,
   isMusicEnabled, setMusicEnabled, loadMusicPreference, musicSceneFor, syncAmbientAudio,
   playMelody, TRACKS,
 } from './audio';
@@ -337,6 +349,38 @@ import { combinedPool, totalAvailable, consumeAcrossStorages, storageSourceNote 
 import { createFishingState, stepFishingState, renderFishingBar, rollFishingTreasure } from './fishing-game';
 import { mineBiomeFor, rollPitfallDrop, rollMineGeodeDrop, rollGeodeLoot, GEODE_KINDS, CRACK_GEODE_FEE, type GeodeKind } from './mining-depth';
 import { computeTownRank, beeHouseYield, mushroomLogYield, type TownRankStatus } from './town-rank';
+import {
+  STAR_FRAGMENT_ITEMS, emptyMeteorState, shouldMeteorShower, rollStarRocks, sanitizeMeteorState, type MeteorShowerState,
+  dailyPetQuirk, rollWeeklyPorchGift,
+  rollEveningTroupe, isTroupeActiveNow, sanitizeEveningTroupe, type TravellingTroupeEvent,
+  rollPostStormEvent, sanitizeWeatherEvent, type ValleyWeatherEvent,
+} from './valley-events';
+import {
+  emptyCuratorsChoice, pickCuratorsChoice, sanitizeCuratorsChoice, CURATOR_BONUS_XP, CURATOR_BONUS_RANK_PTS, type CuratorsChoiceState,
+  heirloomLabel, heirloomFlavorText, applyHeirloomValue, sanitizeHeirloomMap, type HeirloomMeta, type HeirloomTrait,
+  generateBulkContract, advanceBulkContract, sanitizeBulkContract, type BulkContractState,
+  emptyCookingLeague, weeklyCookingTheme, scoreCookingEntry, recordCookingRound, resetCookingLeagueForSeason, sanitizeCookingLeague, type CookingLeagueState,
+  LEGACY_PROJECTS, emptyLegacyProjects, sanitizeLegacyProjects, type LegacyProjectsState, type LegacyProjectId,
+  DEEP_DELVE_MINERAL, emptyDeepDelveState, canStartDeepDelve, resolveDeepDelve, sanitizeDeepDelveState, type DeepDelveState, type DelvePartner,
+  SEASONAL_GOAL_PRESETS, MAX_SEASONAL_GOALS, evaluateSeasonalGoal, renderGoalBar, sanitizeSeasonalGoals, type SeasonalGoal, type SeasonalGoalMetrics,
+} from './artisan-progression';
+import {
+  INSECT_BY_NAME, rollMapInsects, insectFlutterMs, evaluateBugCatch, type SpawnedInsect,
+  UNIDENTIFIED_FOSSIL, dailyFossilSpots, appraiseFossil, emptyFossilState, sanitizeFossilState, type FossilDayState,
+  GOLDEN_TURNIP_ITEM, SPOILED_TURNIP_ITEM, generateTurnipWeek, currentTurnipQuote, shouldTurnipsSpoil, sanitizeTurnipMarket, type TurnipMarketState,
+  windChimeForShard, rollChimeShardAfterRain, sanitizeChimeSprouts, type BuriedChimeSprout, type ChimeShardItem,
+} from './cozy-collections';
+import {
+  buildTodayAtAGlance, type GlanceStrip,
+  classifySoilLens,
+  POSTBOX_GREETINGS, MAX_INBOX_LETTERS, emptyPostboxState, buildNeighborReply, sanitizePostboxState, type PostboxState,
+  canUnlockPortrait, createVillagerPortrait, sanitizePortraits, type VillagerPortrait,
+  LOST_ITEMS_POOL, emptyLostItemState, rolloverLostItemMidnight, sanitizeLostItemState, type LostItemState,
+  ORDINANCES, emptyOrdinanceState, canEnactOrdinance, adjustedShopHours, applyOrdinanceMorning, sanitizeOrdinanceState, type OrdinanceState, type OrdinanceId,
+  MYSTERY_ISLETS, PIER_RETURN_SPOT, PIER_REPAIR_COST, emptyFerryState, rollMysteryIslet, canBoardFerry, sanitizeFerryState, type FerryState,
+  COZINESS_PRIZES, evaluateFarmhouseCoziness, emptyCozinessState, sanitizeCozinessState, type CozinessHistoryState, type CozinessEvaluation,
+  computeLanternChains, COTTAGE_VISITORS, emptyGuestCottages, evaluateCottageVisitor, sanitizeGuestCottages, type GuestCottagesState, type CottageId,
+} from './community-rituals';
 
 type HudSpan = { text: string; fg?: string; bold?: boolean };
 type HudPageLine =
@@ -711,6 +755,9 @@ export class Game {
   makers: string[] = [];
   /** A batch inside each walk-up Maker: what went in (grade by grade) and the absolute minute it is done. */
   maker_jobs: Record<string, { steps: MakerStep[]; ready: number }> = {};
+  maker_batches: Record<string, number> = {};
+  bottle_day: number = -1;
+  bottle_schematics: string[] = [];
   museum: string[] = [];
   museum_rewards: number[] = [];
   requests: VillagerRequest[] = [];
@@ -856,6 +903,37 @@ export class Game {
   food_buff: FoodBuff | null = null;
   daily_luck: LuckLevel = 0;
 
+  // Valley events, artisan progression, cozy collections & community rituals (tasks 57-85)
+  meteor_shower: MeteorShowerState = emptyMeteorState();
+  evening_troupe: TravellingTroupeEvent | null = null;
+  weather_event: ValleyWeatherEvent | null = null;
+  curators_choice: CuratorsChoiceState = emptyCuratorsChoice();
+  heirloom_seeds: Record<string, HeirloomMeta> = {};
+  heirloom_plots: Record<string, HeirloomMeta> = {};
+  heirloom_crops: Record<string, HeirloomMeta> = {};
+  bulk_contract: BulkContractState | null = null;
+  bulk_decors: string[] = [];
+  cooking_league: CookingLeagueState = emptyCookingLeague();
+  legacy_projects: LegacyProjectsState = emptyLegacyProjects();
+  deep_delve: DeepDelveState = emptyDeepDelveState();
+  seasonal_goals: SeasonalGoal[] = [];
+  crops_picked: number = 0;
+  snow_depth: number = 0;
+  fossils: FossilDayState = emptyFossilState();
+  turnip_market: TurnipMarketState = generateTurnipWeek(0);
+  chime_sprouts: Record<string, BuriedChimeSprout> = {};
+  postbox: PostboxState = emptyPostboxState();
+  portraits: Record<string, VillagerPortrait> = {};
+  lost_item: LostItemState = emptyLostItemState();
+  ordinance: OrdinanceState = emptyOrdinanceState();
+  ferry: FerryState = emptyFerryState();
+  coziness: CozinessHistoryState = emptyCozinessState();
+  guest_cottages: GuestCottagesState = emptyGuestCottages();
+  // Transient UI state (never mutated by gameplay or saved)
+  soil_lens: boolean = false;
+  onSoilLens: ((on: boolean) => void) | null = null;
+  private _insectsCache: { key: string; list: SpawnedInsect[] } = { key: '', list: [] };
+
   // Per-browser accessibility, assist & audio preferences (tasks 56, G17, G18, V16)
   text_scale: TextScale = 'normal';
   assist: AssistSettings = defaultAssist();
@@ -865,6 +943,7 @@ export class Game {
   onKeyBindings: ((b: KeyBindings) => void) | null = null;
   onSfx: ((on: boolean) => void) | null = null;
   onMusic: ((on: boolean) => void) | null = null;
+  onSave: ((slot: SaveSlot, data: Record<string, any>) => void) | null = null;
   town_rank_seen: string = 'E';
   private _harvestStreak: number = 0;
   private _lastHarvestAt: number = 0;
@@ -882,7 +961,8 @@ export class Game {
     'horse_aff', 'horse_grown', 'riding_horse', 'medals', 'friend', 'sprite_aff', 'sprite_jobs',
     'heart_events_seen', 'rival_events_seen', 'married', 'marriage_day', 'child_name', 'child_days',
     'shipped_total', 'steps', 'fish_caught', 'goddess_gifts', 'kappa_gifts',
-    'goddess_jewels', 'kappa_jewels', 'truth_jewels', 'vase_flower', 'tv_order', 'fridge_inv', 'cabinet_inv', 'makers', 'maker_jobs',
+    'goddess_jewels', 'kappa_jewels', 'truth_jewels', 'vase_flower', 'tv_order', 'fridge_inv', 'cabinet_inv', 'makers', 'maker_jobs', 'maker_batches',
+    'bottle_day', 'bottle_schematics',
     'museum', 'museum_rewards',
     'requests', 'next_request_id', 'requests_done', 'order', 'order_next', 'order_last', 'reminders', 'compost_scraps', 'composted', 'trap', 'flush_day', 'flush_spots', 'aurora_day', 'dog_clue', 'milestones_said', 'memories', 'souvenirs', 'notebook', 'seats_rested', 'plots', 'exhibits_done', 'pocket', 'pockets_read', 'postcards', 'contest', 'favor', 'favor_offered',
     'mastery_xp', 'mastery_claimed',
@@ -901,6 +981,11 @@ export class Game {
     'tea_progress', 'tea_last_day', 'spouse_routine', 'prints', 'wall_print',
     'last_loved_gift', 'pet_extras', 'contracts', 'mastery_perks', 'recipes_discovered',
     'food_buff', 'daily_luck',
+    'meteor_shower', 'evening_troupe', 'weather_event', 'curators_choice',
+    'heirloom_seeds', 'heirloom_plots', 'heirloom_crops', 'bulk_contract', 'bulk_decors',
+    'cooking_league', 'legacy_projects', 'deep_delve', 'seasonal_goals', 'crops_picked',
+    'snow_depth', 'fossils', 'turnip_market', 'chime_sprouts', 'postbox', 'portraits',
+    'lost_item', 'ordinance', 'ferry', 'coziness', 'guest_cottages',
     // player position, map, and world state
     'mapname', 'px', 'py', 'face', 'show_minimap', 'wetness',
     'mine_type', 'mine_floor', 'ladder',
@@ -1009,10 +1094,12 @@ export class Game {
 
   town_rank(): TownRankStatus {
     const goodFriends = Object.values(this.friend || {}).filter((v) => v >= 40).length;
-    const contractsDone = (this.contracts || []).filter((c) => c.done).length;
+    const contractsDone = (this.contracts || []).filter((c) => c.done).length + (this.bulk_decors?.length || 0);
+    const legacyPhases = Object.values(this.legacy_projects || {}).reduce((s, n) => s + (Number(n) || 0), 0);
+    const curatorBonus = (this.curators_choice?.awardedPieces?.length || 0);
     const status = computeTownRank({
-      museumCount: (this.museum || []).length,
-      requestsDone: this.requests_done || 0,
+      museumCount: (this.museum || []).length + curatorBonus,
+      requestsDone: (this.requests_done || 0) + legacyPhases * 2,
       publicWorksBuilt: !!this.public_works?.built,
       shortcutsOpened: (this.shortcuts || []).length,
       pantryCompleted: this.pantry?.meals || 0,
@@ -1166,6 +1253,9 @@ export class Game {
     this.cabinet_inv = {};
     this.makers = [];
     this.maker_jobs = {};
+    this.maker_batches = sanitizeMakerBatches({}, Object.keys(MAKER_SPOTS));
+    this.bottle_day = -1;
+    this.bottle_schematics = [];
     this.place_makers();
     this.museum = [];
     this.museum_rewards = [];
@@ -1292,6 +1382,37 @@ export class Game {
     }
     this.spawn_forage();
     this.spawn_digs();
+    this.spawn_bottle();
+    this.meteor_shower = emptyMeteorState();
+    this.evening_troupe = null;
+    this.weather_event = null;
+    this.curators_choice = emptyCuratorsChoice();
+    this.heirloom_seeds = {};
+    this.heirloom_plots = {};
+    this.heirloom_crops = {};
+    this.bulk_contract = generateBulkContract(0, 0, 1);
+    this.bulk_decors = [];
+    this.cooking_league = emptyCookingLeague(0, 1);
+    this.legacy_projects = emptyLegacyProjects();
+    this.deep_delve = emptyDeepDelveState();
+    this.seasonal_goals = [];
+    this.crops_picked = 0;
+    this.snow_depth = 0;
+    this.fossils = emptyFossilState();
+    this.fossils.day = 0;
+    this.turnip_market = generateTurnipWeek(0);
+    this.chime_sprouts = {};
+    this.postbox = emptyPostboxState();
+    this.portraits = {};
+    this.lost_item = emptyLostItemState();
+    this.lost_item.day = 0;
+    this.ordinance = emptyOrdinanceState();
+    this.ferry = emptyFerryState();
+    this.coziness = emptyCozinessState();
+    this.guest_cottages = emptyGuestCottages();
+    this.soil_lens = false;
+    this._insectsCache = { key: '', list: [] };
+    this.spawn_fossils();
     this.animals = [];
     this.init_carpentry();
     this.started = true;
@@ -1417,10 +1538,12 @@ export class Game {
     if (!force && (!this._saveDirty || now - this._lastAutosaveAt < 1500)) {
       return false;
     }
-    const res = writeSaveSlot(getBrowserStorage(), 'auto', this.snapshot());
+    const snap = this.snapshot();
+    const res = writeSaveSlot(getBrowserStorage(), 'auto', snap);
     if (res.ok) {
       this._saveDirty = false;
       this._lastAutosaveAt = now;
+      this.onSave?.('auto', snap);
     }
     return res.ok;
   }
@@ -1465,6 +1588,32 @@ export class Game {
     }
     this._saveDirty = false;
     this._lastAutosaveAt = Date.now();
+    this.onSave?.(slot, d);
+    return true;
+  }
+
+  /**
+   * Hydrates a validated save downloaded from Google Cloud.
+   * If already playing, applies the farm immediately; if on the title menu, refreshes the title list.
+   */
+  loadCloudSnapshot(data: Record<string, any>, slot: SaveSlot): boolean {
+    if (!isValidSavePayload(data)) return false;
+    const storage = getBrowserStorage();
+    writeSaveSlot(storage, slot, data);
+    if (this.started) {
+      if (slot !== 'auto') {
+        writeSaveSlot(storage, 'auto', data);
+      }
+      this.applySaveData(data);
+      this.update_npcs();
+      this.render();
+      this.scr.onRender?.();
+      const label = slot === 'auto' ? 'Auto-Save' : `Diary Slot ${slot}`;
+      this.msg(`Loaded ${label} from Google Cloud.`, '0C');
+    } else if (this.modal_depth > 0) {
+      // Title screen menu loops on Esc, re-reading localStorage so newly downloaded saves appear immediately.
+      this.scr.pushKey('esc');
+    }
     return true;
   }
 
@@ -1643,6 +1792,39 @@ export class Game {
         : [...STARTER_RECIPES];
       this.food_buff = sanitizeFoodBuff(d.food_buff, this.now_abs());
       this.daily_luck = sanitizeLuck(d.daily_luck);
+      this.meteor_shower = sanitizeMeteorState(d.meteor_shower);
+      this.evening_troupe = sanitizeEveningTroupe(d.evening_troupe, todayAbs);
+      this.weather_event = sanitizeWeatherEvent(d.weather_event, todayAbs);
+      this.curators_choice = sanitizeCuratorsChoice(d.curators_choice);
+      this.heirloom_seeds = sanitizeHeirloomMap(d.heirloom_seeds);
+      this.heirloom_plots = sanitizeHeirloomMap(d.heirloom_plots);
+      this.heirloom_crops = sanitizeHeirloomMap(d.heirloom_crops);
+      this.bulk_contract = sanitizeBulkContract(d.bulk_contract, todayAbs);
+      this.bulk_decors = Array.isArray(d.bulk_decors)
+        ? [...new Set(d.bulk_decors.filter((x: unknown): x is string => typeof x === 'string'))].slice(0, 12)
+        : [];
+      this.cooking_league = sanitizeCookingLeague(d.cooking_league, this.season, this.year);
+      this.legacy_projects = sanitizeLegacyProjects(d.legacy_projects);
+      applyLegacyProjectsToMaps(this.maps, this.legacy_projects);
+      this.deep_delve = sanitizeDeepDelveState(d.deep_delve);
+      this.seasonal_goals = sanitizeSeasonalGoals(d.seasonal_goals);
+      this.crops_picked = Number.isInteger(d.crops_picked) && (d.crops_picked as number) >= 0 ? (d.crops_picked as number) : 0;
+      this.snow_depth = Number.isInteger(d.snow_depth) ? clamp(d.snow_depth as number, 0, 3) : 0;
+      this.fossils = sanitizeFossilState(d.fossils, todayAbs);
+      this.turnip_market = sanitizeTurnipMarket(d.turnip_market, Math.floor(todayAbs / 7));
+      this.chime_sprouts = sanitizeChimeSprouts(d.chime_sprouts);
+      this.postbox = sanitizePostboxState(d.postbox);
+      this.portraits = sanitizePortraits(d.portraits);
+      this.lost_item = sanitizeLostItemState(d.lost_item, todayAbs);
+      this.ordinance = sanitizeOrdinanceState(d.ordinance);
+      this.ferry = sanitizeFerryState(d.ferry);
+      this.coziness = sanitizeCozinessState(d.coziness);
+      this.guest_cottages = sanitizeGuestCottages(d.guest_cottages);
+      this._insectsCache = { key: '', list: [] };
+      if (this.mapname === 'mystery_islet') {
+        this.mapname = 'point';
+        [this.px, this.py] = [...this.ferry.returnPoint];
+      }
       this.sync_animal_records();
       this.hp = sanitizeStringRecordNumber('hp' in d ? d.hp : this.hp);
       this.forage = { mountain: {}, beach: {}, ...sanitizeMapStringRecords(d.forage) };
@@ -1654,6 +1836,11 @@ export class Game {
       this.apply_public_works();
       this.makers = Array.isArray(this.makers) ? this.makers.filter((m) => m in MAKER_SPOTS) : [];
       this.maker_jobs = sanitizeMakerJobs(this.maker_jobs, this.makers);
+      this.maker_batches = sanitizeMakerBatches(d.maker_batches, Object.keys(MAKER_SPOTS));
+      this.bottle_day = Number.isInteger(d.bottle_day) ? d.bottle_day : -1;
+      this.bottle_schematics = Array.isArray(d.bottle_schematics)
+        ? [...new Set(d.bottle_schematics.filter((s: unknown): s is string => typeof s === 'string' && BOTTLE_SCHEMATIC_SET.has(s)))]
+        : [];
       this.place_makers();
       this.shortcuts = Array.isArray(this.shortcuts) ? this.shortcuts.filter((id) => SHORTCUT_IDS.includes(id)) : [];
       for (const id of this.shortcuts) open_shortcut(this.maps, id);
@@ -1674,7 +1861,7 @@ export class Game {
             .slice(0, PLOT_MAX)
         : [];
       this.place_plots();
-      this.exhibits_done = Array.isArray(this.exhibits_done) ? this.exhibits_done.filter((id) => EXHIBITS.some((e) => e.id === id)) : [];
+      this.exhibits_done = Array.isArray(this.exhibits_done) ? this.exhibits_done.filter((id) => ALL_EXHIBITS.some((e) => e.id === id)) : [];
       this.pockets_read = Array.isArray(this.pockets_read) ? [...new Set(this.pockets_read.filter((k) => k in POCKETS))] : [];
       const pk = this.pocket as { x?: unknown; y?: unknown; kind?: unknown; opened?: unknown } | null;
       this.pocket = pk && typeof pk === 'object' && Number.isInteger(pk.x) && Number.isInteger(pk.y) && typeof pk.kind === 'string' && pk.kind in POCKETS
@@ -1873,6 +2060,11 @@ export class Game {
     if (rankBonus > 0 && isArtisan) {
       price = Math.round(price * (1 + rankBonus));
     }
+    if (cat === 'crop' && this.heirloom_crops[item]) {
+      price = applyHeirloomValue(price, this.heirloom_crops[item]);
+    }
+    const ordMult = ORDINANCES[this.ordinance?.active ?? 'none']?.saleMultiplier ?? 1;
+    if (ordMult !== 1) price = Math.round(price * ordMult);
     return price;
   }
 
@@ -1894,6 +2086,20 @@ export class Game {
             this.friend['Otto'] = clamp((this.friend['Otto'] || 0) + 6, 0, 100);
             this.remember('Otto', `Completed Otto's shipping contract (${c.need} ${c.item}) for +${c.bonusGold}G.`, `contract:${c.id}`);
           }
+        }
+      }
+      // Credit Seasonal Harvest Festival bulk contract (Task 64)
+      if (this.bulk_contract && !this.bulk_contract.done) {
+        const wasDone = this.bulk_contract.done;
+        advanceBulkContract(this.bulk_contract, item, qty);
+        if (!wasDone && this.bulk_contract.done) {
+          contractBonus += this.bulk_contract.rewardGold;
+          if (!this.bulk_decors.includes(this.bulk_contract.rewardDecor)) {
+            this.bulk_decors.push(this.bulk_contract.rewardDecor);
+          }
+          this.keepsake(`bulk:${this.bulk_contract.id}`, this.bulk_contract.rewardDecor, `Awarded by ${this.bulk_contract.sponsor} for filling the ${this.bulk_contract.title}.`);
+          this.remember(this.bulk_contract.sponsor, `Completed the ${this.bulk_contract.title} for +${this.bulk_contract.rewardGold}G & ${this.bulk_contract.rewardDecor}!`, `bulk:${this.bulk_contract.id}`);
+          playSfx('fanfare');
         }
       }
     }
@@ -2028,8 +2234,9 @@ export class Game {
       this.cycle_tool(1);
     } else if (k === 'btab') {
       this.cycle_tool(-1);
-    } else if (k.length === 1 && '123456'.includes(k)) {
+    } else if (k.length === 1 && '1234567'.includes(k)) {
       const t = TOOLS[Number(k) - 1];
+      if (!t) return;
       if (this.levels[this.tool] === 5 && this.tool !== t) {
         this.msg(`Your ${this.tool} is FEY and cannot be unequipped! Visit Lucan at Church.`, '08');
       } else if (this.upgrading && this.upgrading[0] === t) {
@@ -2048,6 +2255,9 @@ export class Game {
       this.whistle_horse();
     } else if (k === 'b') {
       this.ring_grazing_bell();
+    } else if (k === 'o' || k === 'O' || k === 'L') {
+      // Shift+L or O toggles the Soil Moisture & Fertility Overlay (Task 70); plain 'l' walks right.
+      this.toggle_soil_lens();
     } else if (k === 't') {
       if (this.inv['Waystone']) {
         await this.use_teleport_stone();
@@ -2169,6 +2379,7 @@ export class Game {
         rightCol: achDone > 0 ? '0B' : '04',
       },
       { key: 'mastery', raw: 'Farm Mastery', label: 'Farm Mastery', icon: '★', iconCol: '0B', right: 'Ranks', rightCol: '04' },
+      { key: 'valley', raw: 'Valley Services & Journal', label: 'Valley Services & Guilds', icon: '❖', iconCol: '0E', right: 'Hub', rightCol: '0C' },
       { key: 'save1', raw: 'Save Diary — Slot 1', label: 'Save Diary — Slot 1', icon: '❧', iconCol: '0B', right: formatSlotBadge(slots.slot1), rightCol: slots.slot1 ? '0B' : '04' },
       { key: 'save2', raw: 'Save Diary — Slot 2', label: 'Save Diary — Slot 2', icon: '❧', iconCol: '0B', right: formatSlotBadge(slots.slot2), rightCol: slots.slot2 ? '0B' : '04' },
       { key: 'load1', raw: 'Load Diary — Slot 1', label: 'Load Diary — Slot 1', icon: '◈', iconCol: '0D', right: formatSlotBadge(slots.slot1), rightCol: slots.slot1 ? '0D' : '03' },
@@ -2245,6 +2456,8 @@ export class Game {
       await this.achievements_page();
     } else if (key === 'mastery') {
       await this.mastery_page();
+    } else if (key === 'valley') {
+      await this.valley_services_menu();
     } else if (key === 'save1') {
       if (this.save(1)) this.msg('Saved game in Diary Slot 1.', '0B');
       else this.msg('Could not write save to browser storage.', '08');
@@ -3003,6 +3216,17 @@ export class Game {
         await this.spend(2);
         return;
       }
+      if (obj === 'fossil') {
+        delete objs[pKey];
+        const fKey = `${this.mapname}:${pKey}`;
+        if (!this.fossils.dug.includes(fKey)) this.fossils.dug.push(fKey);
+        this.give(UNIDENTIFIED_FOSSIL, 1);
+        this.fx_add('sparkle', tx, ty, 0.8);
+        playSfx('harvest');
+        this.msg(`Unearthed an ${UNIDENTIFIED_FOSSIL}! Bring it to the Museum Curator for appraisal.`, '0A');
+        await this.spend(2);
+        return;
+      }
       if (this.mapname === 'mine') {
         await this.mine_dig(tx, ty);
         await this.spend(2);
@@ -3040,12 +3264,23 @@ export class Game {
     } else if (t === 'Hammer') {
       if (obj === 'starrock') {
         delete objs[pKey];
-        const gem = py_rng().choice(STAR_GEMS);
-        this.give('Star Fragment');
-        this.give(gem);
-        this.fx_break(tx, ty, 'stone', undefined, 1);
-        this.fx_add('sparkle', tx, ty, 0.9);
-        this.msg(`The fallen star cracks open: a Star Fragment and a ${gem}!`, '0A');
+        const mKey = `${this.mapname}:${pKey}`;
+        const celestialDrop = this.meteor_shower.rocks[mKey];
+        if (celestialDrop) {
+          delete this.meteor_shower.rocks[mKey];
+          this.give(celestialDrop, 1);
+          this.give('Star Fragment', 1);
+          this.fx_break(tx, ty, 'stone', undefined, 1);
+          this.fx_add('sparkle', tx, ty, 0.9);
+          this.msg(`Cracked the meteor Star Rock: ${celestialDrop} & Star Fragment!`, '0A');
+        } else {
+          const gem = py_rng().choice(STAR_GEMS);
+          this.give('Star Fragment');
+          this.give(gem);
+          this.fx_break(tx, ty, 'stone', undefined, 1);
+          this.fx_add('sparkle', tx, ty, 0.9);
+          this.msg(`The fallen star cracks open: a Star Fragment and a ${gem}!`, '0A');
+        }
       } else if (obj === 'stone') {
         delete objs[pKey];
         this.fx_break(tx, ty, 'stone', undefined, 0);
@@ -3145,6 +3380,10 @@ export class Game {
           if (this.tilled.has(qk)) {
             this.wet.add(qk);
           }
+          if (this.chime_sprouts[qk]) {
+            this.chime_sprouts[qk].watered = true;
+            this.msg('Watered the buried wind-chime shard — it should chime into bloom by dawn!', '0C');
+          }
         }
       }
       await this.spend(2);
@@ -3156,6 +3395,8 @@ export class Game {
       } else {
         this.msg('You need to face water to cast your Fishing Rod.');
       }
+    } else if (t === 'Bug Net') {
+      await this.catch_bug_at(tx, ty);
     }
   }
 
@@ -3384,8 +3625,26 @@ export class Game {
     if (!r || (this.inv[crop] || 0) < r.need) return false;
     this.take(crop, r.need);
     if (this.held === crop && !this.inv[crop]) this.held = null;
-    this.give(`${crop} Seeds`, r.bags);
-    this.msg(`You set ${r.need} ${crop} aside and dried the seeds: +${r.bags} ${crop} Seeds.`, '0B');
+    const bag = `${crop} Seeds`;
+    this.give(bag, r.bags);
+    const prev = this.heirloom_seeds[bag] || this.heirloom_crops[crop];
+    const trait: HeirloomTrait =
+      this.weather === 'Rain' || this.weather === 'Typhoon'
+        ? 'rain-grown'
+        : this.composted.length > 0
+          ? 'composted'
+          : crop === COMPANION.crop
+            ? 'companion'
+            : 'valley-saved';
+    const meta: HeirloomMeta = {
+      crop,
+      season: this.season_name,
+      year: this.year,
+      trait,
+      generation: (prev?.generation ?? 0) + 1,
+    };
+    this.heirloom_seeds[bag] = meta;
+    this.msg(`Saved ${heirloomLabel(meta)}: +${r.bags} ${bag}. ${heirloomFlavorText(meta)}`, '0B');
     return true;
   }
 
@@ -3661,12 +3920,14 @@ export class Game {
     }
     let n = 0;
     const sowed: string[] = [];
+    const heirloom = this.heirloom_seeds[bag];
     for (const dx of [-1, 0, 1]) {
       for (const dy of [-1, 0, 1]) {
         const qk = pkey(p[0] + dx, p[1] + dy);
         if (offSeason && !GLASS_SET.has(qk)) continue;
         if (this.tilled.has(qk) && !this.crops[qk]) {
           this.crops[qk] = [crop, 0];
+          if (heirloom) this.heirloom_plots[qk] = { ...heirloom };
           sowed.push(qk);
           n += 1;
         }
@@ -3682,7 +3943,8 @@ export class Game {
       : crop === COMPANION.helper
         ? Object.keys(this.crops).filter((k) => this.crops[k][0] === COMPANION.crop && this.companion_ring(k).some((r) => sowed.includes(r))).length
         : 0;
-    this.msg(`You sowed ${crop} seeds on ${n} tile${n > 1 ? 's' : ''}.${paired ? ` ${paired} ${COMPANION.crop} ${paired > 1 ? 'plants are' : 'plant is'} paired with ${COMPANION.helper}.` : ''}`, '0B');
+    const heirloomTag = heirloom ? ` [${heirloomLabel(heirloom)}]` : '';
+    this.msg(`You sowed ${crop} seeds on ${n} tile${n > 1 ? 's' : ''}.${heirloomTag}${paired ? ` ${paired} ${COMPANION.crop} ${paired > 1 ? 'plants are' : 'plant is'} paired with ${COMPANION.helper}.` : ''}`, '0B');
     if (!this.inv[bag]) {
       this.tool = 'Watering Can';
     }
@@ -3940,15 +4202,52 @@ export class Game {
         return;
       }
       if (await this.farm_works_interact(tx, ty)) return;
+      const placedPiece = this.farm_works?.pieces?.[pKey];
+      if (placedPiece && WIND_CHIME_PIECE_SET.has(placedPiece)) {
+        const kind = placedPiece.includes('Copper') ? 'copper' : placedPiece.includes('Sea-Glass') ? 'seaglass' : 'clay';
+        playWindChime(kind, this.season);
+        this.fx_add('emote', tx, ty, 0.9, { emote: 'note' });
+        this.msg(`♪ Your ${placedPiece} chimes softly in the ${this.season_name} breeze.`, '0C');
+        return;
+      }
     }
     const tile = m.tile(tx, ty);
+    if (tile === 'ferry_boat') {
+      await this.ferry_menu();
+      return;
+    }
     const here = this.objs[this.mapname]?.[pKey];
     if (here === 'dig') {
       this.msg('The soil here is wriggling. Something is buried! Dig it up with your Hoe.', '0A');
       return;
     }
+    if (here === 'fossil') {
+      this.msg('A star-shaped crack in the turf! Dig it up with your Hoe to uncover a buried fossil.', '0A');
+      return;
+    }
+    if (here === 'chime_sprout') {
+      this.msg('A buried chime shard glints in the soil — water it with your Watering Can and check at dawn!', '0C');
+      return;
+    }
+    if (here === 'lost_item') {
+      await this.pickup_lost_item(tx, ty);
+      return;
+    }
+    if (here === 'dusk_forage') {
+      delete this.objs[this.mapname][pKey];
+      const drop = this.season === 2 ? 'Glowcap' : 'Duskbell Flower';
+      this.give(drop, 1);
+      playSfx('harvest');
+      this.fx_add('sparkle', tx, ty, 0.7);
+      this.msg(`Picked a lantern-lit dusk bloom: ${drop}!`, '0A');
+      return;
+    }
     if (here === 'starrock') {
       this.msg('A fallen star, still warm to the touch. Crack it open with your Hammer.', '0A');
+      return;
+    }
+    if (here === 'bottle') {
+      await this.open_bottle(tx, ty);
       return;
     }
 
@@ -4035,9 +4334,13 @@ export class Game {
         }
         const companion = this.companion_bonus(pKey);
         const compost = this.compost_bonus(pKey);
+        const heirloomMeta = this.heirloom_plots[pKey];
         const n = 1 + companion + compost;
         const helped =
-          (companion ? ` The ${COMPANION.helper} beside it drew the bees.` : '') + (compost ? ' The compost paid off.' : '');
+          (companion ? ` The ${COMPANION.helper} beside it drew the bees.` : '') +
+          (compost ? ' The compost paid off.' : '') +
+          (heirloomMeta ? ` (${heirloomLabel(heirloomMeta)} — +25% value!)` : '');
+        if (heirloomMeta) this.heirloom_crops[crop] = { ...heirloomMeta };
         if (compost) this.composted = this.composted.filter((k) => k !== pKey);
         if (this.held === 'Basket' && getBasketTotal(this.basket) < BASKET_CAPACITY) {
           const room = Math.min(n, BASKET_CAPACITY - getBasketTotal(this.basket));
@@ -4046,12 +4349,14 @@ export class Game {
           this.msg(`Harvested ${n > 1 ? `${n} ${crop}` : crop} into Basket (${getBasketTotal(this.basket)}/${BASKET_CAPACITY})!${helped}`, '0B');
         } else {
           this.give(crop, n);
-          this.msg(n > 1 ? `You harvested ${n} ${crop}!${helped}` : `You harvested a ${crop}!`, '0B');
+          this.msg(n > 1 ? `You harvested ${n} ${crop}!${helped}` : `You harvested a ${crop}!${helped}`, '0B');
         }
+        this.crops_picked += n;
         if (regrow) {
           this.crops[pKey][1] = days - regrow;
         } else {
           delete this.crops[pKey];
+          delete this.heirloom_plots[pKey];
         }
         this.mastery_add('farming');
         if (crop === 'Turnip') this.fortnight.picked = true;
@@ -4167,7 +4472,9 @@ export class Game {
       await this.ship();
     } else if (tile === 'bed') {
       // Until the first-steps checklist is done, a stray press on the bed answers No.
-      if (await this.confirm('Go to sleep for the night? (Saves to Slot 1)', this.first_steps !== null)) {
+      const outlook = this.tomorrow_outlook();
+      if (await this.confirm('Go to sleep for the night? (Saves to Slot 1)', this.first_steps !== null, [`  ${outlook}`])) {
+        await this.show_bedtime_outlook(outlook);
         await this.new_day('sleep');
       }
     } else if (tile === 'tv') {
@@ -4335,20 +4642,22 @@ export class Game {
     const bar = `[${'#'.repeat(h)}${'.'.repeat(10 - h)}]`;
     const opts = ['Pet & Hug Dog', 'Play Fetch with Dog Ball', 'Practice Beach Frisbee'];
     if (this.pet_extras.bowlGift) opts.push(`Collect Pet Bowl Gift (${this.pet_extras.bowlGift})`);
+    if (this.pet_extras.porchGift) opts.push(`Collect Weekly Porch Gift (${this.pet_extras.porchGift})`);
     if (!this.pet_extras.cat && this.dog_aff >= CAT_UNLOCK_DOG_AFF) opts.push('Welcome the Stray Farm Cat!');
     opts.push('Leave');
+    const quirk = dailyPetQuirk('dog', this.absday(), this.season, this.scr.reducedMotion);
     const scent = this.dog_clue_live()
       ? [`  It keeps pointing its nose one way: ${this.dog_clue_text()}.`]
       : this.dog_aff < DOG_CLUE_AFF
         ? ['  A dog you spend time with will start sniffing out things in the valley.']
-        : [];
+        : [`  Today (${quirk.label}): Your dog ${quirk.text}`];
     const sel = await this.menu(`Doghouse — Dog ${bar} (Max Frisbee: ${this.dog_frisbee_dist}m)`, opts, 0, scent);
     if (sel === null || opts[sel] === 'Leave') return;
     const choice = opts[sel];
     if (choice === 'Pet & Hug Dog') {
       this.dog_aff = Math.min(100, this.dog_aff + 3);
       this.fx_add('emote', 21, 6, 1.0, { emote: 'heart' });
-      this.msg('Woof! Your dog wags its tail happily! (+Affection)', '0B');
+      this.msg(`Woof! (${quirk.label}) Your dog ${quirk.text} (+Affection)`, '0B');
     } else if (choice === 'Play Fetch with Dog Ball') {
       if (!this.inv['Dog Ball']) {
         await this.say('Buy a Dog Ball from Ferreira at Otto\'s Beach House to play fetch!', 'Doghouse');
@@ -4373,6 +4682,14 @@ export class Game {
         this.pet_extras.bowlGift = null;
         this.give(g, 1);
         this.msg(`You collected ${g} left by your pets in the bowl!`, '0B');
+      }
+    } else if (choice.startsWith('Collect Weekly Porch Gift')) {
+      const g = this.pet_extras.porchGift;
+      if (g) {
+        this.pet_extras.porchGift = null;
+        this.give(g, 1);
+        playSfx('harvest');
+        this.msg(`Collected ${g} from the farmhouse porch!`, '0A');
       }
     } else if (choice.startsWith('Welcome the Stray Farm Cat')) {
       const catName = (await this.text_input('Name your new farm cat:', this.pet_extras.catName, 12)).trim() || 'Mallow';
@@ -4593,6 +4910,12 @@ export class Game {
     const emitNpcEmote = (emote: EmoteKind) => {
       if (npcSpot) this.fx_add('emote', npcSpot[0], npcSpot[1], 1.1, { emote });
     };
+    // Task 81: Return a found lost-and-found neighbor item if talking to its owner
+    if (await this.try_return_lost_item(n)) {
+      emitNpcEmote('heart');
+      await this.check_portrait_unlock(n);
+      return;
+    }
     if (this.held) {
       const item = this.held;
       if (item === 'Promise Ribbon') {
@@ -4639,6 +4962,7 @@ export class Game {
       playSfx('emote');
       emitNpcEmote(pref === 'love' ? 'heart' : pref === 'hate' ? 'cross' : 'note');
       await this.say(line, n);
+      await this.check_portrait_unlock(n);
       await this.check_heart_and_rival_events(n);
       return;
     }
@@ -4774,11 +5098,19 @@ export class Game {
     this.remember(fv.npc, f.memory, `favor:${fv.npc}:${fv.day}`);
   }
 
+  /** Effective [openHour, closeHour, closedDays] for a building, applying active Town Ordinances (Task 82). */
+  effective_hours(bid: string): [number, number, number[]] {
+    const [o, c, closed] = HOURS[bid];
+    if (bid === 'church' || bid === 'sprites') return [o, c, closed];
+    const [ao, ac] = adjustedShopHours(o, c, this.ordinance?.active ?? 'none');
+    return [ao, ac, closed];
+  }
+
   /** Today's hours for each shop on Odessa's note, for the whole day (not just from now). */
   favor_hours(): string[] {
     const fest = this.fest_on();
     return FAVOR_SHOPS.map((bid) => {
-      const [o, c, closed] = HOURS[bid];
+      const [o, c, closed] = this.effective_hours(bid);
       const when = fest && !['church', 'sprites'].includes(bid)
         ? 'closed (festival)'
         : closed.includes(this.weekday)
@@ -6383,6 +6715,26 @@ export class Game {
     return h ? `${h}h ${mm.toString().padStart(2, '0')}m` : `${mm}m`;
   }
 
+  /** Effective processing duration for a Maker in minutes, accounting for mastery speed perks (task 61). */
+  maker_cycle_mins(maker: string): number {
+    return makerCycleMinutes(MAKER_SPOTS[maker].hours, this.maker_batches[maker] || 0);
+  }
+
+  /** Human-readable cycle length, e.g. '4 hours' or '4h 30m'. */
+  maker_cycle_label(maker: string): string {
+    const mins = this.maker_cycle_mins(maker);
+    const h = Math.floor(mins / 60);
+    const m = mins % 60;
+    return m ? `${h}h ${m}m` : `${h} hour${h === 1 ? '' : 's'}`;
+  }
+
+  /** One-line mastery summary for a Maker's inspect view (task 61). */
+  maker_mastery_line(maker: string): string {
+    const info = makerMasteryTier(this.maker_batches[maker] || 0);
+    const prog = info.nextAt ? `${info.batches}/${info.nextAt}` : `${info.batches}`;
+    return `  Mastery: ${info.title} (${prog} batches) · ${info.perkText}`;
+  }
+
   /**
    * Put every grade of a Maker's raw goods from the rucksack into it. The batch keeps each grade
    * apart, so a Golden Egg still comes out as Golden Mayonnaise. Returns the message, or null if the
@@ -6393,7 +6745,7 @@ export class Game {
     const steps = makerBatch(maker, this.inv);
     if (!steps.length) return null;
     for (const st of steps) this.take(st.input, st.qty);
-    const ready = this.now_abs() + MAKER_SPOTS[maker].hours * 60;
+    const ready = this.now_abs() + this.maker_cycle_mins(maker);
     this.maker_jobs[maker] = { steps, ready };
     const [n] = makerGain(steps);
     const line = `Loaded ${n} ${MAKER_NOUNS[maker][0]} into the ${maker}: ready ${this.maker_when(ready)}.`;
@@ -6402,21 +6754,31 @@ export class Game {
   }
 
   /**
-   * Take a finished batch out, grade by grade. The message stays one short line (it must fit the
-   * single desktop message row): a lone grade is named, several are summarised; the machine's menu
-   * listed each grade before collecting, and the rucksack shows them after.
+   * Take a finished batch out, grade by grade. Applies Maker mastery perks (task 61: bonus output
+   * chance at 100+ batches, +1 quality grade at 200+ batches) and increments the lifetime counter.
    */
   collect_maker(maker: string): string | null {
     if (this.maker_state(maker) !== 'ready') return null;
     const { steps } = this.maker_jobs[maker];
     delete this.maker_jobs[maker];
-    for (const st of steps) this.give(st.output, st.qty);
-    const [n, gain] = makerGain(steps);
+    const prevCount = this.maker_batches[maker] || 0;
+    const prevTier = makerMasteryTier(prevCount).tier;
+    const { steps: outSteps, bonusCount, upgraded } = applyMakerMastery(steps, prevCount, py_rng().random());
+    for (const st of outSteps) this.give(st.output, st.qty);
+    const nextCount = prevCount + 1;
+    this.maker_batches[maker] = nextCount;
+    const nextInfo = makerMasteryTier(nextCount);
+    const [n, gain] = makerGain(outSteps);
+    const perkTag = [upgraded ? 'grade up!' : '', bonusCount > 0 ? `+${bonusCount} bonus!` : ''].filter(Boolean).join(' ');
+    const suffix = perkTag ? ` [${perkTag}]` : '';
     const line =
-      steps.length === 1
-        ? `Collected ${n} x ${steps[0].output} from the ${maker}! (+${gain}G)`
-        : `Collected ${n} ${MAKER_NOUNS[maker][1]} in ${steps.length} grades! (+${gain}G)`;
+      outSteps.length === 1
+        ? `Collected ${n} x ${outSteps[0].output} from the ${maker}! (+${gain}G)${suffix}`
+        : `Collected ${n} ${MAKER_NOUNS[maker][1]} in ${outSteps.length} grades! (+${gain}G)${suffix}`;
     this.msg(line, MAKER_NOUNS[maker][2]);
+    if (nextInfo.tier > prevTier) {
+      this.msg(`${maker} Mastery: ${nextInfo.title} unlocked! (${nextInfo.perkText})`, '0A');
+    }
     return line;
   }
 
@@ -6444,9 +6806,17 @@ export class Game {
     while (true) {
       const st = this.maker_state(maker);
       const job = this.maker_jobs[maker];
+      const mastery = makerMasteryTier(this.maker_batches[maker] || 0);
+      const masteryLine = this.maker_mastery_line(maker);
       if (st === 'ready') {
-        const [n, gain] = makerGain(job.steps);
-        const info = ['  Done! Ready to collect:', ...this.maker_grade_lines(job.steps, true), `  Adds ${gain}G over the raw ${noun[0]}.`];
+        const preview = applyMakerMastery(job.steps, mastery.batches, 1);
+        const [n, gain] = makerGain(preview.steps);
+        const info = [
+          '  Done! Ready to collect:',
+          ...this.maker_grade_lines(preview.steps, true),
+          `  Adds ${gain}G over the raw ${noun[0]}${preview.upgraded ? ' (Grandmaster +1 grade)' : ''}.`,
+          masteryLine,
+        ];
         const opts = [`Collect ${n} ${noun[1]}`, 'Leave'];
         const sel = await this.menu(maker, opts, 0, info);
         if (sel !== 0) return;
@@ -6458,24 +6828,28 @@ export class Game {
         const info = [
           `  Working: ready ${this.maker_when(job.ready)} (${this.maker_left(job.ready)} left).`,
           ...this.maker_grade_lines(job.steps, false),
+          masteryLine,
         ];
         await this.menu(maker, ['Leave'], 0, info);
         return;
       }
       const steps = makerBatch(maker, this.inv);
       if (!steps.length) {
+        const prog = mastery.nextAt ? `${mastery.batches}/${mastery.nextAt}` : `${mastery.batches}`;
         await this.say(
-          `The ${maker} is empty. It takes every grade of ${noun[0]} in your rucksack and needs ${MAKER_SPOTS[maker].hours} hours.`,
+          `The ${maker} is empty. It takes every grade of ${noun[0]} in your rucksack and needs ${this.maker_cycle_label(maker)}. Mastery: ${mastery.title} (${prog} batches · ${mastery.perkText}).`,
           null,
         );
         return;
       }
-      const [n, gain] = makerGain(steps);
-      const ready = this.now_abs() + MAKER_SPOTS[maker].hours * 60;
+      const preview = applyMakerMastery(steps, mastery.batches, 1);
+      const [n, gain] = makerGain(preview.steps);
+      const ready = this.now_abs() + this.maker_cycle_mins(maker);
       const info = [
         `  From your rucksack (each grade stays apart):`,
-        ...this.maker_grade_lines(steps, false),
-        `  Takes ${MAKER_SPOTS[maker].hours} hours: ready ${this.maker_when(ready)}, +${gain}G.`,
+        ...this.maker_grade_lines(preview.steps, false),
+        `  Takes ${this.maker_cycle_label(maker)}: ready ${this.maker_when(ready)}, +${gain}G.`,
+        masteryLine,
       ];
       const sel = await this.menu(maker, [`Load ${n} ${noun[0]}`, 'Leave'], 0, info);
       if (sel !== 0) return;
@@ -6644,9 +7018,11 @@ export class Game {
         } else {
           a.ready = false;
           a.aff = Math.min(100, a.aff + 2);
-          const item = getMilkQuality(a.aff, Boolean(a.wonFestival), this.outdoor_hours, py_rng().random());
+          const item = a.champion
+            ? championProductFor('cow')
+            : getMilkQuality(a.aff, Boolean(a.wonFestival), this.outdoor_hours, py_rng().random());
           this.give(item);
-          this.msg(`You milked ${name}: ${item}!`, '07');
+          this.msg(`You milked ${name}: ${item}!${a.champion ? ' (Champion bloodline!)' : ''}`, a.champion ? '0A' : '07');
           this.mastery_add('ranching');
           await this.spend(2);
         }
@@ -6657,9 +7033,11 @@ export class Game {
         } else {
           a.wool = 0;
           a.aff = Math.min(100, a.aff + 2);
-          const item = getWoolQuality(a.aff, Boolean(a.wonFestival), this.outdoor_hours, py_rng().random());
+          const item = a.champion
+            ? championProductFor('sheep')
+            : getWoolQuality(a.aff, Boolean(a.wonFestival), this.outdoor_hours, py_rng().random());
           this.give(item);
-          this.msg(`You sheared ${name}: ${item}!`, '07');
+          this.msg(`You sheared ${name}: ${item}!${a.champion ? ' (Champion bloodline!)' : ''}`, a.champion ? '0A' : '07');
           this.mastery_add('ranching');
           await this.spend(2);
         }
@@ -6736,7 +7114,9 @@ export class Game {
           const babyName = `${a.name}Jr`.slice(0, 10);
           const mate = this.animals.find((o) => o !== a && o.kind === a.kind);
           const babyCoat = breedCoat(a.kind, a.coat, mate?.coat, py_rng().random());
-          const babyPers = pickPersonality(this.absday() + this.animals.length + newBabies.length);
+          const babyPers = inheritPersonality(a.personality, mate?.personality, this.absday() + this.animals.length + newBabies.length);
+          const gen = Math.max(Number(a.generation) || 1, Number(mate?.generation) || 1) + 1;
+          const champion = rollChampionBloodline(a, mate, py_rng().random());
           const coatObj = coatInfo(a.kind, babyCoat);
           newBabies.push({
             name: babyName,
@@ -6753,8 +7133,10 @@ export class Game {
             personality: babyPers,
             bornDay: this.absday(),
             parents: [a.name, mate ? mate.name : 'Highmeadow Sire'],
+            generation: gen,
+            champion,
           });
-          report.push(`${a.name} gave birth to ${babyName} (${coatObj.label}${coatObj.rare ? ' — rare coat!' : ''}) in the barn!`);
+          report.push(`${a.name} gave birth to ${babyName} (Gen ${gen}, ${coatObj.label}${champion ? ' ★ CHAMPION BLOODLINE!' : coatObj.rare ? ' — rare coat!' : ''}) in the barn!`);
         }
       }
       if (a.fed) {
@@ -6903,7 +7285,7 @@ export class Game {
   async building_open(bid: string): Promise<boolean> {
     if (await this.fest_closed(bid)) return false;
     const name = BUILDINGS[bid];
-    const [o, c, closed] = HOURS[bid];
+    const [o, c, closed] = this.effective_hours(bid);
     if (closed.includes(this.weekday) || !(o * 60 <= this.minutes && this.minutes < c * 60)) {
       const days = py_sorted(closed)
         .map((d: number) => WEEKDAYS[d])
@@ -7071,6 +7453,7 @@ export class Game {
     if (bid === 'supermarket') {
       return [
         ['Buy seasonal seeds', () => this.buy_seeds()],
+        ['Sunday Root Market (Golden Turnips)', () => this.turnip_market_menu()],
         ['Buy Flour (50G)', () => this.buy('Flour', 50)],
         ['Buy Oil (50G)', () => this.buy('Oil', 50)],
         ['Buy Curry Powder (50G)', () => this.buy('Curry Powder', 50)],
@@ -7099,13 +7482,16 @@ export class Game {
         ...(this.public_works.built
           ? []
           : ([[`Village project: ${PUBLIC_WORKS.name}`, () => this.works_menu()]] as [string, () => Promise<void>][])),
+        ['Valley Legacy Projects (3-Phase Builds)', () => this.legacy_projects_menu()],
         ['Buy Lumber (50G)', () => this.buy('Lumber', 50)],
         ['Buy Golden Lumber (100,000G)', () => this.buy('Golden Lumber', 100000)],
         ['Order a House / Farm Expansion', () => this.order_expansion()],
         ...(!this.enrichment.perch ? ([[`Build Chicken Perch (${PERCH_COST.gold}G + ${PERCH_COST.lumber} Lumber)`, () => this.build_enrichment('perch')]] as [string, () => Promise<void>][]) : []),
         ...(!this.enrichment.shadeTree ? ([[`Plant Pasture Shade Tree (${SHADE_TREE_COST.gold}G + ${SHADE_TREE_COST.lumber} Lumber)`, () => this.build_enrichment('shadeTree')]] as [string, () => Promise<void>][]) : []),
         [`Buy Orchard Sapling (${SAPLING_PRICE}G)`, () => this.buy(SAPLING, SAPLING_PRICE, 3)],
-        ...FARM_PIECE_NAMES.map((n) => [`Buy ${n} (${FARM_PIECES[n].price}G)`, () => this.buy_piece(n)] as [string, () => Promise<void>]),
+        ...FARM_PIECE_NAMES
+          .filter((n) => !BOTTLE_SCHEMATIC_SET.has(n) || this.bottle_schematics.includes(n))
+          .map((n) => [`Buy ${n} (${FARM_PIECES[n].price}G)`, () => this.buy_piece(n)] as [string, () => Promise<void>]),
       ];
     }
     if (bid === 'poultry') {
@@ -7120,6 +7506,7 @@ export class Game {
       return [
         ['Upgrade a Tool (Copper -> Heirloom)', () => this.upgrade_tool()],
         [`Crack Geodes (${CRACK_GEODE_FEE}G each${geodeTotal ? ` · ${geodeTotal} ready` : ''})`, () => this.crack_geodes()],
+        ['Deep-Delve Mine Expedition (Floor 120+)', () => this.deep_delve_menu()],
         ['Order Maker Machine (20,000G + Deepiron)', () => this.order_maker()],
         ['Forge Sunbrass Jewelry (1000G + Sunbrass)', () => this.forge_jewelry()],
       ];
@@ -7133,6 +7520,7 @@ export class Game {
         ...(this.tea_counter_now()
           ? ([['Rainy-night coffee & tea counter', () => this.tea_counter_menu()]] as [string, () => Promise<void>][])
           : []),
+        ['Weekly Cooking Contest League', () => this.cooking_league_menu()],
         ['Eat Gideon\'s Lunch (300G, +50 Stamina)', () => this.inn_lunch()],
         ['Use Inn Telephone (Order Saturday TV Shopping)', () => this.inn_phone_menu()],
       ];
@@ -7153,8 +7541,10 @@ export class Game {
       ];
     }
     if (bid === 'museum') {
+      const fossilsReady = this.inv[UNIDENTIFIED_FOSSIL] || 0;
       return [
         ['Donate an item', () => this.museum_donate()],
+        ...(fossilsReady ? ([[`Appraise Fossils (${fossilsReady} ready)`, () => this.appraise_fossil_menu()]] as [string, () => Promise<void>][]) : []),
         ['View the collection', () => this.museum_book()],
       ];
     }
@@ -7167,6 +7557,7 @@ export class Game {
     if (bid === 'mayor') {
       return [
         ['Ask about your Farm & Exchange Medals', () => this.farm_report()],
+        ['Brackenford Town Ordinances (Rank C+)', () => this.ordinance_menu()],
       ];
     }
     if (bid === 'yodel') {
@@ -7791,19 +8182,21 @@ export class Game {
   }
 
   async buy(item: string, price: number, limit: number = 99): Promise<void> {
-    const maxq = Math.min(limit, Math.floor(this.gold / price));
+    const ordMult = ORDINANCES[this.ordinance?.active ?? 'none']?.upgradeMultiplier ?? 1;
+    const effPrice = ordMult !== 1 ? Math.round(price * ordMult) : price;
+    const maxq = Math.min(limit, Math.floor(this.gold / effPrice));
     if (maxq <= 0) {
       await this.say("You can't afford that.", null);
       return;
     }
-    const q = await this.ask_qty(`Buy how many ${item}?`, maxq, price, 'Cost');
+    const q = await this.ask_qty(`Buy how many ${item}?`, maxq, effPrice, 'Cost');
     if (q) {
-      this.gold -= q * price;
+      this.gold -= q * effPrice;
       this.give(item, q);
       if (item === 'Record Player') {
         this.sync_house_furniture();
       }
-      this.msg(`Bought ${q} ${item} for ${q * price}G.`, '09');
+      this.msg(`Bought ${q} ${item} for ${q * effPrice}G.`, '09');
     }
   }
 
@@ -8178,6 +8571,9 @@ export class Game {
       const te = TRAIL_ENCOUNTERS.find((e) => e.id === this.trail_encounter!.id);
       if (te) lines.push(`  Trail  ${te.npc} was spotted along the trail in ${this.maps[te.map]?.title || te.map}.`);
     }
+    if (this.has_shoreline_bottle()) {
+      lines.push('  Shore  A sealed message bottle washed up at Lighthouse Point.');
+    }
     if (this.animals.length > 0) {
       const pName = this.pasture.active === 'west' ? 'West' : 'East';
       lines.push(`  Grass  Pasture (${pName}): ${this.pasture[this.pasture.active]}% · Resting: ${this.pasture[this.pasture.active === 'west' ? 'east' : 'west']}%`);
@@ -8376,6 +8772,41 @@ export class Game {
       if (contest) all.push(...wrapLabeled('≈ Catch ', '0D', contest, '05'));
       if (works) all.push(...wrapLabeled('═ Bridge', '09', works, '05'));
       if (pinRoute) all.push(...wrapLabeled('◈ Pin   ', '0E', `${pinRoute.landmark.name}: ${pinRoute.text}`, '05'));
+      if (this.has_shoreline_bottle()) {
+        all.push(...wrapLabeled('◊ Shore ', '0C', 'A sealed message bottle washed up at Lighthouse Point.', '05'));
+      }
+      if (this.meteor_shower.activeDay === this.absday() && Object.keys(this.meteor_shower.rocks).length > 0) {
+        all.push(...wrapLabeled('✦ Sky   ', '0D', `${Object.keys(this.meteor_shower.rocks).length} meteor Star Rock(s) landed across the valley!`, '0D'));
+      }
+      if (this.evening_troupe && this.evening_troupe.day === this.absday() && !this.evening_troupe.attended) {
+        all.push(...wrapLabeled('♪ Troupe', '0E', `6:00–10:00 PM in Market Cross: ${this.evening_troupe.title}`, '0E'));
+      }
+      if (this.weather_event && !this.weather_event.resolved && this.weather_event.expiresDay >= this.absday()) {
+        all.push(...wrapLabeled('⚡ Storm ', '09', this.weather_event.planLine, '05'));
+      }
+      const curator = this.current_curators_choice();
+      if (curator) {
+        all.push(...wrapLabeled('◈ Muse  ', '0C', `Curator's Choice: ${curator.name} (needs ${curator.missing[0]})`, '05'));
+      }
+      if (this.bulk_contract && !this.bulk_contract.done) {
+        const rem = this.bulk_contract.items.filter((i) => i.delivered < i.need).map((i) => `${i.need - i.delivered}×${i.item}`).join(', ');
+        all.push(...wrapLabeled('▣ Bulk  ', '0A', `${this.bulk_contract.title}: ${rem}`, '05'));
+      }
+      const tQuote = currentTurnipQuote(this.turnip_market, this.weekday, this.minutes);
+      if (this.weekday === 6) {
+        all.push(...wrapLabeled('♣ Roots ', '0B', `Sunday Root Market open! Golden Turnips ${this.turnip_market.buyPrice}G/bundle.`, '05'));
+      } else if (tQuote !== null && (this.inv[GOLDEN_TURNIP_ITEM] || 0) > 0) {
+        all.push(...wrapLabeled('♣ Roots ', '0B', `Golden Turnip quote: ${tQuote}G/bundle (${this.inv[GOLDEN_TURNIP_ITEM]} in bag).`, '05'));
+      }
+      if (this.ordinance.active !== 'none') {
+        all.push(...wrapLabeled('⚖ Law   ', '0C', ORDINANCES[this.ordinance.active].name, '05'));
+      }
+      if (this.lost_item.defId && !this.lost_item.returned && this.lost_item.day === this.absday()) {
+        const li = LOST_ITEMS_POOL.find((d) => d.id === this.lost_item.defId);
+        if (li) {
+          all.push(...wrapLabeled('? Lost  ', '0A', this.lost_item.pickedUp ? `Return ${li.item} (${li.hint})` : `Something dropped in ${this.maps[li.map]?.title || li.map}.`, '05'));
+        }
+      }
 
       all.push({ kind: 'fence' });
 
@@ -8773,6 +9204,7 @@ export class Game {
     const obj = this.objs[this.mapname]?.[pKey];
     if (obj === 'dig') return this.tool === 'Hoe' ? { label: 'DIG', summary: `Dig up ${this.tool.toLowerCase()}${stamina}` } : { label: 'LOOK', summary: 'Look at the soil' };
     if (obj === 'starrock') return this.tool === 'Hammer' ? { label: 'CRACK', summary: `Crack the starrock${stamina}` } : { label: 'LOOK', summary: 'Look at the stone' };
+    if (obj === 'bottle') return { label: 'OPEN', summary: 'Open shoreline message bottle' };
     if (tile === 'bin') return { label: 'SHIP', summary: 'Ship produce' };
     if (tile === 'bed') return { label: 'SLEEP', summary: 'Sleep' };
     if (tile === 'tv') return { label: 'WATCH', summary: 'Watch the TV' };
@@ -8877,6 +9309,7 @@ export class Game {
     const obj = this.objs[this.mapname]?.[pKey];
     if (obj === 'dig') return this.tool === 'Hoe' ? { key: 'space', label: 'DIG' } : { key: 'x', label: 'LOOK' };
     if (obj === 'starrock') return this.tool === 'Hammer' ? { key: 'space', label: 'CRACK' } : { key: 'x', label: 'LOOK' };
+    if (obj === 'bottle') return { key: 'x', label: 'OPEN' };
     if (tile === 'bin') return { key: 'x', label: 'SHIP' };
     if (tile === 'bed') return { key: 'x', label: 'SLEEP' };
     if (tile === 'tv') return { key: 'x', label: 'WATCH' };
@@ -8926,7 +9359,10 @@ export class Game {
   }
 
   museum_pool(category: string | null = null): string[] {
-    const excluded = new Set(['Junk Ore', 'Boot', 'Empty Can', 'Failed Dish', 'Geode', 'Frozen Geode', 'Magma Geode']);
+    const excluded = new Set([
+      'Junk Ore', 'Boot', 'Empty Can', 'Failed Dish', 'Geode', 'Frozen Geode', 'Magma Geode',
+      UNIDENTIFIED_FOSSIL, SPOILED_TURNIP_ITEM, 'Clay Chime Shard', 'Copper Chime Shard',
+    ]);
     const cats = this.museum_categories();
     const allowed = new Set(category ? cats.filter(([, c]) => c === category).map(([, c]) => c) : cats.map(([, c]) => c));
     return py_sorted(
@@ -8983,14 +9419,26 @@ export class Game {
     this.take(item, 1);
     this.museum.push(item);
     this.msg(`${item} added to the museum collection! (${this.museum.length}/${this.museum_total()})`, '0B');
+    // Task 62: Curator's Choice weekly spotlight bonus mastery XP & town rank points
+    const spotlight = this.current_curators_choice();
+    if (spotlight && spotlight.missing.includes(item)) {
+      const awardKey = `${Math.floor(this.absday() / 7)}:${item}`;
+      if (!this.curators_choice.awardedPieces.includes(awardKey)) {
+        this.curators_choice.awardedPieces.push(awardKey);
+        const cat = ITEMS[item]?.[2];
+        const disc = cat === 'fish' ? 'fishing' : cat === 'ore' ? 'mining' : cat === 'crop' ? 'farming' : 'foraging';
+        this.mastery_xp[disc] = (this.mastery_xp[disc] || 0) + CURATOR_BONUS_XP;
+        this.msg(`★ Curator's Choice Spotlight! +${CURATOR_BONUS_XP} ${disc} XP & +${CURATOR_BONUS_RANK_PTS} Town Rank!`, '0A');
+      }
+    }
     this.goals_tick();
     await this.museum_reward_check();
     await this.exhibit_check();
   }
 
   /** Exhibits whose three pieces are all on display but not yet set out. */
-  exhibits_ready(): (typeof EXHIBITS)[number][] {
-    return EXHIBITS.filter((e) => !this.exhibits_done.includes(e.id) && e.pieces.every((p) => this.museum.includes(p)));
+  exhibits_ready(): (typeof ALL_EXHIBITS)[number][] {
+    return ALL_EXHIBITS.filter((e) => !this.exhibits_done.includes(e.id) && e.pieces.every((p) => this.museum.includes(p)));
   }
 
   /** After a donation: the curator sets out any exhibit that is now complete, with its note and a lead. */
@@ -9006,8 +9454,12 @@ export class Game {
 
   /** The museum book's Exhibits page: each story, its pieces, and the note once it is set out. */
   exhibit_page(): string[] {
-    const page = ['  Exhibits — one region, told in an ore, a fish and a relic'];
-    for (const e of EXHIBITS) {
+    const spotlight = this.current_curators_choice();
+    const page = [
+      '  Exhibits — valley regions, Celestial sky, Insects & Fossils',
+      ...(spotlight ? [`  ★ Curator's Choice this week: ${spotlight.name} (+${CURATOR_BONUS_XP} XP)`] : []),
+    ];
+    for (const e of ALL_EXHIBITS) {
       const done = this.exhibits_done.includes(e.id);
       page.push('', `  ${done ? '★' : '·'} ${e.title}`);
       page.push(`    ${e.pieces.map((p) => `${this.museum.includes(p) ? '[x]' : '[ ]'} ${p}`).join('  ')}`);
@@ -9951,16 +10403,24 @@ export class Game {
     while (true) {
       const left = 30 - this.day;
       const nxt = SEASONS[(this.season + 1) % 4];
+      const metrics = this.seasonal_goal_metrics();
+      const goalLines = this.seasonal_goals.map((g) => {
+        const ev = evaluateSeasonalGoal(g, metrics);
+        return `  ${ev.done ? '✓' : '·'} ${g.label}: ${renderGoalBar(ev.pct, 8)} ${ev.current}/${ev.target}`;
+      });
       const info = [
         `  Today is ${this.date_str()}. ${left} day${left !== 1 ? 's' : ''} until ${nxt}.`,
         ...(this.reminders.length
           ? this.reminders.map((r) => `  ★ ${absdayLabel(r.day, false)} (${this.day_from_now(r.day)}): ${r.text}`)
           : ['  Nothing pinned yet. Pinned days show in Today\'s Plan.']),
+        ...(goalLines.length ? ['  Seasonal Goals:', ...goalLines] : []),
       ];
       const opts = [
         'Upcoming events & birthdays',
         `Pin a reminder (${this.reminders.length}/${REMINDER_MAX})`,
         ...(this.reminders.length ? ['Unpin a reminder'] : []),
+        `Pin a seasonal goal (${this.seasonal_goals.length}/${MAX_SEASONAL_GOALS})`,
+        ...(this.seasonal_goals.length ? ['Remove a seasonal goal'] : []),
         'Leave',
       ];
       const sel = await this.menu('Calendar', opts, 0, info);
@@ -9968,7 +10428,7 @@ export class Game {
       const choice = opts[sel];
       if (choice.startsWith('Upcoming')) {
         await this.fest_calendar();
-      } else if (choice.startsWith('Pin')) {
+      } else if (choice.startsWith('Pin a reminder')) {
         if (this.reminders.length >= REMINDER_MAX) {
           await this.say(`The calendar holds ${REMINDER_MAX} reminders. Unpin one first.`, 'Calendar');
           continue;
@@ -9993,6 +10453,21 @@ export class Game {
         if (pick !== null) {
           const [gone] = this.reminders.splice(pick, 1);
           this.msg(`Unpinned: ${gone.text}.`, '0C');
+        }
+      } else if (choice.startsWith('Pin a seasonal goal')) {
+        if (this.seasonal_goals.length >= MAX_SEASONAL_GOALS) {
+          await this.say(`You can track up to ${MAX_SEASONAL_GOALS} seasonal goals at a time.`, 'Calendar');
+          continue;
+        }
+        const pick = await this.menu('Pin which seasonal goal?', SEASONAL_GOAL_PRESETS.map((p) => p.label));
+        if (pick !== null && this.pin_seasonal_goal(pick)) {
+          this.msg(`Pinned seasonal goal: ${SEASONAL_GOAL_PRESETS[pick].label}.`, '0B');
+        }
+      } else if (choice.startsWith('Remove a seasonal goal')) {
+        const pick = await this.menu('Remove which goal?', this.seasonal_goals.map((g) => g.label));
+        if (pick !== null) {
+          const id = this.seasonal_goals[pick]?.id;
+          if (id) this.remove_seasonal_goal(id);
         }
       }
     }
@@ -10538,8 +11013,19 @@ export class Game {
       }
     }
 
-    const rainedYesterday = this.weather === 'Rain' || this.weather === 'Typhoon';
+    const prevWeather = this.weather;
+    const rainedYesterday = prevWeather === 'Rain' || prevWeather === 'Typhoon';
     this.weather = this.tomorrow;
+    // Task 73: Snow accumulation across consecutive snowy Winter days
+    if (this.season === 3) {
+      if (this.weather === 'Snow' || this.weather === 'Blizzard') {
+        this.snow_depth = Math.min(3, this.snow_depth + 1);
+      } else {
+        this.snow_depth = Math.max(0, this.snow_depth - 1);
+      }
+    } else {
+      this.snow_depth = 0;
+    }
     for (const map of OUTDOOR_MAPS) {
       const wet = this.weather === 'Rain' || this.weather === 'Typhoon' ? 1 : (this.wetness[map] || 0) * 0.55;
       this.wetness[map] = wet < 0.06 ? 0 : wet;
@@ -10694,22 +11180,34 @@ export class Game {
     this.reminder_day(report);
     this.compost_day(report);
 
-    // Spawn daily weeds & mountain/beach forage
+    // Spawn daily weeds & mountain/beach forage (Task 82: Wildflower Bloom ordinance cuts weeds & waters flowers)
+    const enactedOrd = applyOrdinanceMorning(this.ordinance);
+    if (enactedOrd) {
+      report.push(`Town Charter updated: ${ORDINANCES[enactedOrd].name} is now in effect!`);
+    }
     if (this.season !== 3) {
       const m = this.maps['farm'];
       const objs = this.objs['farm'];
-      for (let i = 0; i < 3; i++) {
+      const weedCount = this.ordinance.active === 'wildflower_bloom' ? 1 : 3;
+      for (let i = 0; i < weedCount; i++) {
         const [x, y] = [py_rng().randint(3, 60), py_rng().randint(9, 26)];
         const k = pkey(x, y);
         if (m.tile(x, y) === 'field' && !this.tilled.has(k) && !objs[k]) {
           objs[k] = 'weed';
         }
       }
+      if (this.ordinance.active === 'wildflower_bloom') {
+        for (const [ck, [crop]] of Object.entries(this.crops)) {
+          if (crop.includes('Flower') || crop.includes('Daisy')) this.wet.add(ck);
+        }
+      }
     }
     this.spawn_forage();
     if (rainedYesterday) this.mushroom_flush(report);
     this.spawn_digs();
+    this.spawn_bottle();
     this.dog_morning(report);
+    this.valley_new_day(report, prevWeather, rainedYesterday);
     this.talked = new Set();
     this.gifted = new Set();
     this.prayed = false;
@@ -10936,6 +11434,167 @@ export class Game {
     }
   }
 
+  // ---------------------------------------------------------------- Tomorrow's Outlook bedtime toast (mechanics task 72)
+  /**
+   * Compute a deterministic one-line bedtime preview of tomorrow's key consequence using already
+   * scheduled state (weather forecast, calendar events, rain flush, reminders, favors, ripening crops).
+   */
+  tomorrow_outlook(): string {
+    const [nextSeason, nextDay] = this.fest_date(1);
+    const nextWeekday = (this.weekday + 1) % 7;
+    const nextAbs = this.absday() + 1;
+    const fest = this.fest_on(1);
+    const rem = this.reminders.find((r) => r.day === nextAbs);
+    const favorEntry = this.favor && this.favor.day === nextAbs ? FAVORS[this.favor.npc] : null;
+    const seasonTurns = nextDay === 1;
+    let cropsMaturing = 0;
+    for (const [k, [crop, age]] of Object.entries(this.crops)) {
+      if (crop === 'Grass' || !CROPS[crop] || !this.wet.has(k)) continue;
+      if (seasonTurns && !(this.farm_works.greenhouse && GLASS_SET.has(k))) continue;
+      if (age + 1 === CROPS[crop][2]) cropsMaturing += 1;
+    }
+    return buildTomorrowOutlook({
+      tomorrowWeather: this.tomorrow,
+      tomorrowSeason: nextSeason,
+      tomorrowDay: nextDay,
+      tomorrowWeekday: nextWeekday,
+      festivalName: fest ? fest[0] : null,
+      birthdays: this.birthdays(1),
+      flushComing: this.flush_coming(),
+      reminderText: rem ? rem.text : null,
+      favorText: favorEntry ? favorEntry.plan : null,
+      eveningCatch: this.contest_today(1),
+      cropsMaturing,
+    });
+  }
+
+  /**
+   * Show a crisp, skippable one-line bedtime outlook toast before waking up. Respects reduced
+   * motion and dismisses immediately on any keypress (or after `waitSec`).
+   */
+  async show_bedtime_outlook(outlook: string, waitSec?: number): Promise<void> {
+    this.modal_depth += 1;
+    try {
+      this.render();
+      const [W, H] = [this.scr.w, this.scr.h];
+      const divX = this.scr.ctx?.divX ?? W;
+      const paneW = !isCompact(W) && divX < W && divX >= 40 ? divX : W;
+      const bw = Math.min(paneW - 2, Math.max(34, outlook.length + 6));
+      const inner = Math.max(10, bw - 4);
+      const lines = (py_wrap(outlook, inner) || [outlook]).slice(0, 3);
+      const bh = lines.length + 4;
+      const bx = Math.max(1, Math.floor((paneW - bw) / 2));
+      const by = Math.max(2, Math.floor((H - bh) / 2));
+      this.scr.box(bx, by, bw, bh, '0C', '00', "Tomorrow's Outlook", '0A', { kind: 'hud', accent: '0C' });
+      lines.forEach((line, i) => {
+        this.scr.put(bx + 2, by + 1 + i, line.slice(0, inner), '07', '00', i === 0);
+      });
+      const hint = 'Press any key to sleep';
+      this.scr.put(bx + Math.max(2, bw - hint.length - 2), by + bh - 2, hint.slice(0, inner), '04');
+      this.scr.flush();
+      const timeout = waitSec ?? (this.scr.reducedMotion ? 1.4 : 2.2);
+      await this.scr.getKey(timeout);
+    } finally {
+      this.modal_depth -= 1;
+    }
+  }
+
+  // ---------------------------------------------------------------- Shoreline message bottles (mechanics task 76)
+  /** True when an unopened message bottle is waiting along Lighthouse Point's shore. */
+  has_shoreline_bottle(): boolean {
+    const objs = this.objs['point'] || {};
+    return Object.values(objs).includes('bottle');
+  }
+
+  /**
+   * Wash up one sealed glass bottle per day along Lighthouse Point (`point`) near the water without
+   * colliding with tide pools, forage, or dig spots. An unopened bottle persists until picked up.
+   */
+  spawn_bottle(): string | null {
+    const m = this.maps['point'];
+    if (!m) return null;
+    const objs = (this.objs['point'] ||= {});
+    const existing = Object.entries(objs).find(([, kind]) => kind === 'bottle');
+    if (existing) return existing[0];
+    const today = this.absday();
+    if (this.bottle_day === today) return null;
+    const forage = this.forage['point'] || {};
+    // BFS from the west shore road so a bottle never spawns inside an unreachable cliff pocket.
+    const reached = new Set<string>();
+    const queue: [number, number][] = [[4, 12]];
+    reached.add(pkey(4, 12));
+    while (queue.length) {
+      const [cx, cy] = queue.shift()!;
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const [nx, ny] = [cx + dx, cy + dy];
+        if (!m.inside(nx, ny)) continue;
+        const nk = pkey(nx, ny);
+        if (reached.has(nk)) continue;
+        const nt = m.tile(nx, ny);
+        if (!TILES[nt]?.[3]) continue;
+        reached.add(nk);
+        queue.push([nx, ny]);
+      }
+    }
+    const candidates: string[] = [];
+    for (let y = 2; y < m.h - 2; y++) {
+      for (let x = 2; x < m.w - 2; x++) {
+        if (m.tile(x, y) !== 'sand') continue;
+        if (!m.near(x, y, ['water'], 2)) continue;
+        if (m.near(x, y, ['path', 'door', 'pond', 'sign'], 0)) continue;
+        const k = pkey(x, y);
+        if (!reached.has(k) || objs[k] || k in forage) continue;
+        // Require at least one open orthogonal neighbor so the player can step up and open it.
+        const adjOpen = [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => {
+          const nk = pkey(x + dx, y + dy);
+          return reached.has(nk) && !objs[nk] && !(nk in forage);
+        });
+        if (!adjOpen) continue;
+        candidates.push(k);
+      }
+    }
+    if (!candidates.length) return null;
+    const idx = Math.abs(Math.imul(today + 19, 2654435761)) % candidates.length;
+    const chosen = candidates[idx];
+    objs[chosen] = 'bottle';
+    this.bottle_day = today;
+    return chosen;
+  }
+
+  /** Open a washed-up shoreline message bottle at Lighthouse Point: postcard + recipe or DIY schematic. */
+  async open_bottle(tx: number, ty: number): Promise<void> {
+    const k = pkey(tx, ty);
+    if (this.objs[this.mapname]?.[k] !== 'bottle') return;
+    delete this.objs[this.mapname][k];
+    const reward = rollShorelineBottleReward(
+      this.absday(),
+      this.recipes_discovered,
+      Object.keys(RECIPES),
+      this.bottle_schematics,
+      BOTTLE_SCHEMATICS,
+    );
+    this.fx_add('sparkle', tx, ty, 0.9);
+    this.mastery_add('foraging', 2);
+    let giftText = '';
+    if (reward.kind === 'recipe') {
+      if (!this.recipes_discovered.includes(reward.recipe)) this.recipes_discovered.push(reward.recipe);
+      giftText = `Tucked inside: a recipe card for ${reward.recipe}! (Added to your Kitchen recipe book.)`;
+      this.msg(`Message bottle: learned recipe ${reward.recipe}!`, '0C');
+    } else if (reward.kind === 'schematic') {
+      if (!this.bottle_schematics.includes(reward.schematic)) this.bottle_schematics.push(reward.schematic);
+      this.give(reward.schematic, 1);
+      giftText = `Tucked inside: DIY schematic for ${reward.schematic} (+1 ready to place, and now at Ingrid's shop!).`;
+      this.msg(`Message bottle: learned ${reward.schematic} DIY (+1 in bag)!`, '0C');
+    } else {
+      this.give(reward.item, reward.qty);
+      this.gold += reward.gold;
+      this.fx_add('coin', tx, ty, 0.8);
+      giftText = `Tucked inside: a shiny ${reward.item} and ${reward.gold}G in coastal coins!`;
+      this.msg(`Message bottle: found ${reward.item} + ${reward.gold}G!`, '0A');
+    }
+    await this.say(`"${reward.postcard.note}" — ${reward.postcard.from}\n${giftText}`, 'Message Bottle');
+  }
+
   /** Dig up a dig spot: coins, ore, seeds, local forage or, now and then, a relic for the museum. */
   dig_up(tx: number, ty: number): void {
     delete this.objs[this.mapname][pkey(tx, ty)];
@@ -11048,7 +11707,30 @@ export class Game {
         tag.cropName = crop;
       }
       if (this.compost_has(pKey)) tag.compost = true;
+      if (this.soil_lens) {
+        const rainSoaked = this.weather === 'Rain' || this.weather === 'Typhoon';
+        const irrigated =
+          Object.entries(this.farm_works.pieces || {}).some(([sk, sp]) => sprinklerCoverage(sk, sp).includes(pKey)) ||
+          (this.farm_works.channel && CHANNEL_CELLS.includes(pKey));
+        const marker = classifySoilLens({
+          tilled: true,
+          watered: wet,
+          rainSoaked,
+          composted: this.compost_has(pKey),
+          irrigated,
+        });
+        if (marker) tag.soilLens = { glyph: marker.glyph, fg: marker.fg, bg: marker.bg };
+      }
       return tag;
+    }
+    if (name === 'farm' && this.soil_lens) {
+      const irrigated =
+        Object.entries(this.farm_works.pieces || {}).some(([sk, sp]) => sprinklerCoverage(sk, sp).includes(pKey)) ||
+        (this.farm_works.channel && CHANNEL_CELLS.includes(pKey));
+      if (irrigated) {
+        const marker = classifySoilLens({ tilled: false, watered: false, rainSoaked: false, composted: false, irrigated: true });
+        if (marker) tag.soilLens = { glyph: marker.glyph, fg: marker.fg, bg: marker.bg };
+      }
     }
     if ((t === 'water' || t === 'pond') && (name === 'river' || name === 'point')) {
       const pocket = this.fish_pocket(name, x, y);
@@ -11219,6 +11901,8 @@ export class Game {
       toolTier: UPGRADABLE.includes(this.tool) ? (this.levels[this.tool] || 0) : 0,
       zoom: 1,
       reducedMotion: s.reducedMotion,
+      soilLensOn: this.soil_lens && this.mapname === 'farm',
+      snowDepth: this.season === 3 ? this.snow_depth : 0,
       view: { x: 0, y: mapY, w: vw, h: vh },
       divX: vw,
       divY: dividerY,
@@ -11797,9 +12481,17 @@ export class Game {
         at(SPOUSE_POS[0] + 1, SPOUSE_POS[1], 'c', '0A', true, 'npc');
       }
     }
-    if (this.mapname === 'house' && this.wall_print) {
-      at(9, 1, this.wall_print.marks[0] || '✦', this.wall_print.ink || '0C', true, 'animal');
-    }
+      if (this.mapname === 'house' && this.wall_print) {
+        at(9, 1, this.wall_print.marks[0] || '✦', this.wall_print.ink || '0C', true, 'animal');
+      }
+      // Task 74: Draw active seasonal insects with reduced-motion-friendly flutter cadence
+      const bugs = this.current_map_insects();
+      const flutter = Math.floor(Date.now() / insectFlutterMs(s.reducedMotion)) % 2 === 0;
+      for (const b of bugs) {
+        if (b.spooked) continue;
+        const def = INSECT_BY_NAME[b.species];
+        if (def) at(b.x, b.y, def.glyph, flutter ? def.col : '07', true, 'animal');
+      }
     // Player glyph color reflects Stamina & Fatigue state (White -> Orange -> Red -> Blue when exhausted!)
     const playerCol =
       this.fatigue >= 80 || this.stamina === 0
@@ -11852,7 +12544,7 @@ export class Game {
   /** Any shop's hours from here, skipping festival days the way fest_closed() does. */
   shop_status(bid: string): { open: boolean; text: string } {
     const festShut = (d: number) => !['church', 'sprites'].includes(bid) && !!this.fest_on(d);
-    return shopStatus(HOURS[bid], this.weekday, this.minutes, festShut);
+    return shopStatus(this.effective_hours(bid), this.weekday, this.minutes, festShut);
   }
 
   /** The Valley Map's landmarks today: project landmarks appear once built. */
@@ -12454,28 +13146,41 @@ export class Game {
     const [W, H] = [s.w, s.h];
     const lw = LOGO[0].length;
     const x0 = Math.max(0, Math.floor((W - lw) / 2));
-    const cols = ['0A', '0E', '0D', '0C', '0B'];
+    const cols = ['07', '09', '09', '0A', '0E'];
     s.scene = 'title';
+
+    const crest = buildTitleCrest(W, lw);
+    for (const c of crest) {
+      if (c.y >= 0 && c.y < H && c.x >= 0 && c.x < W) {
+        s.put(c.x, c.y, c.ch, c.col, '00', c.bold);
+        s.tag(c.x, c.y, { t: 'ui', k: `title:${c.kind}` });
+      }
+    }
+
     for (let i = 0; i < LOGO.length; i++) {
-      s.put(x0, 2 + i, LOGO[i], cols[i], '00', true);
-      for (let j = 0; j < LOGO[i].length; j++) if (LOGO[i][j] !== ' ') s.tag(x0 + j, 2 + i, { t: 'ui', k: 'logo' });
+      const chars = Array.from(LOGO[i]);
+      for (let j = 0; j < chars.length; j++) {
+        const ch = chars[j];
+        const x = x0 + j;
+        if (ch === ' ' || x < 0 || x >= W) continue;
+        const fg = ch === '❖' ? '0A' : ch === '║' || ch === '═' ? '0C' : cols[i];
+        s.put(x, 1 + i, ch, fg, '00', true);
+        s.tag(x, 1 + i, { t: 'ui', k: 'logo' });
+      }
     }
-    const sub = fitText(W, '~ a farming tale in ASCII ~', '~ a farming tale ~');
-    s.put(Math.max(0, Math.floor((W - sub.length) / 2)), 8, sub, '04');
-    const scene_y = 10;
-    const hillsFull = '   T   T  .-^-.   T   [Hot Spring]   T   .-^-.   T   ';
-    const hills = fitText(W, hillsFull, hillsFull.trim());
-    s.put(Math.max(0, Math.floor((W - hills.length) / 2)), scene_y, hills, '0B');
-    const field = ' o * j o Y * o v d o * j O o * A o v * o j ';
-    const fx = Math.max(0, Math.floor((W - field.length) / 2));
-    const palette = ['07', '08', '0B', '09', '0E', '0A'];
-    for (let i = 0; i < field.length; i++) {
-      const ch = field[i];
-      s.put(fx + i, scene_y + 1, ch, ch !== ' ' ? palette[i % palette.length] : '00', '00', true);
-    }
-    for (let i = 0; i < field.length; i++) {
-      s.put(fx + i, scene_y + 2, fencePost(i, field.length) ? '╪' : '═', '09');
-      s.tag(fx + i, scene_y + 2, { t: 'ui', k: 'hud:fence' });
+
+    const diorama = buildTitleDiorama();
+    const dx0 = Math.floor((W - TITLE_DIORAMA_WIDTH) / 2);
+    const sceneY = 9;
+    for (let r = 0; r < diorama.length; r++) {
+      const row = diorama[r];
+      for (let c = 0; c < row.length; c++) {
+        const cell = row[c];
+        const x = dx0 + c;
+        if (!cell || x < 0 || x >= W) continue;
+        s.put(x, sceneY + r, cell.ch, cell.col, '00', !!cell.bold);
+        s.tag(x, sceneY + r, { t: 'ui', k: `title:${cell.kind}` });
+      }
     }
     const tag = fitText(
       W,
@@ -12836,8 +13541,8 @@ export class Game {
     }
   }
 
-  async confirm(question: string, defaultNo = false): Promise<boolean> {
-    return (await this.menu(question, ['Yes', 'No'], defaultNo ? 1 : 0)) === 0;
+  async confirm(question: string, defaultNo = false, info?: string[]): Promise<boolean> {
+    return (await this.menu(question, ['Yes', 'No'], defaultNo ? 1 : 0, info)) === 0;
   }
 
   async ask_qty(prompt: string, maxq: number, price: number | null = null, label: string = 'Total'): Promise<number> {
@@ -13946,16 +14651,10 @@ export class Game {
       return;
     }
     const lines = [
-      '  Name        Kind   Coat              Mood      Born         Parents',
-      ...this.animals.map((a) => {
-        const coat = coatInfo(a.kind, a.coat);
-        const parents = Array.isArray(a.parents) ? a.parents.filter(Boolean).join(' + ') : 'Highmeadow Herd';
-        return `  ${String(a.name).padEnd(11)} ${String(a.kind).padEnd(6)} ${(coat.label + (coat.rare ? '*' : '')).padEnd(17)} ${String(a.personality || 'calm').padEnd(9)} ${absdayLabel(a.bornDay || 0, false).padEnd(12)} ${parents}`;
-      }),
-      '',
-      '  * Rare coat variants earn festival bonuses and pass rare genes to calves/lambs.',
+      ...this.animals.flatMap((a) => [...formatBarnFamilyTree(a, this.animals), '']),
+      '  * Rare coat variants & ★ Champion bloodlines produce Golden Milk / Golden Wool!',
     ];
-    await this.show_lines('Barn Book — Coats & Family Records', lines);
+    await this.show_lines('Barn Book — Bloodlines, Coats & Family Tree', lines);
   }
 
   async cat_menu(): Promise<void> {
@@ -13965,22 +14664,891 @@ export class Game {
     const opts = [
       `Pet ${this.pet_extras.catName}`,
       ...(this.pet_extras.bowlGift ? [`Collect Pet Bowl Gift (${this.pet_extras.bowlGift})`] : []),
+      ...(this.pet_extras.porchGift ? [`Collect Weekly Porch Gift (${this.pet_extras.porchGift})`] : []),
       'Leave',
     ];
-    const info = this.pet_extras.catClue ? [`  ${this.pet_extras.catName} is ${this.pet_extras.catClue}`] : [];
+    const quirk = dailyPetQuirk('cat', this.absday(), this.season, this.scr.reducedMotion);
+    const info = [
+      `  Today (${quirk.label}): ${this.pet_extras.catName} ${quirk.text}`,
+      ...(this.pet_extras.catClue ? [`  ${this.pet_extras.catName} is ${this.pet_extras.catClue}`] : []),
+    ];
     const sel = await this.menu(`Farm Cat — ${this.pet_extras.catName} ${bar}`, opts, 0, info);
     if (sel === null || opts[sel] === 'Leave') return;
-    if (sel === 0) {
+    const choice = opts[sel];
+    if (choice.startsWith('Pet ')) {
       this.pet_extras.catAff = Math.min(100, this.pet_extras.catAff + 4);
       this.fx_add('emote', CAT_SPOT[0], CAT_SPOT[1], 1.0, { emote: 'heart' });
       playSfx('emote');
       this.msg(`Purrr! ${this.pet_extras.catName} leans against your boots. (+Affection)`, '0A');
-    } else if (this.pet_extras.bowlGift) {
+    } else if (choice.startsWith('Collect Pet Bowl Gift') && this.pet_extras.bowlGift) {
       const g = this.pet_extras.bowlGift;
       this.pet_extras.bowlGift = null;
       this.give(g, 1);
       playSfx('harvest');
       this.msg(`Collected ${g} from the pet bowl!`, '0B');
+    } else if (choice.startsWith('Collect Weekly Porch Gift') && this.pet_extras.porchGift) {
+      const g = this.pet_extras.porchGift;
+      this.pet_extras.porchGift = null;
+      this.give(g, 1);
+      playSfx('harvest');
+      this.msg(`Collected ${g} from the farmhouse porch!`, '0A');
+    }
+  }
+
+  // ---------------------------------------------------------------- Tasks 57-85: Valley Events, Artisan Progression, Cozy Collections & Community Rituals
+
+  toggle_soil_lens(): void {
+    this.soil_lens = !this.soil_lens;
+    this.msg(`Soil Moisture & Fertility Overlay: ${this.soil_lens ? 'ON (Shift+L / O)' : 'OFF'}`, '0C');
+    this.onSoilLens?.(this.soil_lens);
+  }
+
+  today_glance_strip(maxCols = 80): GlanceStrip {
+    const fest = this.fest_on();
+    const quote = currentTurnipQuote(this.turnip_market, this.weekday, this.minutes);
+    const turnipNote =
+      this.weekday === 6
+        ? `Roots ${this.turnip_market.buyPrice}G`
+        : quote !== null && (this.inv[GOLDEN_TURNIP_ITEM] || 0) > 0
+          ? `Turnips ${quote}G`
+          : null;
+    const skyNote =
+      this.meteor_shower.activeDay === this.absday() && Object.keys(this.meteor_shower.rocks).length > 0
+        ? '✦ Star Rocks!'
+        : this.aurora_day === this.absday()
+          ? '✦ Aurora'
+          : null;
+    const contractNote = this.bulk_contract && !this.bulk_contract.done ? this.bulk_contract.title.split(' ').slice(0, 2).join(' ') : null;
+    const weatherEventNote = this.weather_event && !this.weather_event.resolved && this.weather_event.expiresDay >= this.absday() ? '⚡ Storm Event' : null;
+    const petClue = this.dog_clue_live() ? this.dog_clue!.map : null;
+    return buildTodayAtAGlance(
+      {
+        weather: this.weather,
+        festivalName: fest ? fest[0] : null,
+        marketOpen: this.weekday === STALL_DAY && !fest,
+        troupeTonight: Boolean(this.evening_troupe && this.evening_troupe.day === this.absday() && !this.evening_troupe.attended),
+        turnipNote,
+        contractNote,
+        petClue,
+        skyNote,
+        weatherEventNote,
+      },
+      maxCols,
+    );
+  }
+
+  current_curators_choice(): { key: string; name: string; missing: string[] } | null {
+    const week = Math.floor(this.absday() / 7);
+    const list = ALL_EXHIBITS.map((e) => ({ key: e.id, name: e.title, items: e.pieces }));
+    const pick = pickCuratorsChoice(week, list, new Set(this.museum));
+    this.curators_choice.week = week;
+    this.curators_choice.exhibitKey = pick?.key ?? null;
+    return pick;
+  }
+
+  current_map_insects(): SpawnedInsect[] {
+    const hour = Math.floor(this.minutes / 60);
+    const key = `${this.mapname}:${this.season}:${hour}:${this.weather}:${this.absday()}`;
+    if (this._insectsCache.key !== key) {
+      const list = rollMapInsects(this.mapname, this.season, hour, this.weather, this.absday());
+      this._insectsCache = { key, list };
+    }
+    return this._insectsCache.list;
+  }
+
+  async catch_bug_at(tx: number, ty: number): Promise<boolean> {
+    const bugs = this.current_map_insects();
+    const target = bugs.find((b) => !b.spooked && (Math.abs(b.x - tx) + Math.abs(b.y - ty) <= 1 || Math.abs(b.x - this.px) + Math.abs(b.y - this.py) <= 1));
+    if (!target) {
+      this.msg('Swish! No insect perched right there — watch flowers, trees, and dusk lamps.', '0C');
+      await this.spend(1);
+      return false;
+    }
+    const dist = Math.abs(target.x - this.px) + Math.abs(target.y - this.py);
+    const res = evaluateBugCatch({
+      distance: dist,
+      riding: this.riding_horse,
+      spooked: target.spooked,
+      hasBugNet: this.tool === 'Bug Net',
+    });
+    if (!res.caught) {
+      if (this.riding_horse) target.spooked = true;
+      this.msg(res.reason, '09');
+      await this.spend(1);
+      return false;
+    }
+    target.spooked = true;
+    this.give(target.species, 1);
+    this.note_first(target.species);
+    this.mastery_add('foraging');
+    playSfx('harvest');
+    this.fx_add('sparkle', target.x, target.y, 0.8);
+    this.msg(`Caught a ${target.species} with your Bug Net!`, '0B');
+    await this.spend(1);
+    return true;
+  }
+
+  spawn_fossils(): void {
+    const today = this.absday();
+    if (this.fossils.day !== today) {
+      this.fossils.day = today;
+      this.fossils.dug = [];
+    }
+    for (const mName of ['farm', 'woods', 'river', 'ridge'] as const) {
+      const objs = this.objs[mName];
+      if (!objs) continue;
+      for (const [k, v] of Object.entries(objs)) {
+        if (v === 'fossil') delete objs[k];
+      }
+    }
+    for (const spot of dailyFossilSpots(today)) {
+      if (this.fossils.dug.includes(spot.key)) continue;
+      const m = this.maps[spot.map];
+      if (!m || !this.objs[spot.map]) continue;
+      const k = pkey(spot.x, spot.y);
+      const existing = this.objs[spot.map][k];
+      if ((!existing || existing === 'weed') && !(spot.map === 'farm' && this.tilled.has(k))) {
+        this.objs[spot.map][k] = 'fossil';
+      }
+    }
+  }
+
+  appraise_fossil_item(): { species: string; isDuplicate: boolean } | null {
+    if ((this.inv[UNIDENTIFIED_FOSSIL] || 0) <= 0) return null;
+    this.take(UNIDENTIFIED_FOSSIL, 1);
+    this.fossils.appraisedCount += 1;
+    const { species, isDuplicate } = appraiseFossil(this.absday() * 13 + this.fossils.appraisedCount, new Set(this.museum));
+    this.give(species.name, 1);
+    playSfx('fanfare');
+    this.msg(`Curator appraised ${species.name}! (${isDuplicate ? 'Duplicate — great to ship or gift' : 'New for the Valley Fossils wing!'})`, '0A');
+    return { species: species.name, isDuplicate };
+  }
+
+  async appraise_fossil_menu(): Promise<void> {
+    if ((this.inv[UNIDENTIFIED_FOSSIL] || 0) <= 0) {
+      await this.say('Dig up star-cracked soil spots around the valley with your Hoe to uncover buried fossils!', 'Curator');
+      return;
+    }
+    const res = this.appraise_fossil_item();
+    if (res) {
+      await this.say(`Remarkable! This is a genuine ${res.species}. ${res.isDuplicate ? 'We already display one, so feel free to sell it!' : 'You can donate it straight to the Valley Fossils wing!'}`, 'Curator');
+    }
+  }
+
+  buy_golden_turnips(qty: number): boolean {
+    if (this.weekday !== 6 || qty <= 0) return false;
+    const cost = this.turnip_market.buyPrice * qty;
+    if (this.gold < cost) return false;
+    this.gold -= cost;
+    this.give(GOLDEN_TURNIP_ITEM, qty);
+    this.turnip_market.boughtWeek = Math.floor(this.absday() / 7);
+    this.turnip_market.qty += qty;
+    playSfx('coin');
+    this.msg(`Bought ${qty} × ${GOLDEN_TURNIP_ITEM} at ${this.turnip_market.buyPrice}G each! Sell Mon–Sat before Sunday dawn.`, '0B');
+    return true;
+  }
+
+  sell_golden_turnips(qty: number): number {
+    const have = this.inv[GOLDEN_TURNIP_ITEM] || 0;
+    const quote = currentTurnipQuote(this.turnip_market, this.weekday, this.minutes);
+    if (quote === null || have <= 0 || qty <= 0) return 0;
+    const sellQty = Math.min(have, qty);
+    const earned = sellQty * quote;
+    this.take(GOLDEN_TURNIP_ITEM, sellQty);
+    this.gold += earned;
+    this.turnip_market.qty = Math.max(0, this.turnip_market.qty - sellQty);
+    playSfx('coin');
+    this.msg(`Sold ${sellQty} × ${GOLDEN_TURNIP_ITEM} at ${quote}G each (+${earned}G)!`, '0A');
+    return earned;
+  }
+
+  async turnip_market_menu(): Promise<void> {
+    const have = this.inv[GOLDEN_TURNIP_ITEM] || 0;
+    const quote = currentTurnipQuote(this.turnip_market, this.weekday, this.minutes);
+    const info =
+      this.weekday === 6
+        ? [`  Sunday Root Market: ${this.turnip_market.buyPrice}G per bundle. Unsold bundles spoil next Sunday!`, `  In bag: ${have}`]
+        : [`  Today's ${this.minutes < 12 * 60 ? 'AM' : 'PM'} buyback quote: ${quote}G per bundle.`, `  In bag: ${have}`];
+    const opts = [
+      ...(this.weekday === 6 ? [`Buy 1 Bundle (${this.turnip_market.buyPrice}G)`, `Buy 5 Bundles (${this.turnip_market.buyPrice * 5}G)`] : []),
+      ...(quote !== null && have > 0 ? [`Sell All ${have} Bundles (+${have * quote}G)`] : []),
+      'Leave',
+    ];
+    const sel = await this.menu('Sunday Root Market', opts, 0, info);
+    if (sel === null || opts[sel] === 'Leave') return;
+    const choice = opts[sel];
+    if (choice.startsWith('Buy 1 ')) this.buy_golden_turnips(1);
+    else if (choice.startsWith('Buy 5 ')) this.buy_golden_turnips(5);
+    else if (choice.startsWith('Sell All')) this.sell_golden_turnips(have);
+  }
+
+  plant_chime_shard(shard: ChimeShardItem, x = this.px, y = this.py): boolean {
+    if ((this.inv[shard] || 0) <= 0) return false;
+    const k = pkey(x, y);
+    this.take(shard, 1);
+    this.chime_sprouts[k] = { shard, plantedDay: this.absday(), watered: false };
+    this.objs['farm'][k] = 'chime_sprout';
+    this.msg(`Planted a ${shard}! Water it today and check at dawn for a finished Wind-Chime.`, '0C');
+    return true;
+  }
+
+  send_neighbor_letter(npc: string, body: string, gift: string | null = null): boolean {
+    if (!(npc in NPCS)) return false;
+    let attached: string | null = null;
+    if (gift && (this.inv[gift] || 0) > 0) {
+      this.take(gift, 1);
+      attached = gift;
+    }
+    this.postbox.outbox.push({ to: npc, body: body.slice(0, 140), gift: attached, sentDay: this.absday() });
+    this.msg(`Posted letter to ${npc}${attached ? ` with ${attached}` : ''}! Check your Postbox tomorrow morning.`, '0C');
+    return true;
+  }
+
+  claim_letter_attachment(letterId: string): string | null {
+    const letter = this.postbox.inbox.find((l) => l.id === letterId);
+    if (!letter || !letter.attachment || letter.claimed) return null;
+    letter.claimed = true;
+    this.give(letter.attachment, 1);
+    playSfx('harvest');
+    this.msg(`Claimed ${letter.attachment} from ${letter.from}'s letter!`, '0B');
+    return letter.attachment;
+  }
+
+  async postbox_menu(): Promise<void> {
+    while (true) {
+      const unclaimed = this.postbox.inbox.filter((l) => l.attachment && !l.claimed).length;
+      const opts = [
+        'Write a letter to a neighbor',
+        `Read inbox (${this.postbox.inbox.length}${unclaimed ? ` · ${unclaimed} gift!` : ''})`,
+        'Leave',
+      ];
+      const sel = await this.menu('Valley Postbox', opts, 0, [
+        `  Queued outgoing mail: ${this.postbox.outbox.length}`,
+      ]);
+      if (sel === null || opts[sel] === 'Leave') return;
+      if (sel === 0) {
+        const names = Object.keys(NPCS).filter((n) => n !== 'Wellkeeper');
+        const np = await this.menu('Send letter to whom?', names);
+        if (np === null) continue;
+        const gr = await this.menu('Choose stationery message:', [...POSTBOX_GREETINGS]);
+        if (gr === null) continue;
+        this.send_neighbor_letter(names[np], POSTBOX_GREETINGS[gr], this.held);
+      } else {
+        if (!this.postbox.inbox.length) {
+          await this.say('Your Valley Postbox is empty. Send a neighbor a letter to receive replies!', 'Postbox');
+          continue;
+        }
+        const pick = await this.menu(
+          'Postbox Inbox',
+          this.postbox.inbox.map((l) => `${l.subject}${l.attachment && !l.claimed ? ` [Gift: ${l.attachment}]` : ''}`),
+        );
+        if (pick !== null) {
+          const letter = this.postbox.inbox[pick];
+          await this.say(letter.body, letter.from);
+          if (letter.attachment && !letter.claimed) this.claim_letter_attachment(letter.id);
+        }
+      }
+    }
+  }
+
+  async check_portrait_unlock(npc: string): Promise<boolean> {
+    if (!canUnlockPortrait(this.friend[npc] || 0, !!this.portraits[npc])) return false;
+    const p = createVillagerPortrait(npc, this.date_str());
+    this.portraits[npc] = p;
+    this.keepsake(`portrait:${npc}`, `${npc}'s Framed Portrait`, `"${p.motto}" — Given at 10 hearts on ${p.date}.`);
+    playSfx('fanfare');
+    this.msg(`♥ ${npc} gifted you their Framed Portrait! ("${p.motto}")`, '0A');
+    return true;
+  }
+
+  async portraits_menu(): Promise<void> {
+    const list = Object.values(this.portraits);
+    if (!list.length) {
+      await this.say('Reach 10 full hearts (100 affection) with any villager to receive their Framed Portrait!', 'Portraits');
+      return;
+    }
+    const lines = list.map((p) => `  ♥ ${p.npc} (${p.date}) — "${p.motto}"`);
+    await this.show_lines('Framed Villager Portraits', lines);
+  }
+
+  async pickup_lost_item(tx: number, ty: number): Promise<boolean> {
+    const def = LOST_ITEMS_POOL.find((d) => d.id === this.lost_item.defId);
+    if (!def || this.lost_item.pickedUp || this.lost_item.returned) return false;
+    delete this.objs[this.mapname][pkey(tx, ty)];
+    this.lost_item.pickedUp = true;
+    playSfx('harvest');
+    await this.say(`Found ${def.item}! Clue: ${def.hint}`, 'Lost & Found');
+    return true;
+  }
+
+  async try_return_lost_item(npc: string): Promise<boolean> {
+    if (!this.lost_item.pickedUp || this.lost_item.returned) return false;
+    const def = LOST_ITEMS_POOL.find((d) => d.id === this.lost_item.defId);
+    if (!def || def.owner !== npc) return false;
+    this.lost_item.returned = true;
+    this.friend[npc] = clamp((this.friend[npc] || 0) + 8, 0, 100);
+    this.give(def.rewardItem, 1);
+    playSfx('fanfare');
+    await this.say(`You found my ${def.item}! Thank you so much — please take this ${def.rewardItem}! (+8 Friendship)`, npc);
+    return true;
+  }
+
+  set_ordinance(id: OrdinanceId): boolean {
+    if (!(id in ORDINANCES)) return false;
+    if (id !== 'none' && !canEnactOrdinance(this.town_rank().tier.grade)) return false;
+    this.ordinance.pending = id;
+    this.msg(`Scheduled ${ORDINANCES[id].name} — it will take effect tomorrow morning!`, '0C');
+    return true;
+  }
+
+  async ordinance_menu(): Promise<void> {
+    const grade = this.town_rank().tier.grade;
+    if (!canEnactOrdinance(grade)) {
+      await this.say(`Brackenford Town Ordinances unlock at Town Rank C (current rank: ${grade}).`, 'Ambrose');
+      return;
+    }
+    const ids = Object.keys(ORDINANCES) as OrdinanceId[];
+    const sel = await this.menu(
+      `Town Ordinances (Active: ${ORDINANCES[this.ordinance.active].name})`,
+      [...ids.map((id) => `${this.ordinance.active === id ? '● ' : '○ '}${ORDINANCES[id].name}`), 'Leave'],
+      0,
+      (i) => (ids[i] ? [`  ${ORDINANCES[ids[i]].summary}`] : []),
+    );
+    if (sel === null || sel >= ids.length) return;
+    this.set_ordinance(ids[sel]);
+  }
+
+  repair_ferry_pier(): boolean {
+    if (this.ferry.pierRepaired) return true;
+    if (this.gold < PIER_REPAIR_COST.gold || (this.inv['Lumber'] || 0) < PIER_REPAIR_COST.lumber || (this.inv['Stone'] || 0) < PIER_REPAIR_COST.stone) {
+      return false;
+    }
+    this.gold -= PIER_REPAIR_COST.gold;
+    this.take('Lumber', PIER_REPAIR_COST.lumber);
+    this.take('Stone', PIER_REPAIR_COST.stone);
+    this.ferry.pierRepaired = true;
+    playSfx('fanfare');
+    this.msg("Repaired the Old Ferryman's Pier at Lighthouse Point! Daily Mystery Islet crossings unlocked!", '0B');
+    return true;
+  }
+
+  board_ferry(): { name: string; shanty: string } | null {
+    if (!canBoardFerry(this.ferry, this.absday())) return null;
+    const def = rollMysteryIslet(this.absday(), this.effective_luck());
+    this.ferry.lastTripDay = this.absday();
+    this.ferry.tripsTaken += 1;
+    const isletMap = build_mystery_islet(def.theme, this.absday(), this.ferry.returnPoint);
+    this.maps['mystery_islet'] = isletMap;
+    this.objs['mystery_islet'] = {};
+    this.forage['mystery_islet'] = {};
+    const spots: [number, number][] = [[14, 7], [20, 6], [26, 8], [18, 10]];
+    spots.forEach(([fx, fy], idx) => {
+      this.forage['mystery_islet'][pkey(fx, fy)] = idx === spots.length - 1 ? def.rareDrop : def.foragePool[idx % def.foragePool.length];
+    });
+    this.riding_horse = false;
+    this.warp('mystery_islet', 20, 12);
+    this.msg(`${def.shanty} Arrived at ${def.name}!`, '0C');
+    return { name: def.name, shanty: def.shanty };
+  }
+
+  async ferry_menu(): Promise<void> {
+    if (this.mapname === 'mystery_islet') {
+      this.warp('point', this.ferry.returnPoint[0], this.ferry.returnPoint[1]);
+      this.msg('The Old Ferryman rows you safely back to Lighthouse Point.', '0C');
+      return;
+    }
+    if (!this.ferry.pierRepaired) {
+      const ok = await this.confirm(`Repair Old Ferryman's Pier for ${PIER_REPAIR_COST.gold}G, ${PIER_REPAIR_COST.lumber} Lumber & ${PIER_REPAIR_COST.stone} Stone?`);
+      if (ok && !this.repair_ferry_pier()) {
+        await this.say('Gather enough Gold, Lumber, and Stone to repair the pier first.', 'Ferryman');
+      }
+      return;
+    }
+    if (!canBoardFerry(this.ferry, this.absday())) {
+      await this.say('Already sailed out today — come back tomorrow morning for a fresh tide!', 'Ferryman');
+      return;
+    }
+    const sailed = this.board_ferry();
+    if (sailed) await this.say(`${sailed.shanty}\nWelcome to ${sailed.name}!`, 'Ferryman');
+  }
+
+  evaluate_coziness(): CozinessEvaluation {
+    const placed = Object.values(this.farm_works?.pieces || {});
+    const windChimesPlaced = placed.filter((p) => WIND_CHIME_PIECE_SET.has(p)).length;
+    const farmLampsPlaced = placed.filter((p) => p === 'Farm Lamp').length;
+    const portraitsDisplayed = Object.values(this.portraits).filter((p) => p.displayed).length;
+    return evaluateFarmhouseCoziness({
+      houseLevel: 1 + (this.house_flags.includes('House Upgrade 1') ? 1 : 0) + (this.house_flags.includes('House Upgrade 2') ? 1 : 0),
+      souvenirs: this.souvenirs.length,
+      wallPrints: this.prints.length + (this.wall_print ? 1 : 0),
+      portraitsDisplayed,
+      bulkDecors: this.bulk_decors.length,
+      windChimesPlaced,
+      farmLampsPlaced,
+      seasonalHarmony: Boolean(this.vase_flower),
+    });
+  }
+
+  async coziness_menu(): Promise<void> {
+    const ev = this.evaluate_coziness();
+    await this.show_lines('Farmhouse Coziness Review', [
+      `  Current Score: ${ev.score} pts   Rank: ${ev.rank}`,
+      `  Milestone Prize for Rank ${ev.rank}: ${ev.milestonePrize}`,
+      `  Hint: ${ev.hint}`,
+      '',
+      `  Claimed Ranks: ${this.coziness.claimedRanks.length ? this.coziness.claimedRanks.join(', ') : 'None yet (judged every Sunday)'}`,
+    ]);
+  }
+
+  furnish_guest_cottage(cottageId: CottageId, item: string): boolean {
+    const slot = this.guest_cottages[cottageId];
+    if (!slot) return false;
+    if (!slot.furnishings.includes(item)) slot.furnishings.push(item);
+    const visitor = evaluateCottageVisitor(slot, this.absday());
+    if (visitor) {
+      slot.guestId = visitor.id;
+      slot.stayUntilDay = this.absday() + visitor.stayDays;
+      this.msg(`${visitor.name} (${visitor.role}) checked into ${slot.name}! "${visitor.quote}"`, '0B');
+    } else {
+      this.msg(`Furnished ${slot.name} with ${item}.`, '0C');
+    }
+    return true;
+  }
+
+  async guest_cottages_menu(): Promise<void> {
+    const ids: CottageId[] = ['meadow_cottage', 'harbor_cottage'];
+    const sel = await this.menu(
+      'Guest Cottages',
+      [
+        ...ids.map((id) => {
+          const s = this.guest_cottages[id];
+          const g = COTTAGE_VISITORS.find((v) => v.id === s.guestId);
+          return `${s.name} — ${g ? `Guest: ${g.name}` : 'Vacant'} (${s.furnishings.length} items)`;
+        }),
+        'Leave',
+      ],
+    );
+    if (sel === null || sel >= ids.length) return;
+    const sampleItems = ['Farm Lamp', 'Farm Bench', 'Clay Wind-Chime', 'Duskbell Flower', 'Shell'];
+    const pick = await this.menu('Place furnishing theme item:', sampleItems);
+    if (pick !== null) this.furnish_guest_cottage(ids[sel], sampleItems[pick]);
+  }
+
+  contribute_legacy_project(id: LegacyProjectId): boolean {
+    const def = LEGACY_PROJECTS.find((p) => p.id === id);
+    if (!def) return false;
+    const cur = this.legacy_projects[id] || 0;
+    if (cur >= 3) return false;
+    const spec = def.phases[cur];
+    if (this.gold < spec.gold || (this.inv['Lumber'] || 0) < spec.lumber || (this.inv['Stone'] || 0) < spec.stone) {
+      return false;
+    }
+    this.gold -= spec.gold;
+    this.take('Lumber', spec.lumber);
+    this.take('Stone', spec.stone);
+    this.legacy_projects[id] = cur + 1;
+    applyLegacyProjectsToMaps(this.maps, this.legacy_projects);
+    playSfx('fanfare');
+    this.msg(`Completed Phase ${cur + 1}/3 of ${def.name} (${spec.label})!${cur + 1 === 3 ? ` ${def.villagerRoutine}` : ''}`, '0B');
+    return true;
+  }
+
+  async legacy_projects_menu(): Promise<void> {
+    const sel = await this.menu(
+      'Valley Legacy Projects (Ingrid)',
+      [
+        ...LEGACY_PROJECTS.map((p) => {
+          const cur = this.legacy_projects[p.id] || 0;
+          if (cur >= 3) return `★ ${p.name} [COMPLETE]`;
+          const sp = p.phases[cur];
+          return `${p.name} (Ph ${cur + 1}/3: ${sp.gold}G, ${sp.lumber}L, ${sp.stone}S)`;
+        }),
+        'Leave',
+      ],
+    );
+    if (sel === null || sel >= LEGACY_PROJECTS.length) return;
+    const p = LEGACY_PROJECTS[sel];
+    if (!this.contribute_legacy_project(p.id)) {
+      await this.say(`Either ${p.name} is already finished or you need more Gold, Lumber, and Stone.`, 'Ingrid');
+    }
+  }
+
+  run_deep_delve(partner: DelvePartner): ReturnType<typeof resolveDeepDelve> | null {
+    if (Math.max(this.max_spring_floor || 0, this.max_lake_floor || 0) < 120) return null;
+    if (!canStartDeepDelve(this.deep_delve, this.year, this.season)) return null;
+    const provisions = Math.min(
+      3,
+      (this.inv['Mending Tonic'] || 0) + (this.inv['Herb Tea'] || 0) + (this.inv['Curry Rice'] || 0) + (this.inv['Bread'] || 0),
+    );
+    const out = resolveDeepDelve({
+      partner,
+      provisions,
+      luck: this.effective_luck(),
+      stamina: this.stamina,
+      noFaint: this.assist.noFaint,
+      seed: this.absday() + this.deep_delve.completedCount * 7,
+    });
+    this.deep_delve.lastSeasonKey = `${this.year}:${this.season}`;
+    this.stamina = Math.max(1, this.stamina - out.staminaSpent);
+    if (!out.fainted) {
+      this.deep_delve.completedCount += 1;
+      this.deep_delve.deepestFloor = Math.max(this.deep_delve.deepestFloor, out.reachedFloor);
+      this.max_spring_floor = Math.max(this.max_spring_floor, out.reachedFloor);
+      for (const [item, qty] of out.loot) this.give(item, qty);
+      playSfx('fanfare');
+    }
+    this.msg(out.summary, out.fainted ? '08' : '0A');
+    return out;
+  }
+
+  async deep_delve_menu(): Promise<void> {
+    if (!canStartDeepDelve(this.deep_delve, this.year, this.season)) {
+      await this.say('You already led a Deep-Delve Expedition this season. Regroup next season!', 'Rowan');
+      return;
+    }
+    const sel = await this.menu('Deep-Delve Mine Expedition (Floor 120+)', [
+      'Descend with Rowan (+Ore Yield & Boss Vein)',
+      'Descend with Hilde (+Steady Mining Support)',
+      'Leave',
+    ]);
+    if (sel === null || sel === 2) return;
+    const out = this.run_deep_delve(sel === 0 ? 'Rowan' : 'Hilde');
+    if (out) await this.say(out.summary, sel === 0 ? 'Rowan' : 'Hilde');
+  }
+
+  enter_cooking_league(dishName: string): { score: number; placement: number; unlockedTrophy: string | null } | null {
+    const week = Math.floor(this.absday() / 7);
+    if (this.cooking_league.lastEnteredWeek === week || (this.inv[dishName] || 0) <= 0) return null;
+    this.take(dishName, 1);
+    const theme = weeklyCookingTheme(week);
+    const basePrice = ITEMS[dishName]?.[0] ?? 120;
+    const ingCount = RECIPES[dishName]?.[1]?.length ?? 2;
+    const scored = scoreCookingEntry(dishName, basePrice, ingCount, true, theme);
+    const round = recordCookingRound(this.cooking_league, week, scored.score);
+    if (round.unlockedTrophy && !this.recipes_discovered.includes(round.unlockedTrophy)) {
+      this.recipes_discovered.push(round.unlockedTrophy);
+    }
+    playSfx(round.placement === 1 ? 'fanfare' : 'harvest');
+    this.msg(
+      `Cooking League (${theme.label}): ${dishName} scored ${scored.score}/100 (#${round.placement})!${round.unlockedTrophy ? ` Trophy recipe unlocked: ${round.unlockedTrophy}!` : ''}`,
+      round.placement === 1 ? '0A' : '0B',
+    );
+    return { score: scored.score, placement: round.placement, unlockedTrophy: round.unlockedTrophy };
+  }
+
+  async cooking_league_menu(): Promise<void> {
+    const week = Math.floor(this.absday() / 7);
+    const theme = weeklyCookingTheme(week);
+    const dishes = Object.keys(this.inv).filter((i) => (this.inv[i] || 0) > 0 && ITEMS[i]?.[2] === 'food');
+    const standings = this.cooking_league.standings.map((s, idx) => `  #${idx + 1} ${s.cook}: ${s.points} pts`);
+    if (this.cooking_league.lastEnteredWeek === week) {
+      await this.show_lines(`Cooking League — ${theme.label}`, ['  Already entered this week!', '', ...standings]);
+      return;
+    }
+    if (!dishes.length) {
+      await this.show_lines(`Cooking League — ${theme.label}`, ['  Bring any cooked dish to enter!', '', ...standings]);
+      return;
+    }
+    const sel = await this.menu(`Enter Cooking League (${theme.label})`, [...dishes, 'Leave'], 0, standings);
+    if (sel === null || sel >= dishes.length) return;
+    this.enter_cooking_league(dishes[sel]);
+  }
+
+  async attend_evening_troupe(): Promise<boolean> {
+    if (!isTroupeActiveNow(this.evening_troupe, this.absday(), this.minutes) || !this.evening_troupe || this.evening_troupe.attended) {
+      return false;
+    }
+    const ev = this.evening_troupe;
+    ev.attended = true;
+    await this.say(ev.intro, ev.title);
+    for (const [npc, line] of ev.banter) {
+      this.friend[npc] = clamp((this.friend[npc] || 0) + 4, 0, 100);
+      await this.say(line, npc);
+    }
+    this.keepsake(ev.souvenir.key, ev.souvenir.name, ev.souvenir.text);
+    playSfx('fanfare');
+    this.msg(`Enjoyed the travelling troupe (${ev.title}) and kept a ${ev.souvenir.name}!`, '0E');
+    return true;
+  }
+
+  resolve_weather_event(): boolean {
+    const ev = this.weather_event;
+    if (!ev || ev.resolved || ev.expiresDay < this.absday()) return false;
+    if (ev.needLumber && (this.inv['Lumber'] || 0) < ev.needLumber) return false;
+    if (ev.needStone && (this.inv['Stone'] || 0) < ev.needStone) return false;
+    if (ev.needLumber) this.take('Lumber', ev.needLumber);
+    if (ev.needStone) this.take('Stone', ev.needStone);
+    ev.resolved = true;
+    this.gold += ev.rewardGold;
+    this.give(ev.rewardItem, 1);
+    playSfx('fanfare');
+    this.msg(`Resolved "${ev.title}"! Earned +${ev.rewardGold}G and ${ev.rewardItem}.`, '0B');
+    return true;
+  }
+
+  seasonal_goal_metrics(): SeasonalGoalMetrics {
+    return {
+      shippedGold: this.shipped_total,
+      fishCaught: Object.values(this.fish_caught || {}).reduce((s, n) => s + n, 0),
+      closeFriends: Object.values(this.friend || {}).filter((v) => v >= 50).length,
+      bestMineFloor: Math.max(this.max_spring_floor || 0, this.max_lake_floor || 0),
+      cropsPicked: this.crops_picked || 0,
+      museumCount: (this.museum || []).length,
+    };
+  }
+
+  pin_seasonal_goal(presetIdx: number): boolean {
+    const preset = SEASONAL_GOAL_PRESETS[presetIdx];
+    if (!preset || this.seasonal_goals.length >= MAX_SEASONAL_GOALS) return false;
+    if (this.seasonal_goals.some((g) => g.kind === preset.kind)) return false;
+    const m = this.seasonal_goal_metrics();
+    const baseline =
+      preset.kind === 'ship_gold'
+        ? m.shippedGold
+        : preset.kind === 'catch_fish'
+          ? m.fishCaught
+          : preset.kind === 'crops_picked'
+            ? m.cropsPicked
+            : preset.kind === 'museum_items'
+              ? m.museumCount
+              : 0;
+    this.seasonal_goals.push({
+      id: `goal:${this.year}:${this.season}:${preset.kind}`,
+      kind: preset.kind,
+      label: preset.label,
+      target: preset.delta,
+      baseline,
+      season: this.season,
+      year: this.year,
+    });
+    return true;
+  }
+
+  remove_seasonal_goal(id: string): void {
+    this.seasonal_goals = this.seasonal_goals.filter((g) => g.id !== id);
+  }
+
+  valley_new_day(report: string[], prevWeather: string, rainedYesterday: boolean): void {
+    const today = this.absday();
+    const week = Math.floor(today / 7);
+
+    // Task 57: Summer Meteor Showers
+    if (shouldMeteorShower(this.season, this.day, this.weather, this.year)) {
+      const spawns = rollStarRocks(today);
+      this.meteor_shower = { lastNightDay: today - 1, activeDay: today, rocks: {}, dawnNoteShown: true };
+      for (const sp of spawns) {
+        const k = pkey(sp.x, sp.y);
+        if (this.objs[sp.map]) {
+          this.objs[sp.map][k] = 'starrock';
+          this.meteor_shower.rocks[`${sp.map}:${k}`] = sp.drop;
+        }
+      }
+      report.push(`A dazzling Summer meteor shower lit the sky! ${spawns.length} Star Rocks landed across the valley!`);
+    }
+
+    // Task 58: Weekly Pet Porch Gifts
+    const porch = rollWeeklyPorchGift(today, this.pet_extras.porchGiftWeek, this.pet_extras.cat, this.dog_aff);
+    if (porch && !this.pet_extras.porchGift) {
+      this.pet_extras.porchGift = porch.gift;
+      this.pet_extras.porchGiftWeek = porch.week;
+      report.push(`Your pet left a weekly porch keepsake (${porch.gift}) by the farmhouse step!`);
+    }
+
+    // Task 59: Pop-up Evening Travelling Troupe
+    this.evening_troupe = rollEveningTroupe(today, this.weather, !!this.fest_on());
+    if (this.evening_troupe) {
+      report.push(`A travelling troupe arrives in Market Cross tonight (6–10 PM): ${this.evening_troupe.title}!`);
+    }
+
+    // Task 60: Post-Storm Dynamic Valley Weather Events
+    if (this.weather_event && this.weather_event.expiresDay < today) this.weather_event = null;
+    if (!this.weather_event) {
+      const we = rollPostStormEvent(prevWeather, this.weather, today, this.season);
+      if (we) {
+        this.weather_event = we;
+        report.push(`Weather notice: ${we.planLine}`);
+      }
+    }
+
+    // Task 62: Weekly Curator's Choice spotlight refresh
+    this.current_curators_choice();
+
+    // Task 64: Seasonal Bulk Contract refresh
+    if (!this.bulk_contract || this.bulk_contract.deadline < today || this.bulk_contract.season !== this.season) {
+      this.bulk_contract = generateBulkContract(today, this.season, this.year);
+    }
+
+    // Task 65: Cooking League season reset
+    this.cooking_league = resetCookingLeagueForSeason(this.cooking_league, this.season, this.year);
+
+    // Task 75: Daily buried fossils
+    this.spawn_fossils();
+
+    // Task 77: Sunday Root Market rotation & spoil check
+    if (shouldTurnipsSpoil(this.turnip_market.boughtWeek, week, this.weekday)) {
+      const unsold = this.inv[GOLDEN_TURNIP_ITEM] || 0;
+      if (unsold > 0) {
+        this.take(GOLDEN_TURNIP_ITEM, unsold);
+        this.give(SPOILED_TURNIP_ITEM, unsold);
+        report.push(`${unsold} unsold Golden Turnip Bundle${unsold > 1 ? 's' : ''} spoiled on Sunday morning!`);
+      }
+      this.turnip_market.qty = 0;
+      this.turnip_market.boughtWeek = -1;
+    }
+    if (this.weekday === 6 || this.turnip_market.week !== week) {
+      const prevBought = this.turnip_market.boughtWeek;
+      const prevQty = this.turnip_market.qty;
+      this.turnip_market = generateTurnipWeek(week);
+      this.turnip_market.boughtWeek = prevBought;
+      this.turnip_market.qty = prevQty;
+    }
+
+    // Task 78: Buried Wind-Chime Shards after rain & overnight chime bloom
+    for (const [k, sp] of Object.entries(this.chime_sprouts)) {
+      if (sp.watered) {
+        const piece = windChimeForShard(sp.shard);
+        this.give(piece, 1);
+        delete this.chime_sprouts[k];
+        if (this.objs['farm'][k] === 'chime_sprout') delete this.objs['farm'][k];
+        report.push(`Your watered chime shard bloomed into a musical ${piece}!`);
+      }
+    }
+    const rainShard = rollChimeShardAfterRain(today, rainedYesterday);
+    if (rainShard) {
+      this.give(rainShard, 1);
+      report.push(`After the rain, you spotted a ${rainShard} glinting along the garden verge!`);
+    }
+
+    // Task 79: Valley Postbox next-morning replies
+    if (this.postbox.outbox.length > 0) {
+      const pending = this.postbox.outbox.splice(0);
+      for (const out of pending) {
+        const d = NPCS[out.to];
+        const liked = Boolean(out.gift && (d?.loves.includes(out.gift) || d?.likes.includes(out.gift)));
+        const reply = buildNeighborReply(out, today, liked, this.postbox.giftedHistory);
+        if (reply.attachment) this.postbox.giftedHistory.push(reply.attachment);
+        this.postbox.inbox.unshift(reply);
+      }
+      this.postbox.inbox = this.postbox.inbox.slice(0, MAX_INBOX_LETTERS);
+      report.push(`You have ${pending.length} new neighbor reply letter${pending.length > 1 ? 's' : ''} in your Valley Postbox!`);
+    }
+
+    // Task 81: Lost-and-found midnight rollover & new spawn
+    for (const mName of ['woods', 'river', 'town', 'point'] as const) {
+      const objs = this.objs[mName];
+      if (!objs) continue;
+      for (const [k, v] of Object.entries(objs)) {
+        if (v === 'lost_item') delete objs[k];
+      }
+    }
+    this.lost_item = rolloverLostItemMidnight(this.lost_item, today);
+    if (this.lost_item.defId) {
+      const def = LOST_ITEMS_POOL.find((d) => d.id === this.lost_item.defId);
+      if (def && this.objs[def.map]) {
+        this.objs[def.map][pkey(def.pos[0], def.pos[1])] = 'lost_item';
+      }
+    }
+
+    // Task 84: Sunday Farmhouse Coziness Review
+    if (this.weekday === 6 && this.coziness.lastReviewWeek !== week) {
+      const ev = this.evaluate_coziness();
+      this.coziness.lastReviewWeek = week;
+      this.coziness.recentScores.push({ week, score: ev.score, rank: ev.rank });
+      this.coziness.recentScores = this.coziness.recentScores.slice(-8);
+      let prizeNote = '';
+      if (!this.coziness.claimedRanks.includes(ev.rank)) {
+        this.coziness.claimedRanks.push(ev.rank);
+        this.give(ev.milestonePrize, 1);
+        prizeNote = ` First-time prize: ${ev.milestonePrize}!`;
+      }
+      this.postbox.inbox.unshift({
+        id: `cozy:${week}`,
+        from: 'Farmhouse Review Guild',
+        day: today,
+        subject: `Sunday Coziness Review: Rank ${ev.rank} (${ev.score} pts)`,
+        body: `Your farmhouse earned Rank ${ev.rank} (${ev.score} pts)!${prizeNote} ${ev.hint}`,
+        attachment: null,
+        claimed: true,
+      });
+      this.postbox.inbox = this.postbox.inbox.slice(0, MAX_INBOX_LETTERS);
+      report.push(`Sunday Farmhouse Coziness Review: Rank ${ev.rank} (${ev.score} pts)!${prizeNote}`);
+    }
+
+    // Task 85: Lantern-Lit Dusk Trails forage & Guest Cottages visitor gifts
+    const lamps = Object.entries(this.farm_works?.pieces || {})
+      .filter(([, name]) => name === 'Farm Lamp')
+      .map(([k]) => parseCoordKey(k));
+    if (lamps.length >= 2) {
+      const chains = computeLanternChains(lamps);
+      const firstLit = [...chains.litTiles][0];
+      if (firstLit && !this.objs['farm'][firstLit] && !this.tilled.has(firstLit)) {
+        this.objs['farm'][firstLit] = 'dusk_forage';
+      }
+    }
+    for (const id of ['meadow_cottage', 'harbor_cottage'] as const) {
+      const slot = this.guest_cottages[id];
+      if (slot.guestId && slot.stayUntilDay < today) {
+        slot.guestId = null;
+      }
+      if (!slot.guestId && slot.furnishings.length > 0) {
+        const nextGuest = evaluateCottageVisitor(slot, today);
+        if (nextGuest) {
+          slot.guestId = nextGuest.id;
+          slot.stayUntilDay = today + nextGuest.stayDays;
+          report.push(`${nextGuest.name} checked into ${slot.name}!`);
+        }
+      } else if (slot.guestId) {
+        const g = COTTAGE_VISITORS.find((v) => v.id === slot.guestId);
+        if (g) {
+          this.give(g.dailyGift, 1);
+          report.push(`Guest ${g.name} at ${slot.name} left a gift: ${g.dailyGift}.`);
+        }
+      }
+    }
+    this._insectsCache = { key: '', list: [] };
+  }
+
+  async valley_services_menu(): Promise<void> {
+    while (true) {
+      const opts = [
+        'Valley Postbox (Letters & Replies)',
+        'Framed Villager Portraits',
+        'Sunday Root Market (Golden Turnips)',
+        'Weekly Cooking Contest League',
+        'Valley Legacy Projects (3-Phase Builds)',
+        'Deep-Delve Mine Expedition (Floor 120+)',
+        'Brackenford Town Ordinances (Rank C+)',
+        "Old Ferryman's Mystery Islets",
+        'Sunday Farmhouse Coziness Review',
+        'Guest Cottages & Visitors',
+        ...(this.weather_event && !this.weather_event.resolved ? [`Weather Event: ${this.weather_event.title}`] : []),
+        ...(isTroupeActiveNow(this.evening_troupe, this.absday(), this.minutes) && !this.evening_troupe?.attended
+          ? [`Evening Troupe: ${this.evening_troupe!.title}`]
+          : []),
+        'Leave',
+      ];
+      const sel = await this.menu('❖ Valley Services & Guilds', opts, 0, [
+        `  Soil Lens: ${this.soil_lens ? 'ON' : 'OFF'} (Shift+L / O) · Snow Depth: ${this.snow_depth}`,
+      ]);
+      if (sel === null || opts[sel] === 'Leave') return;
+      const c = opts[sel];
+      if (c.startsWith('Valley Postbox')) await this.postbox_menu();
+      else if (c.startsWith('Framed Villager')) await this.portraits_menu();
+      else if (c.startsWith('Sunday Root')) await this.turnip_market_menu();
+      else if (c.startsWith('Weekly Cooking')) await this.cooking_league_menu();
+      else if (c.startsWith('Valley Legacy')) await this.legacy_projects_menu();
+      else if (c.startsWith('Deep-Delve')) await this.deep_delve_menu();
+      else if (c.startsWith('Brackenford Town')) await this.ordinance_menu();
+      else if (c.startsWith("Old Ferryman's")) await this.ferry_menu();
+      else if (c.startsWith('Sunday Farmhouse')) await this.coziness_menu();
+      else if (c.startsWith('Guest Cottages')) await this.guest_cottages_menu();
+      else if (c.startsWith('Weather Event')) {
+        if (!this.resolve_weather_event()) {
+          await this.say(this.weather_event?.desc || 'Check your materials to resolve this weather event.', 'Weather Notice');
+        }
+      } else if (c.startsWith('Evening Troupe')) {
+        await this.attend_evening_troupe();
+      }
     }
   }
 }

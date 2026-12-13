@@ -169,7 +169,7 @@ describe('missing mechanics & pasture gate removal', () => {
     assert.ok(said.some((s) => s.includes('Gameshow')));
 
     // Collect all 9 Truth Jewels:
-    g.menu = async () => 2; // Leave calendar
+    g.menu = async (_t: string, opts: string[]) => opts.length - 1; // Leave calendar
     await g.calendar_menu();
     g.mapname = 'town';
     g.px = 61;

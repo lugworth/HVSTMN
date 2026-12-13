@@ -40,7 +40,23 @@ export const FARM_PIECES = {
   'Mushroom Log': { tile: 'farm_mlog', glyph: '♠', color: '09', walk: false, price: 950, info: 'Grows Mushrooms, Morels, or Truffles every 3–4 days. Faster near trees and after rain.' },
   'Auto-Feeder': { tile: 'farm_feeder', glyph: '▣', color: '0B', walk: false, price: 1800, info: 'At dawn uses Chicken Feed and Fodder from your bag or Cabinet to fill empty troughs. One per farm.' },
   [CASK_RACK]: { tile: 'farm_cask', glyph: '◙', color: '08', walk: false, price: CASK_PRICE, info: 'One barrel: ferment fruit into wine, or age Small Cheese. Older goods sell for more.' },
+  'Shell Lantern': { tile: 'farm_shell_lamp', glyph: '†', color: '0C', walk: false, price: 160, info: 'Coastal DIY: a sea-glass lantern casting cool tidewater light after dusk.' },
+  'Driftwood Bench': { tile: 'farm_drift_bench', glyph: '╥', color: '0C', walk: false, price: 140, info: 'Coastal DIY: a salt-smoothed driftwood bench for resting by the fields.' },
+  'Seaglass Path': { tile: 'farm_glass_path', glyph: '·', color: '0C', walk: true, price: 35, info: 'Coastal DIY: walkable flagstones inlaid with tumbled sea glass.' },
+  'Harbor Signpost': { tile: 'farm_harbor_post', glyph: '⚑', color: '0C', walk: false, price: 110, info: 'Coastal DIY: a weathered mooring post from the old ferry crossing.' },
+  'Clay Wind-Chime': { tile: 'farm_clay_chime', glyph: '♪', color: '09', walk: false, price: 240, info: 'Sprouted musical curio: emits warm earthen pentatonic notes in the breeze.' },
+  'Copper Wind-Chime': { tile: 'farm_copper_chime', glyph: '♪', color: '0A', walk: false, price: 320, info: 'Sprouted musical curio: rings with bright copper harmonies synced to the season.' },
+  'Sea-Glass Wind-Chime': { tile: 'farm_glass_chime', glyph: '♪', color: '0C', walk: false, price: 380, info: 'Sprouted musical curio: shimmers with coastal sea-glass chords at dusk.' },
 } as const;
+
+/** Coastal DIY farm pieces unlocked via Lighthouse Point shoreline message bottles (task 76). */
+export const BOTTLE_SCHEMATICS = ['Shell Lantern', 'Driftwood Bench', 'Seaglass Path', 'Harbor Signpost'] as const;
+export type BottleSchematic = (typeof BOTTLE_SCHEMATICS)[number];
+export const BOTTLE_SCHEMATIC_SET: ReadonlySet<string> = new Set(BOTTLE_SCHEMATICS);
+
+/** Musical wind-chime placeables grown from buried shards (task 78). */
+export const WIND_CHIME_PIECES_LIST = ['Clay Wind-Chime', 'Copper Wind-Chime', 'Sea-Glass Wind-Chime'] as const;
+export const WIND_CHIME_PIECE_SET: ReadonlySet<string> = new Set(WIND_CHIME_PIECES_LIST);
 
 export const FARM_USE_TILES = [
   'orchard_tree',

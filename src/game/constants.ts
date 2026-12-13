@@ -741,7 +741,7 @@ export const ANIMALS: Record<string, any> = {
 export const COW_NAMES = ["Bessie", "Daisy", "Clover", "Buttercup", "Moo", "Mocha", "Dotty", "Penny"];
 export const SHEEP_NAMES = ["Fluffy", "Cotton", "Woolly", "Snowball", "Puff", "Lamby", "Cloud", "Tuft"];
 
-export const TOOLS = ["Sickle", "Hoe", "Hammer", "Axe", "Watering Can", "Fishing Rod"];
+export const TOOLS = ["Sickle", "Hoe", "Hammer", "Axe", "Watering Can", "Fishing Rod", "Bug Net"];
 export const UPGRADABLE = ["Sickle", "Hoe", "Hammer", "Axe", "Watering Can", "Fishing Rod"];
 export const LEVELS = ["Basic", "Copper", "Silver", "Gold", "Starsteel", "Fey", "Hallowed", "Heirloom"];
 export const LEVEL_COL = ["04", "09", "05", "0A", "0C", "0E", "07", "0B"];
@@ -776,6 +776,30 @@ export const OBJ_GLYPH: Record<string, any> = {
   ],
   "starrock": [
     "*",
+    "0A"
+  ],
+  "bottle": [
+    "◊",
+    "0C"
+  ],
+  "fossil": [
+    "*",
+    "09"
+  ],
+  "insect": [
+    "❖",
+    "0B"
+  ],
+  "chime_sprout": [
+    "♪",
+    "0C"
+  ],
+  "lost_item": [
+    "✉",
+    "0E"
+  ],
+  "dusk_forage": [
+    "✦",
     "0A"
   ],
   "stump": [
@@ -2581,11 +2605,11 @@ export const SPOUSE_POS: [number, number] = [11, 3];
 export const HOUSE_WAKE: [number, number] = [1, 2];
 
 export const LOGO = [
-  String.raw`  ____ _         _    ____  _____ `,
-  String.raw` / ___| |       / \  |  _ \| ____|`,
-  String.raw`| |  _| |      / _ \ | | | |  _|  `,
-  String.raw`| |_| | |___  / ___ \| |_| | |___ `,
-  String.raw` \____|_____|/_/   \_\____/|_____|`,
+  ' ◢████◣  ▀███▀     ◢███◣   ▀████◣   ▀██████',
+  '██▛══▀█   ██║     ██▛═▜██   ██▛═██   ██▛══▀',
+  '██║ ▄▄█   ██║     ███████   ██║ ██   ████❖ ',
+  '██▙═▜██   ██▙══█  ██▛═▜██   ██▙═██   ██▙══▄',
+  ' ◥████◤  ▄██████  ▀█▌ ▐█▀  ▄████◤   ▄██████',
 ];
 
 export function pkey(x: number, y: number): string {
@@ -3997,6 +4021,33 @@ export const EXHIBITS: { id: string; title: string; pieces: string[]; note: stri
   },
 ];
 
+/** Thematic museum wings added in next-tier mechanics (Tasks 57, 74, 75) — kept separate from EXHIBITS so original [ore, fish, relic] exhibits keep their strict invariant. */
+export const SPECIAL_EXHIBITS: { id: string; title: string; pieces: string[]; note: string; lead: string }[] = [
+  {
+    id: 'celestial',
+    title: 'Celestial Hall: Summer Skyfalls',
+    pieces: ['Starlight Shard', 'Comet Dust', 'Meteorite Ore'],
+    note: 'Starlight Shard, Comet Dust, and Meteorite Ore gathered from clear Summer meteor showers across Brackenford.',
+    lead: 'Watch the valley on clear Summer nights — falling stars drop fresh Star Rocks by dawn.',
+  },
+  {
+    id: 'insects',
+    title: 'Insects Wing: Seasons on the Wing',
+    pieces: ['Monarch Butterfly', 'Dusk Firefly', 'Maple Moth', 'Snow Beetle'],
+    note: 'Four seasonal valley insects netted from blossoms, lanterns, and winter pines.',
+    lead: 'Equip your Bug Net and approach perched insects slowly without riding your horse.',
+  },
+  {
+    id: 'fossils',
+    title: 'Valley Fossils: Ancient Brackenford',
+    pieces: ['Trilobite', 'Ammonite', 'Fern Imprint', 'Amber Beetle', 'Ancient Fang', 'River Nautilus', 'Wing Bone', 'Stone Egg'],
+    note: 'Eight prehistoric impressions unearthed from morning star-marks along the valley trails.',
+    lead: 'Watch for subtle star-marks (*) in soft valley earth each morning and hoe them up for appraisal.',
+  },
+];
+
+export const ALL_EXHIBITS = [...EXHIBITS, ...SPECIAL_EXHIBITS];
+
 /**
  * One recipe to start with: set aside three Cucumbers and dry their seeds into one bag (which sows
  * a 3x3 patch like a bought one). Three cucumbers ship for less than the bag costs at Hollis's, so it
@@ -4101,3 +4152,96 @@ TILES['farm_bee_ready'] = ['⌂', '0B', '00', false];
 TILES['farm_mlog_ready'] = ['♠', '0B', '00', false];
 TILES['town_lantern'] = ['†', '0A', '00', false];
 TILES['town_flowerbox'] = ['❀', '0E', '00', false];
+// Next-tier mechanics items, recipes & tiles (Tasks 57–85)
+// Task 57: Celestial star fragments
+ITEMS['Starlight Shard'] = [320, 0, 'relic'];
+ITEMS['Comet Dust'] = [280, 0, 'relic'];
+ITEMS['Meteorite Ore'] = [360, 0, 'ore'];
+// Task 58: Weekly porch gifts
+ITEMS['Bluejay Feather'] = [95, 0, 'forage'];
+ITEMS['Luna Moth Wing'] = [125, 0, 'forage'];
+ITEMS['Shiny Pebble'] = [85, 0, 'forage'];
+// Task 64 & 84: Farmhouse decor & coziness milestone rewards
+for (const decor of [
+  'Harvest Wallpaper',
+  'Copper Hearth Trim',
+  'Sunlit Kitchen Shelf',
+  'Winter Pine Trim',
+  'Woven Hearth Mat',
+  'Pressed-Flower Wall Frame',
+  'Brass Mantel Lantern',
+  'Heirloom Sunburst Quilt',
+]) {
+  ITEMS[decor] = [250, 0, 'special'];
+}
+// Task 65: Weekly Cooking Contest League trophy recipes
+ITEMS["Gideon's Reserve Chowder"] = [520, 55, 'dish'];
+RECIPES["Gideon's Reserve Chowder"] = [[['any:fish', 2], ['Small Milk', 1]], 'Pot', 55, 520];
+ITEMS['Golden Honey Tart'] = [490, 50, 'dish'];
+RECIPES['Golden Honey Tart'] = [[['Wild Honey', 1], ['Egg', 2]], 'Oven', 50, 490];
+ITEMS['Golden Valley Feast'] = [640, 65, 'dish'];
+RECIPES['Golden Valley Feast'] = [[['any:crop', 3], ['any:forage', 1]], 'Pot', 65, 640];
+ITEMS['Tidewater Bisque'] = [560, 55, 'dish'];
+RECIPES['Tidewater Bisque'] = [[['any:fish', 2], ['Herb Tea', 1]], 'Pot', 55, 560];
+// Task 66: Golden Milk (300G) and Golden Wool (600G) already exist in ITEMS and Cheese/Yarn Makers.
+// Task 68: Deep-Delve exclusive mineral
+ITEMS['Starheart Crystal'] = [980, 0, 'ore'];
+// Task 74: Seasonal insects
+for (const [name, price] of [
+  ['Monarch Butterfly', 85],
+  ['Meadow Ladybug', 65],
+  ['Pond Damselfly', 95],
+  ['Amber Cicada', 110],
+  ['Dusk Firefly', 130],
+  ['Emerald Beetle', 145],
+  ['Hearth Cricket', 90],
+  ['Maple Moth', 125],
+  ['Acorn Weevil', 105],
+  ['Snow Beetle', 135],
+  ['Frost Moth', 155],
+  ['Pine Mantis', 165],
+] as const) {
+  ITEMS[name] = [price, 0, 'forage'];
+}
+// Task 75: Buried fossils & appraised species
+ITEMS['Unidentified Fossil'] = [65, 0, 'relic'];
+for (const [name, price] of [
+  ['Trilobite', 210],
+  ['Ammonite', 230],
+  ['Fern Imprint', 185],
+  ['Amber Beetle', 260],
+  ['Ancient Fang', 245],
+  ['River Nautilus', 225],
+  ['Wing Bone', 255],
+  ['Stone Egg', 290],
+] as const) {
+  ITEMS[name] = [price, 0, 'relic'];
+}
+// Task 77: Sunday Root Market
+ITEMS['Golden Turnip Bundle'] = [100, 12, 'crop'];
+ITEMS['Spoiled Turnips'] = [5, 0, 'forage'];
+// Task 78: Wind-chime shards
+ITEMS['Clay Chime Shard'] = [120, 0, 'relic'];
+ITEMS['Copper Chime Shard'] = [175, 0, 'relic'];
+// Task 81: Lost-and-found neighbor items
+for (const lost of [
+  "Rowan's Brass Caliper",
+  "Odessa's Pocket Sketchbook",
+  "Rosalind's Recipe Tin",
+  "Nico's Brass Compass",
+  "Silas's Reading Spectacles",
+]) {
+  ITEMS[lost] = [0, 0, 'special'];
+}
+// Task 83: Mystery Islet coastal items
+if (!ITEMS['Seaweed']) ITEMS['Seaweed'] = [60, 10, 'forage'];
+if (!ITEMS['Clam']) ITEMS['Clam'] = [85, 10, 'forage'];
+if (!ITEMS['Coral']) ITEMS['Coral'] = [140, 0, 'forage'];
+// Task 67, 83, 85: Valley Legacy Landmarks, Mystery Islet Ferry, and Guest Cottage tiles
+TILES['legacy_gazebo'] = ['⌂', '0A', '00', false];
+TILES['legacy_boathouse'] = ['⌂', '0C', '00', false];
+TILES['legacy_observatory'] = ['☾', '0D', '00', false];
+TILES['ferry_boat'] = ['≈', '0C', '00', false];
+TILES['guest_cottage'] = ['⌂', '0E', '00', false];
+TILES['dusk_firefly'] = ['✦', '0A', '00', true];
+

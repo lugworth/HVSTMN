@@ -1,0 +1,150 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private profile record for a Google-authenticated GLADE player.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the owner."
+        },
+        "displayName": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "Display name from Google account."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 254,
+          "description": "Google account email address (owner-only PII)."
+        },
+        "photoURL": {
+          "type": "string",
+          "maxLength": 500,
+          "description": "Optional Google avatar URL."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the profile was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the profile was last updated."
+        }
+      },
+      "required": ["uid", "displayName", "email", "photoURL", "createdAt", "updatedAt"]
+    },
+    "CloudSaveSlot": {
+      "title": "CloudSaveSlot",
+      "description": "A single cloud-synced GLADE farm save slot (auto, slot1, or slot2) stored as native Firestore fields.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Owner Firebase Auth UID."
+        },
+        "slotId": {
+          "type": "string",
+          "enum": ["auto", "slot1", "slot2"],
+          "minLength": 4,
+          "maxLength": 16,
+          "pattern": "^(auto|slot1|slot2)$",
+          "description": "Save slot identifier matching the document ID."
+        },
+        "version": {
+          "type": "integer",
+          "description": "GLADE save schema version."
+        },
+        "farmer": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "Player character name."
+        },
+        "farm": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "Farm name."
+        },
+        "year": {
+          "type": "integer",
+          "description": "In-game year (1..9999)."
+        },
+        "season": {
+          "type": "integer",
+          "description": "In-game season index (0..3)."
+        },
+        "day": {
+          "type": "integer",
+          "description": "In-game day of season (1..30)."
+        },
+        "gold": {
+          "type": "integer",
+          "description": "Player gold balance."
+        },
+        "mapname": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Current map identifier."
+        },
+        "savedAt": {
+          "type": "integer",
+          "description": "Client epoch milliseconds when the save snapshot was captured."
+        },
+        "payload": {
+          "type": "object",
+          "description": "Full sanitized GLADE save snapshot stored as native Firestore Maps and Lists."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the cloud save slot was first created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the cloud save slot was last updated."
+        }
+      },
+      "required": [
+        "uid",
+        "slotId",
+        "version",
+        "farmer",
+        "farm",
+        "year",
+        "season",
+        "day",
+        "gold",
+        "mapname",
+        "savedAt",
+        "payload",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Owner-private user profile document for Google-authenticated GLADE players."
+    },
+    "/users/{userId}/saves/{slotId}": {
+      "schema": { "$ref": "#/entities/CloudSaveSlot" },
+      "description": "Owner-private cloud save slots (auto, slot1, slot2) belonging to a user."
+    }
+  }
+}

@@ -2,8 +2,9 @@ import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { contourPattern } from './contour';
 import { FARM_SYMBOLS, FARM_SYMBOL_FALLBACK } from './farm-symbols';
+import { readFileSync } from 'node:fs';
 import { Screen, RenderCtx } from './screen';
-import { grey, windowLit, blueNoise, toneFor, shakeOffset, TIER_COLOURS, edgeGlyph, resetTrail, computeFrame, drawFrame, frameSignature, frameDirtyRect, skyFor, mix, inAnyBox, hexToRgb, hash, lightning, toIsotope, isotopeRamps, rgbToHex, neon, hsv, lightReach, cropFamily, themeFor, THEMES, type OutCell } from './enhanced';
+import { grey, windowLit, blueNoise, toneFor, shakeOffset, TIER_COLOURS, edgeGlyph, resetTrail, computeFrame, drawFrame, frameSignature, frameDirtyRect, skyFor, mix, inAnyBox, hexToRgb, hash, lightning, toIsotope, STRICT_ISOTOPE_HEXES, FARM_CHROME, HUD_PANEL_BG, rgbToHex, neon, hsv, lightReach, cropFamily, themeFor, THEMES, type OutCell } from './enhanced';
 
 const lum = (hex: string) => {
   const [r, g, b] = hexToRgb(hex);
@@ -97,9 +98,13 @@ describe('computeFrame', () => {
     assert.deepEqual(frameDirtyRect(null, a), { x0: 0, y0: 0, x1: 5, y1: 5 });
   });
 
-  test('tagged grass gets a coloured ground instead of black', () => {
-    const out = computeFrame(scene(), 0);
-    assert.notEqual(out[5][5].bg, '#000000');
+  test('tagged grass gets strict Isotope obsidian ground in spring and frosted slate in winter', () => {
+    const allowed = new Set(STRICT_ISOTOPE_HEXES);
+    const spring = computeFrame(scene({ season: 0 }), 0)[5][5];
+    const winter = computeFrame(scene({ season: 3 }), 0)[5][5];
+    assert.equal(spring.bg, '#000000');
+    assert.ok(allowed.has(spring.fg), spring.fg);
+    assert.equal(winter.bg, '#404040');
   });
 
   test('entities render as single creature tokens', () => {
@@ -181,8 +186,8 @@ describe('computeFrame', () => {
   });
 
   test('night darkens terrain and the player lantern lights nearby cells', () => {
-    const day = computeFrame(scene(), 0);
-    const s = scene({ minutes: 22 * 60 });
+    const day = computeFrame(scene({ season: 3 }), 0);
+    const s = scene({ season: 3, minutes: 22 * 60 });
     s.put(25, 10, '@', '07', '00', true);
     s.tag(25, 10, { t: 'grass', wx: 25, wy: 10, ent: 'player' });
     const night = computeFrame(s, 0);
@@ -196,7 +201,7 @@ describe('computeFrame', () => {
     s.tag(8, 3, { t: 'wall', wx: 8, wy: 3, k: 'deco', dch: '=', dfg: '0C' });
     const o = computeFrame(s, 0)[3][8];
     assert.equal(o.ch, '▦');
-    assert.equal(o.glow, toIsotope('#ffb040'));
+    assert.equal(o.glow, '#ff9900');
   });
 
   test('rain draws streaks over open ground and they move over time', () => {
@@ -256,21 +261,21 @@ describe('computeFrame', () => {
   });
 
   test('ground right below a building is shaded', () => {
-    const s = scene();
+    const s = scene({ season: 3 });
     s.put(10, 5, '#', '02', '01');
     s.tag(10, 5, { t: 'wall', wx: 10, wy: 5 });
     const shaded = computeFrame(s, 0)[6][10].bg;
-    const open = computeFrame(scene(), 0)[6][10].bg;
+    const open = computeFrame(scene({ season: 3 }), 0)[6][10].bg;
     assert.ok(lum(shaded) < lum(open));
   });
 
   test('cloud shadows appear on sunny days only, and drift', () => {
-    const bgs = (s: Screen, t: number) => computeFrame(s, t).slice(1, 20).map((r) => r.slice(0, 50).map((o) => o.bg).join()).join();
+    const sig = (s: Screen, t: number) => computeFrame(s, t).slice(1, 20).map((r) => r.slice(0, 50).map((o) => o.fg + o.bg).join()).join();
     const sunny = scene();
-    assert.notEqual(bgs(sunny, 0), bgs(sunny, 40), 'clouds move over time');
+    assert.notEqual(sig(sunny, 0), sig(sunny, 40), 'clouds move over time');
     const rainy = scene({ weather: 'Rain' });
     const indoor = scene({ indoor: true });
-    assert.equal(bgs(indoor, 0), bgs(indoor, 40));
+    assert.equal(sig(indoor, 0), sig(indoor, 40));
     assert.ok(rainy);
   });
 
@@ -320,22 +325,22 @@ describe('computeFrame', () => {
     assert.ok(flashes > 0 && flashes < 2800 * 0.1);
   });
 
-  test('dialog boxes cast a drop shadow and get a raised panel', () => {
-    const s = scene();
+  test('dialog boxes cast a drop shadow and get an ornate obsidian panel', () => {
+    const s = scene({ season: 3 });
     s.box(5, 3, 12, 5);
     const out = computeFrame(s, 0);
-    const plain = computeFrame(scene(), 0);
-    assert.equal(out[4][8].bg, toIsotope('#0e0e16'));
+    const plain = computeFrame(scene({ season: 3 }), 0);
+    assert.equal(out[4][8].bg, HUD_PANEL_BG);
     assert.ok(lum(out[8][10].bg) < lum(plain[8][10].bg), 'shadow under the box');
   });
 
-  test('title screen gets a night sky, stars and a gradient logo', () => {
+  test('title screen gets a strict Isotope night sky, stars and a jewel-banded logo', () => {
     const s = new Screen(100, 30);
     s.scene = 'title';
     s.put(10, 2, 'GLADE', '0A', '00', true);
     for (let i = 0; i < 5; i++) s.tag(10 + i, 2, { t: 'ui', k: 'logo' });
     const out = computeFrame(s, 0);
-    assert.notEqual(out[10][50].bg, '#000000');
+    assert.equal(out[10][50].bg, '#000000');
     assert.ok(out.flat().some((o) => o.ch === '·' || o.ch === '✦'));
     assert.notEqual(out[2][10].fg, out[2][14].fg);
   });
@@ -348,8 +353,8 @@ describe('computeFrame', () => {
     assert.ok(edge.some((o) => o.ch === '▌'), 'soil next to grass takes a shape-matched half block in the grass colour');
   });
 
-  test('every output colour comes from the Isotope ramps', () => {
-    const allowed = new Set(isotopeRamps().map((c) => rgbToHex(c)));
+  test('every output colour comes strictly from the 16 Base16 Isotope Dark colours', () => {
+    const allowed = new Set(STRICT_ISOTOPE_HEXES);
     for (const s of [scene(), scene({ minutes: 22 * 60 }), scene({ season: 2, weather: 'Rain' }), scene({ season: 3, weather: 'Snow' })]) {
       for (const o of computeFrame(s, 1).flat()) {
         assert.ok(allowed.has(o.fg) && allowed.has(o.bg), `${o.fg} / ${o.bg}`);
@@ -480,16 +485,16 @@ describe('computeFrame', () => {
 
   test('monochrome world: plain terrain is pure grey', () => {
     const isGrey = (h: string) => { const [r, g, b] = hexToRgb(h); return r === g && g === b; };
-    for (const s of [scene(), scene({ season: 2 }), scene({ minutes: 13 * 60, weather: 'Rain' })]) {
+    for (const s of [scene({ palette: 'mono' }), scene({ palette: 'mono', season: 2 }), scene({ palette: 'mono', minutes: 13 * 60, weather: 'Rain' })]) {
       for (const o of computeFrame(s, 0).slice(1, 20).flatMap((r) => r.slice(0, 50))) {
         if (!o.accent) assert.ok(isGrey(o.fg) && isGrey(o.bg), `${o.ch} ${o.fg}/${o.bg}`);
       }
     }
   });
 
-  test('the grey world leans sepia at golden hour and moonlit blue at night, lamplight stays warm', () => {
+  test('the grey world leans warm at golden hour and moonlit blue at night, lamplight stays warm', () => {
     const lean = (over: Partial<RenderCtx>, pick = (o: { bg: string }) => o) => {
-      const cells = computeFrame(scene(over), 0).slice(2, 18).flatMap((r) => r.slice(2, 48)).filter((o) => !o.accent).map(pick);
+      const cells = computeFrame(scene({ palette: 'mono', ...over }), 0).slice(2, 18).flatMap((r) => r.slice(2, 48)).filter((o) => !o.accent).map(pick);
       let warm = 0;
       let cool = 0;
       for (const o of cells) {
@@ -506,7 +511,7 @@ describe('computeFrame', () => {
     assert.ok(lean({ minutes: 17.6 * 60 }).warm > 0.6, 'golden hour');
     assert.ok(lean({ minutes: 23 * 60 }).cool > 0.6, 'night');
     // the player's lantern keeps a warm pool in the blue night
-    const s = scene({ minutes: 23 * 60 });
+    const s = scene({ palette: 'mono', minutes: 23 * 60 });
     s.put(25, 10, '@', '0F', '00', true);
     s.tag(25, 10, { t: 'grass', wx: 25, wy: 10, ent: 'player' });
     const near = computeFrame(s, 0)[10].slice(22, 29).filter((o) => !o.accent);
@@ -676,7 +681,9 @@ describe('computeFrame', () => {
   });
 
   test('meadow shading comes in soft patches rather than per-cell speckle', () => {
-    const out = computeFrame(scene({ weather: 'Rain' }), 0);
+    const iso = computeFrame(scene({ weather: 'Rain' }), 0);
+    assert.ok(iso.slice(2, 19).every((r) => r.slice(0, 40).every((o) => o.bg === '#000000')), 'strict Isotope meadow bg is uniform obsidian');
+    const out = computeFrame(scene({ palette: 'mono', weather: 'Sunny' }), 0);
     let near = 0;
     let far = 0;
     for (let y = 2; y < 19; y++) {
@@ -688,11 +695,11 @@ describe('computeFrame', () => {
     assert.ok(near < far * 0.7, `neighbours mostly match (${near} vs ${far})`);
   });
 
-  test('a map narrower than its window fades into the margin instead of a black frame', () => {
+  test('a map narrower than its window fades into the margin instead of a hard cut, and rooms wear an ornate cartouche', () => {
     const narrow = (over: Partial<RenderCtx> = {}) => {
       const s = new Screen(80, 24);
-      s.ctx = { mapName: 'farm', indoor: false, minutes: 12 * 60, season: 0, weather: 'Sunny', zoom: 1, view: { x: 15, y: 1, w: 20, h: 19 }, divX: 50, divY: 20, icons: [], ...over };
-      for (let y = 1; y < 20; y++) {
+      s.ctx = { mapName: 'farm', indoor: false, minutes: 12 * 60, season: 3, weather: 'Sunny', zoom: 1, view: { x: 15, y: 2, w: 20, h: 17 }, divX: 50, divY: 20, icons: [], ...over };
+      for (let y = 2; y < 19; y++) {
         for (let x = 15; x < 35; x++) {
           const tree = x < 17 || x > 32;
           s.put(x, y, tree ? 'T' : ' ', '0B', '00', tree);
@@ -704,13 +711,16 @@ describe('computeFrame', () => {
     const out = computeFrame(narrow(), 0);
     const near = out[10][14];
     const far = out[10][3];
-    assert.ok(!near.ui && lum(near.bg) > 0, 'the margin next to the map is not black');
-    assert.ok(lum(near.bg) <= lum(out[10][15].bg), 'and no brighter than the map edge');
-    assert.ok(lum(far.bg) < lum(near.bg) || far.bg === '#000000', 'it fades with distance');
-    assert.ok(out[10].slice(10, 15).some((o) => TREE_GLYPHS.has(o.ch)), 'the treeline carries on');
-    assert.ok(out[10][36].bg !== '#000000', 'on both sides');
-    const indoor = computeFrame(narrow({ indoor: true }), 0);
+    assert.ok(!near.ui, 'margin cells are world scenery, not UI');
+    assert.ok(out[10].slice(10, 15).some((o) => TREE_GLYPHS.has(o.ch)), 'the treeline carries on into the margin');
+    assert.ok(out[10].slice(35, 40).some((o) => TREE_GLYPHS.has(o.ch)), 'on both sides');
+    assert.equal(far.bg, '#000000', 'far margin fades to obsidian');
+    const indoor = computeFrame(narrow({ indoor: true, mapName: 'house' }), 0);
     assert.equal(indoor[10][14].bg, '#000000', 'rooms stay framed by black');
+    assert.equal(indoor[1][13].ch, '╭', 'indoor room diorama wears ornate top-left jewel corner');
+    assert.equal(indoor[1][36].ch, '╮', 'indoor room diorama wears ornate top-right jewel corner');
+    assert.ok(indoor[1].slice(14, 36).some((o) => o.ch === '❖' && o.fg === FARM_CHROME.post), 'top cartouche rail carries cyan jewel clasp');
+    assert.ok(indoor.slice(2, 19).some((r) => r[13].ch === '◈' && r[36].ch === '◈'), 'side pillars carry mid-height jewel clasps');
     const d = narrow();
     d.box(0, 6, 12, 6, '03', '00', 'Hi');
     assert.ok(computeFrame(d, 0)[8][4].ui, 'a dialog over the margin stays a dialog');
@@ -889,13 +899,14 @@ describe('computeFrame', () => {
       for (let y = 1; y < 20; y++) for (let x = 0; x < 30; x++) if ((x + 2 * y) % 3) { s.put(x, y, 'T', '0B', '00', true); s.tag(x, y, { t: 'tree', wx: x, wy: y }); }
       return computeFrame(s, 0);
     };
+    const cellLum = (o: { bg: string; fg: string; ch: string }) => lum(o.bg) + (o.ch === ' ' ? 0 : lum(o.fg) * 0.45);
     const under: [number, number][] = [];
     for (let y = 3; y < 18; y++) for (let x = 3; x < 27; x++) if ((x + 2 * y) % 3 === 0) under.push([x, y]);
     const compare = (weather: string) => {
       const [woods, farm] = [grove('woods', weather), grove('farm', weather)];
-      const darker = under.filter(([x, y]) => lum(woods[y][x].bg) < lum(farm[y][x].bg)).length;
-      const lit = under.filter(([x, y]) => lum(woods[y][x].bg) > lum(farm[y][x].bg)).length;
-      const clearing = woods.slice(2, 18).every((r, y) => r.slice(36, 48).every((o, x) => o.bg === farm[y + 2][x + 36].bg));
+      const darker = under.filter(([x, y]) => cellLum(woods[y][x]) < cellLum(farm[y][x])).length;
+      const lit = under.filter(([x, y]) => cellLum(woods[y][x]) > cellLum(farm[y][x])).length;
+      const clearing = woods.slice(2, 18).every((r, y) => r.slice(36, 48).every((o, x) => o.bg === farm[y + 2][x + 36].bg && o.fg === farm[y + 2][x + 36].fg));
       return { darker, lit, clearing };
     };
     const sun = compare('Sunny');
@@ -1217,20 +1228,20 @@ describe('Contour metadata with incremental repainting', () => {
 });
 
 describe('7 graphical upgrades', () => {
-  test('1. Palette modes: Contour Mono, Seasonal Duotone, and Full Isotope stay within Isotope ramps', () => {
-    const allowed = new Set(isotopeRamps().map((c) => rgbToHex(c)));
+  test('1. Palette modes: Contour Mono, Seasonal Duotone, and Full Isotope stay strictly within the 16 Base16 Isotope Dark colours', () => {
+    const allowed = new Set(STRICT_ISOTOPE_HEXES);
     const isGrey = (h: string) => { const [r, g, b] = hexToRgb(h); return r === g && g === b; };
-    const mono = computeFrame(scene({ palette: 'mono', season: 0 }), 0)[10][10];
-    const duoSpring = computeFrame(scene({ palette: 'duotone', season: 0 }), 0)[10][10];
-    const duoFall = computeFrame(scene({ palette: 'duotone', season: 2 }), 0)[10][10];
-    const iso = computeFrame(scene({ palette: 'isotope', season: 1 }), 0)[10][10];
-    assert.ok(isGrey(mono.bg), 'mono stays grey');
-    assert.ok(!isGrey(duoSpring.bg), 'duotone tints spring grass');
-    assert.notEqual(duoSpring.bg, duoFall.bg, 'seasonal duotone shifts between spring and autumn');
-    const [, gIso, bIso] = hexToRgb(iso.bg);
-    assert.ok(gIso > bIso, 'full isotope restores rich green meadow ground');
-    for (const o of [mono, duoSpring, duoFall, iso]) {
-      assert.ok(allowed.has(o.fg) && allowed.has(o.bg), `${o.fg} / ${o.bg}`);
+    const monoFrame = computeFrame(scene({ palette: 'mono', season: 0 }), 0);
+    const duoSpringFrame = computeFrame(scene({ palette: 'duotone', season: 0 }), 0);
+    const duoFallFrame = computeFrame(scene({ palette: 'duotone', season: 2 }), 0);
+    const isoFrame = computeFrame(scene({ palette: 'isotope', season: 1 }), 0);
+    assert.ok(isGrey(monoFrame[10][10].bg), 'mono stays grey');
+    assert.ok(!isGrey(duoSpringFrame[10][10].bg), 'duotone tints spring grass');
+    assert.notEqual(duoSpringFrame[10][10].bg, duoFallFrame[10][10].bg, 'seasonal duotone shifts between spring and autumn');
+    const emeraldCell = isoFrame.slice(1, 20).flatMap((r) => r.slice(0, 50)).find((o) => o.ch !== ' ' && o.fg === '#33ff00');
+    assert.ok(emeraldCell, 'full isotope renders emerald green meadow flora on obsidian');
+    for (const f of [monoFrame, duoSpringFrame, duoFallFrame, isoFrame]) {
+      for (const o of f.flat()) assert.ok(allowed.has(o.fg) && allowed.has(o.bg), `${o.fg} / ${o.bg}`);
     }
   });
 
@@ -1350,8 +1361,9 @@ describe('7 graphical upgrades', () => {
     assert.ok(lum(night[5][8].bg) > lum(night[13][20].bg), 'nighttime hearth warms nearby floor while far corner dims');
   });
 
-  test('7. Minimap cells, TV scanline boxes, vector box borders, and lantern-iris map wipe', () => {
+  test('7. Minimap cells, TV scanline boxes, ornate box finials, vector box borders, and lantern-iris map wipe', () => {
     const s = scene({
+      season: 3,
       wipe: { age: 0.05, duration: 0.22, focus: [25, 10] },
     });
     s.put(6, 4, '@', '0D', '00', true);
@@ -1369,6 +1381,9 @@ describe('7 graphical upgrades', () => {
     assert.equal(wiped[10][25].bg, unwiped[10][25].bg, 'iris focus stays bright');
     // TV box interior rows alternate scanline background slightly
     assert.notEqual(wiped[14][15].bg, wiped[15][15].bg, 'TV broadcast box has subtle CRT scanlines');
+    // Ornate gameplay box finials ('◈' flanking title, '❖' centered on bottom rail)
+    assert.ok(wiped[12].slice(10, 34).some((o) => o.ch === '◈'), 'ornate ◈ finials flank gameplay box title');
+    assert.equal(wiped[17][10 + 12].ch, '❖', 'ornate ❖ clasp centered on bottom rail of wide gameplay box');
 
     // Verify drawFrame strokes vector box lines without throwing
     let strokes = 0;
@@ -1436,8 +1451,8 @@ describe('late-season blending, hot-spring steam, hearth embers and CRT scanline
     assert.ok(embers > 0);
   });
 
-  test('steam, embers and late-season colours stay within the Isotope ramps', () => {
-    const allowed = new Set(isotopeRamps().map((c) => rgbToHex(c)));
+  test('steam, embers and late-season colours stay strictly within the 16 Base16 Isotope Dark colours', () => {
+    const allowed = new Set(STRICT_ISOTOPE_HEXES);
     const hearth = scene({ season: 3, day: 29 });
     for (let x = 10; x < 30; x++) { hearth.put(x, 14, '^', '08', '01'); hearth.tag(x, 14, { t: 'fireplace', wx: x, wy: 14 }); }
     for (const s of [spring({ day: 30 }), hearth, scene({ season: 2, day: 28 })]) {
@@ -1580,8 +1595,8 @@ describe('visual polish pass', () => {
     }
   });
 
-  test('title screen smooths hills with half-row ridge caps inside Isotope ramps', () => {
-    const allowed = new Set(isotopeRamps().map((c) => rgbToHex(c)));
+  test('title screen smooths hills with half-row ridge caps strictly inside the 16 Base16 Isotope Dark colours', () => {
+    const allowed = new Set(STRICT_ISOTOPE_HEXES);
     const s = new Screen(100, 30);
     s.scene = 'title';
     const out = computeFrame(s, 0);
@@ -1629,24 +1644,25 @@ describe('visual polish pass', () => {
 });
 
 describe('seasonal Isotope palettes and pure full-size ASCII rendering', () => {
-  test('all four seasons produce distinct Isotope shades for grass, path, water, cliffs, and trees', () => {
-    const allowed = new Set(isotopeRamps().map((c) => rgbToHex(c)));
+  test('all four seasons produce distinct strict-16 Base16 Isotope Dark signatures for grass, path, water, cliffs, and trees', () => {
+    const allowed = new Set(STRICT_ISOTOPE_HEXES);
     const build = (season: number) => {
       const s = scene({ palette: 'isotope', season, reducedMotion: true });
       for (let x = 2; x < 10; x++) { s.put(x, 3, 'T', '0B', '00', true); s.tag(x, 3, { t: 'tree', wx: x, wy: 3 }); }
       for (let x = 2; x < 10; x++) { s.put(x, 6, '.', '04', '00'); s.tag(x, 6, { t: 'path', wx: x, wy: 6 }); }
-      for (let x = 2; x < 10; x++) { s.put(x, 9, '~', '0D', '00'); s.tag(x, 9, { t: 'water', wx: x, wy: 9 }); }
-      for (let x = 2; x < 10; x++) { s.put(x, 12, '^', '03', '00'); s.tag(x, 12, { t: 'cliff', wx: x, wy: 12 }); }
+      for (let x = 2; x < 15; x++) for (let y = 8; y < 12; y++) { s.put(x, y, '~', '0D', '00'); s.tag(x, y, { t: 'water', wx: x, wy: y }); }
+      for (let x = 2; x < 10; x++) { s.put(x, 14, '^', '03', '00'); s.tag(x, 14, { t: 'cliff', wx: x, wy: 14 }); }
       return computeFrame(s, 0);
     };
     const frames = [0, 1, 2, 3].map(build);
     for (const f of frames) {
       for (const o of f.flat()) assert.ok(allowed.has(o.fg) && allowed.has(o.bg), `${o.fg} / ${o.bg}`);
     }
-    assert.equal(new Set(frames.map((f) => f[16][25].bg)).size, 4, 'four distinct seasonal meadow shades');
-    assert.equal(new Set(frames.map((f) => f[6][5].bg)).size, 4, 'four distinct seasonal path shades');
-    assert.equal(new Set(frames.map((f) => f[9][5].bg)).size, 4, 'four distinct seasonal water shades');
-    assert.equal(new Set(frames.map((f) => f[12][5].fg)).size, 4, 'four distinct seasonal cliff shades');
+    const meadowSig = frames.map((f) => f.slice(15, 19).flatMap((r) => r.slice(15, 45)).map((o) => `${o.ch}:${o.fg}:${o.bg}`).join('|'));
+    assert.equal(new Set(meadowSig).size, 4, 'four distinct seasonal meadow signatures');
+    const waterSig = frames.map((f) => f[10].slice(4, 13).map((o) => o.fg).join('|'));
+    assert.equal(new Set(waterSig).size, 4, 'four distinct seasonal water ripple shades');
+    assert.equal(new Set(frames.map((f) => f[14][5].fg)).size, 4, 'four distinct seasonal cliff shades');
   });
 
   test('seasonal tree and landscape glyphs shift across Spring, Summer, Fall, and Winter', () => {
@@ -1757,13 +1773,36 @@ describe('terrain reads by value in black and white', () => {
     objs.forEach(([k], i) => assert.ok(lum(f[10][6 + i].fg) > ground + 50, `${k} ${f[10][6 + i].fg} vs ground texture ${ground}`));
   });
 
-  test('the full-colour palette keeps its own terrain colours', () => {
+  test('the full-colour strict Isotope palette keeps royal-indigo water and obsidian/emerald meadow distinct from mono', () => {
     const f = computeFrame(terrain({ palette: 'isotope' }), 0);
-    const [r, g, b] = hexToRgb(f[10][31].bg);
-    assert.ok(b > r * 2 && b > g, `water stays blue (${f[10][31].bg})`);
-    // and its grounds are not regraded: the meadow is green, not the mono palette's grey
-    const [mr, mg] = hexToRgb(f[10][GRASS + 3].bg);
-    assert.ok(mg > mr, `meadow stays green (${f[10][GRASS + 3].bg})`);
+    const waterBgs = f.slice(6, 15).flatMap((r) => r.slice(28, 36)).map((o) => o.bg);
+    assert.ok(waterBgs.includes('#3300ff'), 'water shallows/mid use strict royal indigo #3300ff');
+    // and its grounds are not regraded to mono's #404040 grey: meadow sits on pure #000000 obsidian with green flora/contours
+    assert.equal(f[10][GRASS + 3].bg, '#000000', 'strict Isotope meadow sits on pure obsidian #000000');
+    const meadowFgs = f.slice(6, 15).flatMap((r) => r.slice(GRASS, GRASS + 8)).filter((o) => o.ch !== ' ').map((o) => o.fg);
+    assert.ok(meadowFgs.includes('#33ff00'), 'strict Isotope meadow carries pure emerald #33ff00 marks');
+  });
+
+  test('globals.css and all OutCell colour fields obey the strict 16-colour Base16 Isotope Dark invariant', () => {
+    const allowed = new Set(STRICT_ISOTOPE_HEXES);
+    const css = readFileSync(new URL('../../app/globals.css', import.meta.url), 'utf8');
+    const cssHexes = [...css.matchAll(/#[0-9a-fA-F]{6}\b/g)].map((m) => m[0].toLowerCase());
+    assert.ok(cssHexes.length >= 16);
+    for (const h of cssHexes) assert.ok(allowed.has(h), `off-palette hex in globals.css: ${h}`);
+
+    for (const palette of ['isotope', 'duotone', 'mono'] as const) {
+      const s = scene({ palette, season: 2, minutes: 22 * 60, weather: 'Rain', toolTier: 4 });
+      s.put(20, 10, '@', '07', '00', true);
+      s.tag(20, 10, { t: 'grass', wx: 20, wy: 10, ent: 'player', face: [1, 0], riding: true });
+      s.put(21, 10, '=', '09', '00');
+      s.tag(21, 10, { t: 'field', wx: 21, wy: 10, k: 'soil:wet', hl: true, companion: true });
+      s.box(4, 4, 24, 6, '0D', '00', 'Almanac', '0C', { kind: 'hud', accent: '0C' });
+      for (const o of computeFrame(s, 0.5).flat()) {
+        for (const h of [o.fg, o.bg, o.glow, o.token, o.rim, o.foamCol, o.plotCol, o.aoeCol, o.detail?.fg, o.subBar?.col, o.subBar?.track]) {
+          if (h) assert.ok(allowed.has(h), `off-palette ${h} in ${palette} mode`);
+        }
+      }
+    }
   });
 
   test('snow lies pale over meadow and field alike', () => {
