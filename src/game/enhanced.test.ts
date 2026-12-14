@@ -2216,4 +2216,75 @@ describe('soft look: smooth light, washed colour', () => {
     assert.ok(dirty.y0 <= 0 && dirty.x0 <= 0 && dirty.x1 >= 30, 'a wider pool repaints its whole footprint');
     assert.notEqual(frameSignature(before), frameSignature(frame));
   });
+
+  test('the shore laps as one translucent white line, not a ring of solid colour bands', () => {
+    const lake = () => {
+      const s = scene();
+      for (let y = 6; y < 12; y++) for (let x = 15; x < 30; x++) { s.put(x, y, '~', '0D', '00'); s.tag(x, y, { t: 'water', wx: x, wy: y }); }
+      return s;
+    };
+    const shoreAt = (f: OutCell[][]) => f.flat().filter((o) => o.foam && o.bg === '#3300ff');
+    const soft = [0, 0.4, 0.9, 1.7].flatMap((t) => shoreAt(computeFrame(lake(), t)));
+    assert.ok(soft.length > 0, 'the shore still has foam');
+    assert.ok(soft.every((o) => o.foamCol === '#ffffff'), 'one colour: no cyan or blue bands');
+    assert.ok(soft.every((o) => o.foamA! > 0.1 && o.foamA! < 0.6), 'drawn translucent, never a solid outline');
+    assert.ok(new Set(soft.map((o) => o.foamA)).size > 2, 'its strength follows the lap');
+    // the strict looks keep their solid stepped foam
+    const monoLake = lake();
+    monoLake.ctx = { ...monoLake.ctx!, palette: 'mono' };
+    const mono = computeFrame(monoLake, 0).flat().filter((o) => o.foam);
+    assert.ok(mono.length > 0 && mono.every((o) => o.foamA === undefined), 'mono foam stays solid');
+    const hc = computeFrame(Object.assign(lake(), { highContrast: true }), 0).flat().filter((o) => o.foam);
+    assert.ok(hc.every((o) => o.foamA === undefined), 'high contrast foam stays solid');
+  });
+
+  test('water running off the map edge keeps its wash in the margin and thins out', () => {
+    const edge = (palette?: 'mono') => {
+      const s = new Screen(80, 24);
+      s.ctx = {
+        mapName: 'town', indoor: false, minutes: 12 * 60, season: 0, weather: 'Sunny', zoom: 1,
+        view: { x: 12, y: 3, w: 30, h: 14 }, divX: 50, divY: 20, icons: [], ...(palette ? { palette } : {}),
+      };
+      for (let y = 3; y < 17; y++) for (let x = 12; x < 42; x++) {
+        const wet = y >= 9 && y <= 10;
+        s.put(x, y, wet ? '~' : ' ', wet ? '0D' : '0B', '00');
+        s.tag(x, y, { t: wet ? 'water' : 'grass', wx: x, wy: y });
+      }
+      return s;
+    };
+    const out = computeFrame(edge(), 0);
+    // the margin borrows from a jittered neighbour row, so compare against the river's thickest edge cell
+    const riverMax = Math.max(...[8, 9, 10, 11].flatMap((y) => [12, 13].map((x) => (out[y][x].bg === '#3300ff' ? out[y][x].wash ?? 1 : 0))));
+    const band = (x0: number, x1: number) => [9, 10].flatMap((y) => out[y].slice(x0, x1)).filter((o) => o.bg === '#3300ff');
+    const margin = band(0, 12);
+    assert.ok(margin.length > 0, 'the river carries on past the edge');
+    assert.ok(margin.every((o) => o.wash !== undefined && o.wash < riverMax), 'never solid blue, never thicker than the river itself');
+    const mean = (cells: OutCell[]) => cells.reduce((a, o) => a + (o.wash ?? 0), 0) / Math.max(1, cells.length);
+    assert.ok(mean(band(10, 12)) > mean(band(0, 10)), 'it thins with distance from the map');
+    // negative case: the strict looks keep their solid margin
+    const mono = computeFrame(edge('mono'), 0);
+    assert.ok(mono.flat().every((o) => o.wash === undefined), 'mono margin has no wash');
+  });
+
+  test('drawFrame paints soft foam at its opacity and restores full alpha after', () => {
+    const frame: OutCell[][] = Array.from({ length: 4 }, () =>
+      Array.from({ length: 6 }, () => ({ ch: ' ', fg: '#808080', bg: '#000000', bold: false })),
+    );
+    frame[1][2] = { ...frame[1][2], bg: '#3300ff', wash: 0.4, foam: 1, foamCol: '#ffffff', foamA: 0.3 };
+    frame[2][2] = { ...frame[2][2], foam: 1, foamCol: '#808080' };
+    const calls: string[] = [];
+    let alpha = 1;
+    let fill = '';
+    const canvas = {
+      save() {}, restore() {}, beginPath() {}, rect() {}, clip() {}, arc() {}, fill() {}, stroke() {}, fillText() {},
+      fillRect(x: number, y: number) { calls.push(`rect:${x},${y}:${fill}@${alpha}`); },
+      set fillStyle(v: string) { fill = typeof v === 'string' ? v : 'gradient'; }, get fillStyle() { return fill; },
+      set globalAlpha(v: number) { alpha = v; }, get globalAlpha() { return alpha; },
+      globalCompositeOperation: 'source-over',
+      createRadialGradient() { return { addColorStop() {} }; },
+    } as unknown as CanvasRenderingContext2D;
+    drawFrame(canvas, frame, { cw: 10, ch: 20, fontPx: 16, font: 'monospace', dpr: 1 });
+    assert.ok(calls.includes('rect:20,20:#ffffff@0.3'), 'soft foam drawn translucent');
+    assert.ok(calls.includes('rect:20,40:#808080@1'), 'a path kerb after it is solid again');
+  });
 });
