@@ -23,6 +23,12 @@ export type OutCell = {
   glowR?: number;
   /** Soft radial light pool painted behind glyphs on canvas (`col` is always a strict Isotope hex). */
   bloom?: { col: string; r: number; a: number };
+  /** A wide, faint light pool (lantern, window, hearth) painted under the blooms: the soft-light look's falloff. */
+  pool?: { col: string; r: number; a: number };
+  /** Background opacity over black (0..1): saturated fills (water, highlights) are laid down as a wash, not a slab. */
+  wash?: number;
+  /** In a light pool's reach but shaded from it by a wall: the pool's glow is kept off this cell. */
+  dark?: boolean;
   /** A small second glyph in its own colour on the upper right of the cell (fruit on a tree): a two-tone tile. */
   detail?: { ch: string; fg: string };
   /** Lettering: always drawn as its own glyph, never swapped for a high-res texture. */
@@ -235,6 +241,7 @@ function snapStrictIsotopeFrame(frame: OutCell[][]) {
       o.bg = toStrictIsotope(o.bg);
       if (o.glow) o.glow = toStrictIsotope(o.glow);
       if (o.bloom) o.bloom = { ...o.bloom, col: toStrictIsotope(o.bloom.col) };
+      if (o.pool) o.pool = { ...o.pool, col: toStrictIsotope(o.pool.col) };
       if (o.token) o.token = toStrictIsotope(o.token);
       if (o.rim) o.rim = toStrictIsotope(o.rim);
       if (o.foamCol) o.foamCol = toStrictIsotope(o.foamCol);
@@ -689,6 +696,8 @@ type Frame = {
   mineType?: 'spring' | 'lake';
   townRank?: string;
   moonPhase?: string;
+  /** Soft-light look (default palette): saturated fills become washes and water deepens smoothly. */
+  soft?: boolean;
 };
 
 const roofShades = (fgCode: string) => {
@@ -981,7 +990,8 @@ export function styleTile(F: Frame, x: number, y: number, tag: CellTag, cell: Ce
       if (!up || up.t !== 'tree') {
         fgc = th.snow ? '#ffffff' : F.season === 2 && deciduous ? '#ff9900' : '#00ffff';
       } else if (!dn || dn.t !== 'tree') {
-        fgc = th.snow ? '#808080' : F.season === 2 && deciduous ? '#ff0000' : '#0066ff';
+        // the underside falls into shade: a grey (not a second, bluer hue) so the crown stays one colour
+        fgc = th.snow ? '#808080' : F.season === 2 && deciduous ? '#ff0000' : F.soft ? '#606060' : '#0066ff';
       }
       const acc = hash(wx * 2, wy, 41);
       if (deciduous) {
@@ -1081,7 +1091,8 @@ export function styleTile(F: Frame, x: number, y: number, tag: CellTag, cell: Ce
       const lf = F.tags[y]?.[x - 1];
       const rt = F.tags[y]?.[x + 1];
       if ((dn && dn.t === 'floor') || (up && up.t === 'floor') || (lf && lf.t === 'floor') || (rt && rt.t === 'floor')) {
-        return { ch: '░', fg: '#3300ff', bg: '#000000', bold: false };
+        // the room's inner face: a quiet grey weave (soft look) rather than an indigo dither
+        return { ch: '░', fg: F.soft ? '#606060' : '#3300ff', bg: '#000000', bold: false };
       }
       return { ch: '░', fg: '#404040', bg: '#000000', bold: false };
     }
@@ -1179,27 +1190,29 @@ export function styleTile(F: Frame, x: number, y: number, tag: CellTag, cell: Ce
         }
       }
       // 3-band strict Isotope water depth (#3300ff shallows -> dithered #3300ff/#000000 middle -> #000000 deep)
-      const bg = depth <= 1 ? '#3300ff' : depth <= 3 ? ((wx + wy) % 2 === 0 ? '#3300ff' : '#000000') : '#000000';
+      const bg = F.soft ? '#3300ff' : depth <= 1 ? '#3300ff' : depth <= 3 ? ((wx + wy) % 2 === 0 ? '#3300ff' : '#000000') : '#000000';
+      // soft look: one indigo laid thinner with depth (shallows to open water), no checkerboard
+      const wash = F.soft ? (depth <= 1 ? 0.5 : depth <= 2 ? 0.38 : depth <= 3 ? 0.28 : 0.18) : undefined;
       if (th.snow && depth <= 1 && !F.sea && tag.t !== 'spring' && tag.t !== 'fountain' && hash(wx, wy, 29) < 0.42) {
-        return { ch: hs < 0.5 ? '╱' : '░', fg: '#ffffff', bg: '#3300ff', bold: false };
+        return { ch: hs < 0.5 ? '╱' : '░', fg: '#ffffff', bg: '#3300ff', wash, bold: false };
       }
       const flow = F.map === 'river' && tag.t === 'water' ? riverFlow(F, x, y) : null;
-      if (g === '-') return { ch: '∼', fg: '#00ffff', bg, bold: false };
+      if (g === '-') return { ch: '∼', fg: '#00ffff', bg, wash, bold: false };
       const glint = hash(wx * 2, wy, 80 + (Math.floor(T * 3) % 97));
-      if (!F.indoor && F.weather === 'Sunny' && F.amb > 0.85 && glint < 0.014) return { ch: '✦', fg: '#ffffff', bg, bold: true, glow: '#00ffff', glowR: 5 };
+      if (!F.indoor && F.weather === 'Sunny' && F.amb > 0.85 && glint < 0.014) return { ch: '✦', fg: '#ffffff', bg, wash, bold: true, glow: '#00ffff', glowR: 5 };
       if (F.map === 'point' && tag.t === 'pond' && F.weather === 'Sunny' && F.amb > 0.6 && hash(wx, wy, 170 + (Math.floor(F.t * 1.5) % 53)) < 0.14) {
-        return { ch: '✦', fg: '#ffffff', bg, bold: true, glow: '#00ffff', glowR: 5 };
+        return { ch: '✦', fg: '#ffffff', bg, wash, bold: true, glow: '#00ffff', glowR: 5 };
       }
-      if (!F.indoor && F.weather === 'Sunny' && F.amb < 0.5 && hash(wx * 2, wy, 85 + (Math.floor(T * 1.5) % 61)) < 0.012) return { ch: '·', fg: '#ffffff', bg, bold: true };
-      if (tag.t === 'spring' && hash(wx * 2, wy, 20 + (Math.floor(T * 1.2) % 64)) < 0.12) return { ch: '°', fg: '#ffffff', bg, bold: false };
+      if (!F.indoor && F.weather === 'Sunny' && F.amb < 0.5 && hash(wx * 2, wy, 85 + (Math.floor(T * 1.5) % 61)) < 0.012) return { ch: '·', fg: '#ffffff', bg, wash, bold: true };
+      if (tag.t === 'spring' && hash(wx * 2, wy, 20 + (Math.floor(T * 1.2) % 64)) < 0.12) return { ch: '°', fg: '#ffffff', bg, wash, bold: false };
       if (flow) {
         const s = wy - Math.floor(F.t * flow.speed);
         const r = valueNoise(flow.lane * 1.7, s / 1.6, 26);
         if (Math.abs(flow.u) < 0.5 && valueNoise(flow.lane * 1.7 + 9.3, s / 2.6, 27) > 0.74) {
-          return { ch: flow.dc > 0.5 ? '╲' : flow.dc < -0.5 ? '╱' : '╎', fg: '#00ffff', bg, bold: false };
+          return { ch: flow.dc > 0.5 ? '╲' : flow.dc < -0.5 ? '╱' : '╎', fg: '#00ffff', bg, wash, bold: false };
         }
-        if (F.weather === 'Typhoon' && depth >= 3 && r > 0.66) return { ch: '≋', fg: '#ffffff', bg, bold: true };
-        return { ch: r > 0.64 ? '≈' : r > 0.54 ? '∼' : ' ', fg: depth <= 1 ? '#00ffff' : fgc, bg, bold: false };
+        if (F.weather === 'Typhoon' && depth >= 3 && r > 0.66) return { ch: '≋', fg: '#ffffff', bg, wash, bold: true };
+        return { ch: r > 0.64 ? '≈' : r > 0.54 ? '∼' : ' ', fg: depth <= 1 ? '#00ffff' : fgc, bg, wash, bold: false };
       }
       if (F.sea && tag.t === 'water') {
         let rows = 6;
@@ -1209,13 +1222,13 @@ export function styleTile(F: Frame, x: number, y: number, tag: CellTag, cell: Ce
           if ((up && up.t !== 'ui' && !WATERY.has(up.t)) || (dn && dn.t !== 'ui' && !WATERY.has(dn.t))) rows = d;
         }
         const ph = (T * 0.4 + rows * 0.3 + valueNoise(wx / 7, 0, 24) * 0.3) % 1;
-        if (rows <= 4 && ph < 0.12) return { ch: '≈', fg: '#ffffff', bg: '#3300ff', bold: true };
+        if (rows <= 4 && ph < 0.12) return { ch: '≈', fg: '#ffffff', bg: '#3300ff', wash, bold: true };
       }
       const wind = F.indoor ? 1 : F.weather === 'Typhoon' ? 2.4 : F.weather === 'Rain' || F.weather === 'Blizzard' ? 1.5 : 1;
       const r = valueNoise(wx / 3 - T * 0.5 * wind, wy * 0.9, 21) * 0.8 + hash(wx, wy, 23) * 0.2;
-      if (wind > 2 && depth >= 3 && r > 0.66) return { ch: '≋', fg: '#ffffff', bg, bold: true };
+      if (wind > 2 && depth >= 3 && r > 0.66) return { ch: '≋', fg: '#ffffff', bg, wash, bold: true };
       const ch = r > 0.64 ? '≈' : r > 0.54 ? '∼' : ' ';
-      return { ch, fg: depth <= 1 ? '#00ffff' : fgc, bg, bold: false };
+      return { ch, fg: depth <= 1 ? '#00ffff' : fgc, bg, wash, bold: false };
     }
   }
   const ch = tag.t === 'bin' && F.map === 'farm' ? FARM_SYMBOLS.shippingCrate : g;
@@ -1271,7 +1284,8 @@ function contourTile(F: Frame, tag: CellTag, o: OutCell, palette: PaletteMode = 
   const x = tag.wx ?? 0;
   const y = tag.wy ?? 0;
   if (tag.k === 'tree:edge') {
-    return { ...o, fg: fullCol ? '#3300ff' : '#404040', bold: false, accent: false, detail: undefined };
+    // a quiet charcoal silhouette in the soft look (the strict look keeps its indigo edge)
+    return { ...o, fg: fullCol && !F.soft ? '#3300ff' : '#404040', bold: false, accent: false, detail: undefined };
   }
   // Without colour, things to clear off the field must outshine the ground they lie on.
   if (!fullCol && !F.indoor && !o.accent && tag.k?.startsWith('obj:')) return { ...o, fg: '#ffffff', bold: true };
@@ -1558,9 +1572,13 @@ export function computeFrame(
   const W = H ? buf[0].length : 0;
   const season = ctx ? ((ctx.season % 4) + 4) % 4 : 0;
   const motion = !(ctx?.reducedMotion ?? scr.reducedMotion);
+  // Soft light: lamps, windows and hearths light the world with wide canvas pools (smooth falloff)
+  // instead of stepping cell backgrounds through the greys. Off for the strict mono/duotone looks
+  // and high contrast, which keep the crisp per-cell treatment.
+  const softLight = palette === 'isotope' && !scr.highContrast;
   const skyNow = ctx ? skyFor(ctx) : null;
   // with reduced motion every tile animation (sway, ripples, twinkles) holds its first frame
-  const F: Frame = { buf, tags, theme: themeFor(season, ctx?.day), t: motion ? t : 0, indoor: !!ctx?.indoor, weather: ctx?.weather ?? 'Sunny', amb: skyNow?.amb ?? 1, minutes: ctx?.minutes ?? 720, wetness: ctx?.wetness ?? 0, sea: SEA_MAPS.has(ctx?.mapName ?? ''), map: ctx?.mapName ?? '', season, mineFloor: ctx?.mineFloor, mineType: ctx?.mineType, townRank: ctx?.townRank, moonPhase: ctx?.moonPhase };
+  const F: Frame = { buf, tags, theme: themeFor(season, ctx?.day), t: motion ? t : 0, indoor: !!ctx?.indoor, weather: ctx?.weather ?? 'Sunny', amb: skyNow?.amb ?? 1, minutes: ctx?.minutes ?? 720, wetness: ctx?.wetness ?? 0, sea: SEA_MAPS.has(ctx?.mapName ?? ''), map: ctx?.mapName ?? '', season, mineFloor: ctx?.mineFloor, mineType: ctx?.mineType, townRank: ctx?.townRank, moonPhase: ctx?.moonPhase, soft: softLight };
   const out: OutCell[][] = new Array(H);
 
   for (let y = 0; y < H; y++) {
@@ -1810,6 +1828,11 @@ export function computeFrame(
   const shaftT = motion ? Math.floor(t * 2) / 2 : 0;
   const stepDownBg = (bg: string): string =>
     bg === '#808080' ? '#606060' : bg === '#606060' ? '#404040' : bg === '#404040' || bg === '#3300ff' ? '#000000' : bg;
+  /** Shade one step: a washed fill (soft look) thins its wash instead of dropping straight to black. */
+  const shadeCell = (o: OutCell) => {
+    if (o.wash !== undefined && o.bg === '#3300ff') o.wash = Math.round(o.wash * 0.6 * 100) / 100;
+    else o.bg = stepDownBg(o.bg);
+  };
   const dimTerrainFg = (fg: string): string =>
     fg === '#000000' || fg === '#404040' || fg === '#3300ff'
       ? '#000000'
@@ -1821,7 +1844,7 @@ export function computeFrame(
             ? '#c0c0c0'
             : fg === '#ffffff'
               ? '#d0d0d0'
-              : '#3300ff';
+              : softLight ? '#404040' : '#3300ff'; // soft look: colour in shade turns charcoal, not indigo
   for (let y = v.y; y < v.y + v.h && y < H; y++) {
     for (let x = v.x; x < v.x + v.w && x < W; x++) {
       const tag = tags[y][x];
@@ -1864,7 +1887,8 @@ export function computeFrame(
       if (kb || shaft) {
         const o = out[y][x];
         if (kb >= 0.12 && !tag.ent) {
-          o.bg = kb >= 0.36 ? stepDownBg(stepDownBg(o.bg)) : stepDownBg(o.bg);
+          shadeCell(o);
+          if (kb >= 0.36) shadeCell(o);
         }
         const fgDim = tag.ent || tag.k ? k : kb;
         if (fgDim >= 0.12 && !tag.ent) {
@@ -1893,7 +1917,7 @@ export function computeFrame(
         const n = valueNoise((tag.wx ?? x) / 9 + tc * 0.06, (tag.wy ?? y) / 5 + tc * 0.02, 51);
         if (n > 0.64) {
           const o = out[y][x];
-          o.bg = stepDownBg(o.bg);
+          shadeCell(o);
           if (!o.accent && n > 0.68) o.fg = dimTerrainFg(o.fg);
         }
       }
@@ -1913,7 +1937,7 @@ export function computeFrame(
       for (let x = v.x; x < v.x + v.w && x < W; x++) {
         const tag = tags[y][x];
         if (tag && tag.t !== 'ui' && !tag.ent && SHADOW_RECEIVERS.has(tag.t)) {
-          if (blueNoise(tag.wx ?? x, tag.wy ?? y) < 0.45) out[y][x].bg = stepDownBg(out[y][x].bg);
+          if (blueNoise(tag.wx ?? x, tag.wy ?? y) < 0.45) shadeCell(out[y][x]);
         }
       }
     }
@@ -2018,8 +2042,12 @@ export function computeFrame(
     const beamSin = Math.sin(beamA);
     const vignette = flash ? 0 : Math.max(0, 0.8 - sky.amb) * 0.6;
     const LS = new Float32Array(W * H);
+    // cells a pool would reach but a wall shades (soft light keeps the pool's glow off them)
+    const shaded = softLight ? new Uint8Array(W * H) : null;
     for (const L of lights) {
-      const flick = 0.9 + 0.1 * Math.sin(Math.floor(F.t * 8) * 0.9 + L.x * 1.7 + L.y * 2.3);
+      // soft light holds the pool's reach steady (the blooms carry the flicker), so the feathered
+      // edge of a pool never shimmers cell by cell
+      const flick = softLight ? 1 : 0.9 + 0.1 * Math.sin(Math.floor(F.t * 8) * 0.9 + L.x * 1.7 + L.y * 2.3);
       const y0 = Math.max(v.y, Math.floor(L.y - L.r));
       const y1 = Math.min(v.y + v.h, H, Math.ceil(L.y + L.r) + 1);
       const x0 = Math.max(v.x, Math.floor(L.x - L.r * 2));
@@ -2031,10 +2059,20 @@ export function computeFrame(
           const d = Math.sqrt(dx * dx + dy * dy);
           if (d >= L.r) continue;
           const reach = lightReach(tags, L.x, L.y, x, y);
-          if (reach <= 0) continue;
+          if (reach <= 0) {
+            if (shaded) shaded[y * W + x] = 1;
+            continue;
+          }
           const k = (1 - d / L.r) ** 1.1 * L.k * flick * reach;
           LS[y * W + x] += k;
         }
+      }
+    }
+    if (softLight && !flash) {
+      for (const L of lights) {
+        if (L.x < v.x || L.y < v.y || L.x >= v.x + v.w || L.y >= v.y + v.h || L.y >= H || L.x >= W) continue;
+        // small wall lights (windows, doors) sit close together on a facade: keep their pools fainter
+        setPool(out[L.y][L.x], rgbToHex(L.col), L.r, (L.r < 5 ? 0.11 : 0.15) * L.k);
       }
     }
     for (let y = v.y; y < v.y + v.h && y < H; y++) {
@@ -2050,11 +2088,16 @@ export function computeFrame(
           ls *= f;
         }
         lightMap[li] = ls;
+        if (shaded && shaded[li] && LS[li] <= 0) o.dark = true;
 
+        // soft light feathers the edge of a pool with blue noise, so the dim/bright boundary has no ring
+        const litHere = softLight ? ls >= 0.12 + bn * 0.22 : ls >= 0.12;
         if (flash) {
           if (o.bg === '#000000' && bn < 0.55) o.bg = '#3300ff';
           else if (o.bg === '#404040') o.bg = '#606060';
-        } else if (ls >= 0.12) {
+        } else if (softLight && litHere) {
+          // the canvas pool carries the light; the cell keeps its own colours
+        } else if (!softLight && ls >= 0.12) {
           // Strict-16 dithered lantern/window light pool (never emits #0066ff bg in isotope mode)
           const watery = WATERY.has(tag.t);
           if (!watery) {
@@ -2070,32 +2113,34 @@ export function computeFrame(
           if (sky.amb < 0.45) {
             if (o.bg === '#404040') o.bg = '#000000';
             else if (o.bg === '#606060' || o.bg === '#808080') o.bg = '#404040';
+            else if (o.bg === '#3300ff' && o.wash !== undefined) o.wash = Math.round(o.wash * 0.55 * 100) / 100;
             else if (o.bg === '#3300ff' && bn < 0.65) o.bg = '#000000';
             if (!o.accent && !tag.ent) {
               if (o.fg === '#404040') o.fg = '#000000';
               else if (o.fg === '#606060' || o.fg === '#808080') o.fg = '#404040';
               else if (o.fg === '#c0c0c0' || o.fg === '#d0d0d0' || o.fg === '#e0e0e0' || o.fg === '#ffffff') o.fg = '#808080';
               else if (o.fg === '#00ffff') o.fg = '#0066ff';
-              else if (o.fg !== '#000000') o.fg = bn < 0.5 ? '#3300ff' : '#404040';
+              // soft light: one even night shade, not a speckle of indigo and charcoal
+              else if (o.fg !== '#000000') o.fg = softLight ? '#404040' : bn < 0.5 ? '#3300ff' : '#404040';
             }
           } else if (bn > sky.amb) {
-            o.bg = stepDownBg(o.bg);
+            shadeCell(o);
             if (!o.accent && !tag.ent && o.fg === '#404040') o.fg = '#000000';
           }
         }
 
         // the rim of each light pool fades out through ':' and '.' (an ASCII gradient)
-        if (ls > 0.04 && ls < 0.32 && o.ch === ' ' && SHADOW_RECEIVERS.has(tag.t) && !tag.ent && bn < 0.45) {
+        if (!softLight && ls > 0.04 && ls < 0.32 && o.ch === ' ' && SHADOW_RECEIVERS.has(tag.t) && !tag.ent && bn < 0.45) {
           o.ch = ls < 0.14 ? '.' : ':';
           o.fg = '#ff9900';
         }
-        if (vignette > 0 && ls < 0.18 && !tag.ent) {
+        if (vignette > 0 && !litHere && ls < 0.18 && !tag.ent) {
           const nx = (x - (v.x + v.w / 2)) / (v.w / 2);
           const ny = (y - (v.y + v.h / 2)) / (v.h / 2);
           const d = Math.sqrt(nx * nx + ny * ny) / 1.25;
           const k = Math.max(0, Math.min(1, (d - 0.5) / 0.5 + (bn - 0.5) * 0.18)) * vignette;
           if (k > 0.25) {
-            o.bg = stepDownBg(o.bg);
+            shadeCell(o);
             if (!o.accent && (o.fg === '#404040' || o.fg === '#3300ff')) o.fg = '#000000';
           }
         }
@@ -2172,7 +2217,7 @@ export function computeFrame(
   }
   // ---- indoor atmosphere: daytime slanted sunbeams & cozy nighttime room lamps
   if (ctx.indoor && ctx.mapName !== 'mine') {
-    const indoorLit = indoorAtmosphere(out, tags, v, W, H, ctx, motion ? t : 0);
+    const indoorLit = indoorAtmosphere(out, tags, v, W, H, ctx, motion ? t : 0, softLight);
     if (indoorLit) lightMap = indoorLit;
   }
   // ---- reflections in calm water (after lighting, so lit windows reflect too)
@@ -2180,7 +2225,7 @@ export function computeFrame(
   shoreFoam(out, tags, v, W, H, motion ? t : 0);
   connectedBorders(out, tags, v, W, H, ctx.toolTier ?? 0);
   if (ctx.fx?.length) drawFx(out, ctx.fx, v, W, H, motion);
-  if (!ctx.indoor) worldMargin(out, tags, buf, v, ctx.divX, ctx.divY, boxes);
+  if (!ctx.indoor) worldMargin(out, tags, buf, v, ctx.divX, ctx.divY, boxes, softLight);
   else if (ctx.mapName !== 'mine') indoorFrame(out, tags, buf, v, ctx.divX, ctx.divY, boxes);
   if (palette === 'isotope' && !scr.highContrast) {
     applyFocusPool(out, tags, v, W, H, !!ctx.indoor, lightMap, boxes);
@@ -2196,11 +2241,15 @@ export function computeFrame(
   if (ctx.wipe && motion && t > 0) applyWipe(out, v, W, H, ctx.wipe);
   if (ctx.step && motion) applyStep(out, ctx.step, t, W, H);
   decorateBoxes(out, boxes, W, H, t);
+  if (softLight) calmFills(out, tags, boxes);
   if (scr.highContrast) {
     for (let y = 0; y < H; y++) {
       for (let x = 0; x < W; x++) {
         const c = out[y][x];
         c.bloom = undefined;
+        c.pool = undefined;
+        c.wash = undefined;
+        c.dark = undefined;
         const tg = tags[y]?.[x];
         const isUi = !tg || tg.t === 'ui';
         if (isUi && c.ch !== ' ') {
@@ -2322,7 +2371,7 @@ function shoreFoam(out: OutCell[][], tags: (CellTag | null)[][], v: RenderCtx['v
  * outer band (so a treeline stays a forest and a road keeps going), dimmer and sparser with
  * distance. Dialogs over the margin are left alone.
  */
-function worldMargin(out: OutCell[][], tags: (CellTag | null)[][], buf: Cell[][], v: RenderCtx['view'], divX: number, divY: number, boxes: Screen['boxes']) {
+function worldMargin(out: OutCell[][], tags: (CellTag | null)[][], buf: Cell[][], v: RenderCtx['view'], divX: number, divY: number, boxes: Screen['boxes'], soft = false) {
   if (v.w < 2 || v.h < 2) return;
   const x1 = v.x + v.w - 1;
   const y1 = v.y + v.h - 1;
@@ -2349,7 +2398,7 @@ function worldMargin(out: OutCell[][], tags: (CellTag | null)[][], buf: Cell[][]
         : fade < 0.55
           ? toStrictIsotope(src.fg)
           : fade < 0.78
-            ? '#3300ff'
+            ? soft ? '#606060' : '#3300ff'
             : '#404040';
       const bg = src.bg === '#000000' || sparse
         ? '#000000'
@@ -2549,7 +2598,9 @@ function applyFocusPool(
 
       if (d > 1.48) {
         o.fg = calmFar(o.fg);
-        if (o.bg !== '#000000') o.bg = o.bg === '#3300ff' ? '#000000' : '#404040';
+        // washed water just thins out with distance, so the shoreline never cuts off at a ring
+        if (o.wash !== undefined && o.bg === '#3300ff') o.wash = Math.min(o.wash, 0.14);
+        else if (o.bg !== '#000000') o.bg = o.bg === '#3300ff' ? '#000000' : '#404040';
         o.bold = false;
         o.glow = undefined;
         o.detail = undefined;
@@ -2614,6 +2665,41 @@ function applyBreathingHalos(
       }
     }
   }
+}
+
+/** Saturated Isotope hues that read as a slab when used as a whole cell's background. */
+const CHROMA_BG = new Set(['#3300ff', '#0066ff', '#cc00ff', '#ff0099', '#ff0000', '#33ff00', '#00ffff', '#ff9900']);
+
+/**
+ * Soft look: any world cell still filled with a saturated hue (sign plaques, previews, highlights,
+ * flashes) is laid down as a wash over black, so colour tints the ground instead of blocking it out.
+ * The aimed tile keeps a stronger wash so it still reads at a glance. HUD and dialog cells are untouched.
+ */
+function calmFills(out: OutCell[][], tags: (CellTag | null)[][], boxes: Screen['boxes']) {
+  for (let y = 0; y < out.length; y++) {
+    for (let x = 0; x < out[y].length; x++) {
+      const o = out[y][x];
+      const tg = tags[y]?.[x];
+      if (o.ui || !tg || tg.t === 'ui' || o.wash !== undefined || !CHROMA_BG.has(o.bg)) continue;
+      if (inAnyBox(boxes, x, y)) continue;
+      o.wash = tg.hl ? 0.62 : 0.42;
+    }
+  }
+}
+
+/** Largest light pool radius in rows; drawFrame and frameDirtyRect size their margins from it. */
+export const POOL_MAX_R = 10;
+
+/**
+ * Give a cell a wide, faint light pool (soft-light look). A cell keeps the strongest pool offered;
+ * colour is snapped to the strict palette, radius and alpha are quantised so a pool only repaints
+ * when it really changes.
+ */
+function setPool(o: OutCell, col: string, r: number, a: number) {
+  if (o.ui) return;
+  const qa = Math.round(Math.max(0.04, Math.min(0.26, a)) * 100) / 100;
+  const qr = Math.round(Math.max(1.5, Math.min(POOL_MAX_R, r)) * 2) / 2;
+  if (!o.pool || qa > o.pool.a) o.pool = { col: toStrictIsotope(col), r: qr, a: qa };
 }
 
 /**
@@ -3561,6 +3647,7 @@ function indoorAtmosphere(
   H: number,
   ctx: RenderCtx,
   t: number,
+  softLight = false,
 ): Float32Array | null {
   let hasIndoorTile = false;
   for (let y = v.y; y < v.y + v.h && y < H && !hasIndoorTile; y++) {
@@ -3633,8 +3720,10 @@ function indoorAtmosphere(
         const tg = tags[by][bx];
         if (!tg || tg.t !== 'floor') break;
         const o = out[by][bx];
-        // Calm charcoal sun-patch (#404040) paired with soft radial bloom avoids harsh grey slabs
-        if (step <= 2) o.bg = '#404040';
+        // Soft light lays the sun patch down as one warm pool; the strict looks use a charcoal patch
+        if (softLight) {
+          if (step === 2) setPool(o, '#ff9900', 2.5, 0.1);
+        } else if (step <= 2) o.bg = '#404040';
         if (!tg.ent && o.ch === ' ' && hash((tg.wx ?? bx) + moteTick, tg.wy ?? by, 241) < 0.24) {
           o.ch = '˙';
           o.fg = '#ff9900';
@@ -3660,6 +3749,7 @@ function indoorAtmosphere(
         if (tg.ent === 'player') lights.push({ x, y, r: 5.5, col: hexToRgb('#ff9900'), k: 0.75 });
       }
     }
+    if (softLight) for (const L of lights) setPool(out[L.y][L.x], rgbToHex(L.col), L.r, 0.2 * L.k);
     const lightMap = new Float32Array(W * H);
     for (let y = v.y; y < v.y + v.h && y < H; y++) {
       for (let x = v.x; x < v.x + v.w && x < W; x++) {
@@ -3676,7 +3766,13 @@ function indoorAtmosphere(
         }
         lightMap[y * W + x] = ls;
         const o = out[y][x];
-        if (tg.t === 'floor' && !tg.ent) {
+        if (softLight) {
+          // the pools below carry the light; unlit floor beyond a feathered edge settles into the dark
+          if (tg.t === 'floor' && !tg.ent && ls < 0.1 + blueNoise(tg.wx ?? x, tg.wy ?? y) * 0.2) {
+            o.bg = '#000000';
+            if (o.fg === '#404040') o.fg = '#000000';
+          }
+        } else if (tg.t === 'floor' && !tg.ent) {
           const bn = blueNoise(tg.wx ?? x, tg.wy ?? y);
           if (ls >= 0.62) {
             o.bg = '#606060';
@@ -3960,9 +4056,10 @@ export function frameDirtyRect(prev: OutCell[][] | null, next: OutCell[][]): Dir
         }
       }
       const bloomChanged =
-        p.bloom?.col !== n.bloom?.col || p.bloom?.r !== n.bloom?.r || p.bloom?.a !== n.bloom?.a;
+        p.bloom?.col !== n.bloom?.col || p.bloom?.r !== n.bloom?.r || p.bloom?.a !== n.bloom?.a ||
+        p.pool?.col !== n.pool?.col || p.pool?.r !== n.pool?.r || p.pool?.a !== n.pool?.a;
       if (
-        p.ch !== n.ch || p.fg !== n.fg || p.bg !== n.bg || p.bold !== n.bold ||
+        p.ch !== n.ch || p.fg !== n.fg || p.bg !== n.bg || p.wash !== n.wash || p.dark !== n.dark || p.bold !== n.bold ||
         p.glow !== n.glow || p.glowR !== n.glowR || bloomChanged || p.token !== n.token || p.rim !== n.rim ||
         p.face?.[0] !== n.face?.[0] || p.face?.[1] !== n.face?.[1] || p.riding !== n.riding ||
         p.shift?.[0] !== n.shift?.[0] || p.shift?.[1] !== n.shift?.[1] || p.ghost !== n.ghost ||
@@ -3979,7 +4076,7 @@ export function frameDirtyRect(prev: OutCell[][] | null, next: OutCell[][]): Dir
         p.subBar?.col !== n.subBar?.col || p.subBar?.track !== n.subBar?.track
       ) {
         if (bloomChanged) {
-          const maxR = Math.max(p.bloom?.r ?? 0, n.bloom?.r ?? 0);
+          const maxR = Math.max(p.bloom?.r ?? 0, n.bloom?.r ?? 0, p.pool?.r ?? 0, n.pool?.r ?? 0);
           const rx = Math.ceil(maxR * 2.4);
           const ry = Math.ceil(maxR);
           if (x - rx < minX) minX = x - rx;
@@ -4067,10 +4164,25 @@ export function drawFrame(g: CanvasRenderingContext2D, frame: OutCell[][], m: Me
     const row = frame[y];
     let x0 = X0;
     for (let x = X0 + 1; x <= X1; x++) {
-      if (x < X1 && row[x].bg === row[x0].bg) continue;
-      g.fillStyle = row[x0].bg;
+      if (x < X1 && row[x].bg === row[x0].bg && row[x].wash === row[x0].wash) continue;
       // +1px overlap on both axes so scaled canvases show no seams between cells
-      g.fillRect(Math.floor(x0 * cw), Math.floor(y * ch), Math.ceil((x - x0) * cw) + 1, Math.ceil(ch) + 1);
+      const rx = Math.floor(x0 * cw);
+      const ry = Math.floor(y * ch);
+      const rw = Math.ceil((x - x0) * cw) + 1;
+      const rh = Math.ceil(ch) + 1;
+      const wash = row[x0].wash;
+      if (wash !== undefined && wash < 1) {
+        // a wash: the fill laid thin over black, so a saturated colour reads as a tint, not a slab
+        g.fillStyle = '#000000';
+        g.fillRect(rx, ry, rw, rh);
+        g.globalAlpha = wash;
+        g.fillStyle = row[x0].bg;
+        g.fillRect(rx, ry, rw, rh);
+        g.globalAlpha = 1;
+      } else {
+        g.fillStyle = row[x0].bg;
+        g.fillRect(rx, ry, rw, rh);
+      }
       x0 = x;
     }
   }
@@ -4079,47 +4191,86 @@ export function drawFrame(g: CanvasRenderingContext2D, frame: OutCell[][], m: Me
   if (typeof g.createRadialGradient === 'function' && X1 > X0 && Y1 > Y0) {
     const fW = frame[0]?.length ?? 0;
     const fH = frame.length;
-    const bx0 = Math.max(0, X0 - 9);
-    const by0 = Math.max(0, Y0 - 5);
-    const bx1 = Math.min(fW, X1 + 9);
-    const by1 = Math.min(fH, Y1 + 5);
+    // reach far enough to catch any pool or bloom whose light falls inside the dirty rect
+    const mx = Math.ceil((POOL_MAX_R * ch) / cw) + 1;
+    const my = POOL_MAX_R + 1;
+    const bx0 = Math.max(0, X0 - mx);
+    const by0 = Math.max(0, Y0 - my);
+    const bx1 = Math.min(fW, X1 + mx);
+    const by1 = Math.min(fH, Y1 + my);
     const clipX = Math.floor(X0 * cw);
     const clipY = Math.floor(Y0 * ch);
     const clipW = Math.ceil((X1 - X0) * cw) + 1;
     const clipH = Math.ceil((Y1 - Y0) * ch) + 1;
     let hadBloom = false;
+    const lights: { x: number; y: number; b: NonNullable<OutCell['bloom']>; pool: boolean }[] = [];
     for (let y = by0; y < by1; y++) {
       const row = frame[y];
       for (let x = bx0; x < bx1; x++) {
-        const b = row[x].bloom;
-        if (!b || row[x].ui) continue;
-        const cx = (x + 0.5) * cw;
-        const cy = (y + 0.5) * ch;
-        const rad = b.r * ch;
-        if (cx + rad < clipX || cx - rad > clipX + clipW || cy + rad < clipY || cy - rad > clipY + clipH) continue;
-        if (!hadBloom) {
-          hadBloom = true;
-          g.save();
-          if (typeof g.rect === 'function' && typeof g.clip === 'function') {
-            g.beginPath();
-            g.rect(clipX, clipY, clipW, clipH);
-            g.clip();
-          }
-          g.globalCompositeOperation = 'lighter';
+        if (row[x].ui) continue;
+        // wide pools first, so the brighter blooms sit on top of them
+        if (row[x].pool) lights.push({ x, y, b: row[x].pool!, pool: true });
+      }
+    }
+    for (let y = by0; y < by1; y++) {
+      const row = frame[y];
+      for (let x = bx0; x < bx1; x++) {
+        if (row[x].bloom && !row[x].ui) lights.push({ x, y, b: row[x].bloom!, pool: false });
+      }
+    }
+    for (const { x, y, b, pool } of lights) {
+      const cx = (x + 0.5) * cw;
+      const cy = (y + 0.5) * ch;
+      const rad = b.r * ch;
+      if (cx + rad < clipX || cx - rad > clipX + clipW || cy + rad < clipY || cy - rad > clipY + clipH) continue;
+      if (!hadBloom) {
+        hadBloom = true;
+        g.save();
+        if (typeof g.rect === 'function' && typeof g.clip === 'function') {
+          g.beginPath();
+          g.rect(clipX, clipY, clipW, clipH);
+          g.clip();
         }
-        const [r, gr, bl] = hexToRgb(b.col);
-        const grad = g.createRadialGradient(cx, cy, 0, cx, cy, rad);
+        g.globalCompositeOperation = 'lighter';
+      }
+      const [r, gr, bl] = hexToRgb(b.col);
+      const grad = g.createRadialGradient(cx, cy, 0, cx, cy, rad);
+      if (pool) {
+        // a smooth, near-Gaussian falloff: no visible core or rim
+        grad.addColorStop(0, `rgba(${r},${gr},${bl},${b.a})`);
+        grad.addColorStop(0.3, `rgba(${r},${gr},${bl},${(b.a * 0.72).toFixed(3)})`);
+        grad.addColorStop(0.6, `rgba(${r},${gr},${bl},${(b.a * 0.3).toFixed(3)})`);
+        grad.addColorStop(0.85, `rgba(${r},${gr},${bl},${(b.a * 0.08).toFixed(3)})`);
+      } else {
         grad.addColorStop(0, `rgba(${r},${gr},${bl},${b.a})`);
         grad.addColorStop(0.42, `rgba(${r},${gr},${bl},${(b.a * 0.42).toFixed(3)})`);
-        grad.addColorStop(1, `rgba(${r},${gr},${bl},0)`);
-        g.fillStyle = grad;
-        g.beginPath();
-        g.arc(cx, cy, rad, 0, Math.PI * 2);
-        g.fill();
       }
+      grad.addColorStop(1, `rgba(${r},${gr},${bl},0)`);
+      g.fillStyle = grad;
+      g.beginPath();
+      g.arc(cx, cy, rad, 0, Math.PI * 2);
+      g.fill();
     }
     if (hadBloom) {
       g.restore();
+      // cells shaded from a pool by a wall get their own ground back, so walls still cast shadows
+      for (let y = Y0; y < Y1; y++) {
+        const row = frame[y];
+        for (let x = X0; x < X1; x++) {
+          const o = row[x];
+          if (!o.dark || o.ui) continue;
+          const rx = Math.floor(x * cw);
+          const ry = Math.floor(y * ch);
+          g.fillStyle = '#000000';
+          g.fillRect(rx, ry, Math.ceil(cw) + 1, Math.ceil(ch) + 1);
+          if (o.bg !== '#000000') {
+            g.globalAlpha = o.wash ?? 1;
+            g.fillStyle = o.bg;
+            g.fillRect(rx, ry, Math.ceil(cw) + 1, Math.ceil(ch) + 1);
+            g.globalAlpha = 1;
+          }
+        }
+      }
       // Keep HUD rails, sidebars, room cartouche margin, and modal cards crisp and light-tight
       for (let y = Y0; y < Y1; y++) {
         const row = frame[y];
@@ -4411,6 +4562,6 @@ export function drawFrame(g: CanvasRenderingContext2D, frame: OutCell[][], m: Me
 /** Cheap change detection so we only repaint when something visible changed. */
 export function frameSignature(frame: OutCell[][]): string {
   let s = '';
-  for (const row of frame) for (const o of row) s += o.ch + o.fg + o.bg + (o.bold ? 1 : 0) + (o.glow ? 'g' : '') + (o.bloom ? `B${o.bloom.col}${o.bloom.r},${o.bloom.a}` : '') + (o.seed ? (o.seed * 97) | 0 : '') + (o.foam ? 'f' + o.foam + o.foamCol : '') + (o.plot ? 'p' + o.plot + o.plotCol : '') + (o.aoe ? 'a' + o.aoe + o.aoeCol : '') + (o.aoePrimary ? 'P' : '') + (o.actionReticle ? 'A' : '') + (o.face ? `F${o.face[0]},${o.face[1]}` : '') + (o.riding ? 'R' : '') + (o.shift ? `S${o.shift[0].toFixed(3)},${o.shift[1].toFixed(3)}` : '') + (o.ghost ? `G${o.ghost}` : '') + (o.detail ? 'd' + o.detail.ch + o.detail.fg : '') + (o.texture ? `t${o.texture.kind}:${o.texture.x}:${o.texture.y}:${o.textureGlyph}` : '') + (o.label ? `l${o.label.text}:${o.label.scale}:${o.label.w}:${o.label.h}` : '') + (o.subBar ? `b${Math.round(o.subBar.frac * 100)}:${o.subBar.pos}${o.subBar.col}${o.subBar.track}` : '');
+  for (const row of frame) for (const o of row) s += o.ch + o.fg + o.bg + (o.bold ? 1 : 0) + (o.glow ? 'g' : '') + (o.bloom ? `B${o.bloom.col}${o.bloom.r},${o.bloom.a}` : '') + (o.pool ? `L${o.pool.col}${o.pool.r},${o.pool.a}` : '') + (o.wash !== undefined ? `w${o.wash}` : '') + (o.dark ? 'D' : '') + (o.seed ? (o.seed * 97) | 0 : '') + (o.foam ? 'f' + o.foam + o.foamCol : '') + (o.plot ? 'p' + o.plot + o.plotCol : '') + (o.aoe ? 'a' + o.aoe + o.aoeCol : '') + (o.aoePrimary ? 'P' : '') + (o.actionReticle ? 'A' : '') + (o.face ? `F${o.face[0]},${o.face[1]}` : '') + (o.riding ? 'R' : '') + (o.shift ? `S${o.shift[0].toFixed(3)},${o.shift[1].toFixed(3)}` : '') + (o.ghost ? `G${o.ghost}` : '') + (o.detail ? 'd' + o.detail.ch + o.detail.fg : '') + (o.texture ? `t${o.texture.kind}:${o.texture.x}:${o.texture.y}:${o.textureGlyph}` : '') + (o.label ? `l${o.label.text}:${o.label.scale}:${o.label.w}:${o.label.h}` : '') + (o.subBar ? `b${Math.round(o.subBar.frac * 100)}:${o.subBar.pos}${o.subBar.col}${o.subBar.track}` : '');
   return s;
 }

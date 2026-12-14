@@ -351,6 +351,17 @@ describe('chrome colours', () => {
     assert.match(css, /\.game-sep::before \{ content: "╪"/);
   });
 
+  test('hovers and title bands use the sign-board wash; only primary and selected states are solid', () => {
+    const css = readFileSync(new URL('../../app/globals.css', import.meta.url), 'utf8');
+    const rule = (sel: string) => new RegExp(`${sel} \\{([^}]*)\\}`).exec(css)?.[1] ?? '';
+    assert.match(css, /--sign-wash: color-mix\(in srgb, var\(--sign-board\) \d+%, var\(--base00\)\)/);
+    for (const sel of ['\\.game-control:hover', '\\.menu-header', '\\.cloud-header']) {
+      assert.match(rule(sel), /background: var\(--sign-wash\)/, sel);
+    }
+    assert.match(rule('\\.game-control-primary'), /background: var\(--sign-board\)/, 'the primary action stays a solid sign');
+    assert.doesNotMatch(rule('\\.game-toolbar'), /box-shadow/, 'one rail above the toolbar, not a rail and a blue line');
+  });
+
   test('Pixelify Sans is the display face for the controls; the grid and body text stay in HRVSTMN Mono', () => {
     const css = readFileSync(new URL('../../app/globals.css', import.meta.url), 'utf8');
     const faces = [...css.matchAll(/@font-face \{[^}]*font-family: "HRVSTMN Display";[^}]*src: url\("([^"]+)"\)[^}]*font-weight: (\d+)/g)];

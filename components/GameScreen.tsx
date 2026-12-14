@@ -1145,6 +1145,13 @@ export default function GameScreen() {
     // Keep Enhanced animations (water, weather, smoke, title sky) moving even while the engine
     // is waiting in a menu or dialog. Cheap: the renderer skips the paint when nothing changed.
     const animTimer = setInterval(() => {
+      // the eased camera keeps gliding to rest after the last step (the engine only draws on input)
+      const g = gameRef.current;
+      if (g?.camera_settling()) {
+        g.render();
+        screen.onRender?.();
+        return;
+      }
       if (!screen.reducedMotion && screen.style !== 'classic' && screen.onRender) screen.onRender();
     }, 100);
 

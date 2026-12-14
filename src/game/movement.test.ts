@@ -171,3 +171,48 @@ describe('wayfinding signs', () => {
     }
   });
 });
+
+describe('the camera glides to rest', () => {
+  // a small screen so the farm (64x28) is wider and taller than the view
+  const small = () => {
+    const g = new Game(new Screen(40, 20), true) as any;
+    g.new_game('Ash', 'Bramble');
+    g.mapname = 'farm';
+    g.map = g.maps.farm;
+    return g;
+  };
+
+  test('after a jump of a few cells the camera eases over several draws, then lands exactly', () => {
+    const g = small();
+    g.px = 25;
+    g.py = 9;
+    g.render();
+    assert.equal(g.camera_settling(), false, 'settled where it started');
+    // five cells: inside the glide range (a jump over six cells snaps on purpose)
+    g.px += 5;
+    g.py += 5;
+    g.render();
+    assert.notDeepEqual([g.cam_x, g.cam_y], g.cam_target, 'moved part of the way');
+    assert.equal(g.camera_settling(), true, 'still on its way after one draw');
+    let draws = 1;
+    while (g.camera_settling() && draws < 40) { g.render(); draws++; }
+    assert.ok(draws > 2 && draws < 20, `lands in a handful of draws (${draws})`);
+    assert.deepEqual([g.cam_x, g.cam_y], g.cam_target, 'lands on the target, not near it');
+  });
+
+  test('reduced motion snaps the camera, and dialogs stop the glide', () => {
+    const g = small();
+    g.px = 25;
+    g.py = 9;
+    g.scr.reducedMotion = true;
+    g.render();
+    g.px += 5;
+    g.render();
+    assert.equal(g.camera_settling(), false, 'reduced motion: no glide');
+    g.scr.reducedMotion = false;
+    g.px += 5;
+    g.render();
+    g.modal_depth = 1;
+    assert.equal(g.camera_settling(), false, 'a dialog holds the view still');
+  });
+});
