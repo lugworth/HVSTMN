@@ -224,6 +224,29 @@ describe('season, weather, and status chrome', () => {
     }
   });
 
+  test('desktop: one meaning per accent - facing hint and town rank are plain, the moon keeps its colour', () => {
+    const GREYS = new Set(['#c0c0c0', '#d0d0d0', '#e0e0e0', '#ffffff']);
+    const { s, out } = farm(120, 40);
+    const { divX, divY } = s.ctx!;
+    const panel = out.slice(0, divY).map((r) => r.slice(divX + 1));
+    // the value after a label, skipping leaders and the frame; a long hint wraps to the next row
+    const ink = (cells: OutCell[]) => cells.filter((o) => o.ch.trim() && !'.|+-'.includes(o.ch));
+    const valueAfter = (label: string) => {
+      const y = panel.findIndex((r) => text(r).includes(label));
+      assert.ok(y >= 0, `${label} row is shown`);
+      const tail = ink(panel[y].slice(text(panel[y]).indexOf(label) + label.length));
+      return tail.length ? tail : ink(panel[y + 1]);
+    };
+    const facing = valueAfter('FACING');
+    assert.ok(facing.length > 0 && facing.every((o) => GREYS.has(o.fg)), `facing hint is plain text: ${[...new Set(facing.map((o) => o.fg))]}`);
+    const rank = valueAfter('TOWN');
+    assert.ok(rank.length > 0 && rank.every((o) => GREYS.has(o.fg)), 'town rank is a plain value, not a cyan heading');
+    // control: the moon line still carries its accent, and the season heading its cyan
+    const moonRow = panel.find((r) => text(r).includes('Moon'))!;
+    assert.ok(ink(moonRow).some((o) => !GREYS.has(o.fg)), 'the moon keeps its colour');
+    assert.ok(panel.some((r) => text(r).includes('YEAR') && r.some((o) => o.fg === '#00ffff')), 'headings stay cyan');
+  });
+
   test('winter and snow fit in the ASCII almanac', () => {
     const { s, out } = farm(80, 24, (g) => { g.season = 3; g.weather = 'Snow'; g.minutes = 12 * 60; });
     const panel = out.slice(0, s.ctx!.divY).map((r) => text(r.slice(s.ctx!.divX + 1))).join('\n');
