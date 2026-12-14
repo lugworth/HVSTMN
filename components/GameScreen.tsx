@@ -4,7 +4,7 @@ import React, { useEffect, useRef, useState, useCallback } from 'react';
 import { Screen, Cell, type PaletteMode } from '@/src/game/screen';
 import { Game } from '@/src/game/engine';
 import { PALETTE, TOOLS, DAY_PACES, type DayPace } from '@/src/game/constants';
-import { computeFrame, drawFrame, shakeOffset, frameDirtyRect, stepOffset, type OutCell } from '@/src/game/enhanced';
+import { computeFrame, drawFrame, shakeOffset, frameDirtyRect, stepOffset, WipeClock, type OutCell } from '@/src/game/enhanced';
 import { HeldDirections, type HeldContext } from '@/src/game/held';
 import { FARM_SYMBOLS } from '@/src/game/farm-symbols';
 import { isCompact } from '@/src/game/compact';
@@ -950,6 +950,8 @@ export default function GameScreen() {
 
     let shaking = false;
     let stepFrame = 0;
+    let wipeFrame = 0;
+    const wipeClock = new WipeClock();
     const renderEnhanced = () => {
       if (!canvas || !ctx) return;
       // heavy hits nudge the whole canvas for a moment; a CSS transform, so nothing repaints
@@ -966,6 +968,13 @@ export default function GameScreen() {
         lastMode = '';
       }
       const now = performance.now() / 1000;
+      // the map-change iris opens at the display's frame rate, then lets go
+      if (wipeClock.sync(screen.ctx, now, screen.reducedMotion) && !wipeFrame) {
+        wipeFrame = requestAnimationFrame(() => {
+          wipeFrame = 0;
+          renderEnhanced();
+        });
+      }
       const frame = computeFrame(screen, screen.reducedMotion ? 0 : now);
       // a step's slide or bump runs at the display's frame rate, not the 10 fps ambient timer
       if (!screen.reducedMotion && !stepFrame && stepOffset(screen.ctx?.step, now)) {

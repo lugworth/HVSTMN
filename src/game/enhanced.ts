@@ -1485,6 +1485,37 @@ export function shakeOffset(shake: RenderCtx['shake'], reducedMotion = false): [
   return [Math.round(amp * (k % 2 ? 1 : -1)), Math.round(amp * 0.5 * ((k >> 1) % 2 ? 1 : -1))];
 }
 
+/**
+ * Runs the map-change iris on the display clock. The engine stamps the wipe's age only when it
+ * draws (every ~70 ms during a warp), so on its own the iris opened in a few coarse steps and read
+ * as a flicker. `sync` re-ages the engine's wipe from the moment it was first seen, drops it once
+ * it has played, and says whether another animation frame is wanted.
+ */
+export class WipeClock {
+  private seen: RenderCtx['wipe'] | null = null;
+  private born = 0;
+
+  sync(ctx: Pick<RenderCtx, 'wipe'> | null | undefined, now: number, reducedMotion = false): boolean {
+    const w = ctx?.wipe;
+    if (!ctx || !w) return false;
+    if (reducedMotion) {
+      ctx.wipe = undefined;
+      return false;
+    }
+    // a new wipe object means the engine drew: trust its age, then keep counting from there
+    if (w !== this.seen) {
+      this.seen = w;
+      this.born = now - w.age;
+    }
+    w.age = now - this.born;
+    if (w.age >= w.duration) {
+      ctx.wipe = undefined;
+      return false;
+    }
+    return true;
+  }
+}
+
 function styleMinimapCell(k: string, ch: string, t: number): OutCell {
   switch (k) {
     case 'minimap:water':
@@ -1830,9 +1861,15 @@ export function computeFrame(
   const shaftT = motion ? Math.floor(t * 2) / 2 : 0;
   const stepDownBg = (bg: string): string =>
     bg === '#808080' ? '#606060' : bg === '#606060' ? '#404040' : bg === '#404040' || bg === '#3300ff' ? '#000000' : bg;
+  /** Soft look: water drawn as a translucent indigo wash over black. */
+  const isWashedWater = (o: OutCell) => o.wash !== undefined && o.bg === '#3300ff';
+  /** Dim a washed cell by a smooth factor (two decimals, so frames compare cheaply). */
+  const scaleWash = (o: OutCell, f: number) => {
+    o.wash = Math.round(o.wash! * Math.max(0, Math.min(1, f)) * 100) / 100;
+  };
   /** Shade one step: a washed fill (soft look) thins its wash instead of dropping straight to black. */
   const shadeCell = (o: OutCell) => {
-    if (o.wash !== undefined && o.bg === '#3300ff') o.wash = Math.round(o.wash * 0.6 * 100) / 100;
+    if (isWashedWater(o)) scaleWash(o, 0.6);
     else o.bg = stepDownBg(o.bg);
   };
   const dimTerrainFg = (fg: string): string =>
@@ -1939,7 +1976,8 @@ export function computeFrame(
       for (let x = v.x; x < v.x + v.w && x < W; x++) {
         const tag = tags[y][x];
         if (tag && tag.t !== 'ui' && !tag.ent && SHADOW_RECEIVERS.has(tag.t)) {
-          if (blueNoise(tag.wx ?? x, tag.wy ?? y) < 0.45) shadeCell(out[y][x]);
+          if (softLight && isWashedWater(out[y][x])) scaleWash(out[y][x], 0.8); // rain dulls water evenly
+          else if (blueNoise(tag.wx ?? x, tag.wy ?? y) < 0.45) shadeCell(out[y][x]);
         }
       }
     }
@@ -2093,7 +2131,9 @@ export function computeFrame(
         if (shaded && shaded[li] && LS[li] <= 0) o.dark = true;
 
         // soft light feathers the edge of a pool with blue noise, so the dim/bright boundary has no ring
-        const litHere = softLight ? ls >= 0.12 + bn * 0.22 : ls >= 0.12;
+        // water instead fades its dimming in with the light (below), so it needs no feathering
+        const litHere = softLight && !isWashedWater(o) ? ls >= 0.12 + bn * 0.22 : ls >= 0.12;
+        const waterLit = Math.min(1, ls / 0.12);
         if (flash) {
           if (o.bg === '#000000' && bn < 0.55) o.bg = '#3300ff';
           else if (o.bg === '#404040') o.bg = '#606060';
@@ -2115,7 +2155,7 @@ export function computeFrame(
           if (sky.amb < 0.45) {
             if (o.bg === '#404040') o.bg = '#000000';
             else if (o.bg === '#606060' || o.bg === '#808080') o.bg = '#404040';
-            else if (o.bg === '#3300ff' && o.wash !== undefined) o.wash = Math.round(o.wash * 0.55 * 100) / 100;
+            else if (isWashedWater(o)) scaleWash(o, 0.55 + 0.45 * waterLit);
             else if (o.bg === '#3300ff' && bn < 0.65) o.bg = '#000000';
             if (!o.accent && !tag.ent) {
               if (o.fg === '#404040') o.fg = '#000000';
@@ -2125,6 +2165,10 @@ export function computeFrame(
               // soft light: one even night shade, not a speckle of indigo and charcoal
               else if (o.fg !== '#000000') o.fg = softLight ? '#404040' : bn < 0.5 ? '#3300ff' : '#404040';
             }
+          } else if (softLight && isWashedWater(o)) {
+            // dusk on water is one even dimming, not a dither of light and dark cells
+            const f = 0.6 + 0.4 * (sky.amb - 0.45) / 0.33;
+            scaleWash(o, f + (1 - f) * waterLit);
           } else if (bn > sky.amb) {
             shadeCell(o);
             if (!o.accent && !tag.ent && o.fg === '#404040') o.fg = '#000000';
@@ -2141,7 +2185,9 @@ export function computeFrame(
           const ny = (y - (v.y + v.h / 2)) / (v.h / 2);
           const d = Math.sqrt(nx * nx + ny * ny) / 1.25;
           const k = Math.max(0, Math.min(1, (d - 0.5) / 0.5 + (bn - 0.5) * 0.18)) * vignette;
-          if (k > 0.25) {
+          if (softLight && isWashedWater(o)) {
+            if (k > 0) scaleWash(o, 1 - 0.45 * k); // the vignette deepens water smoothly toward the edges
+          } else if (k > 0.25) {
             shadeCell(o);
             if (!o.accent && (o.fg === '#404040' || o.fg === '#3300ff')) o.fg = '#000000';
           }
@@ -2227,10 +2273,13 @@ export function computeFrame(
   shoreFoam(out, tags, v, W, H, motion ? t : 0, softLight);
   connectedBorders(out, tags, v, W, H, ctx.toolTier ?? 0);
   if (ctx.fx?.length) drawFx(out, ctx.fx, v, W, H, motion);
-  if (!ctx.indoor) worldMargin(out, tags, buf, v, ctx.divX, ctx.divY, boxes, softLight);
+  // the soft look borrows the margin after the focus pool, so it continues the world as drawn
+  // (a river thinned toward the edges stays thin past them, instead of brightening into end caps)
+  if (!ctx.indoor) { if (!softLight) worldMargin(out, tags, buf, v, ctx.divX, ctx.divY, boxes); }
   else if (ctx.mapName !== 'mine') indoorFrame(out, tags, buf, v, ctx.divX, ctx.divY, boxes);
   if (palette === 'isotope' && !scr.highContrast) {
     applyFocusPool(out, tags, v, W, H, !!ctx.indoor, lightMap, boxes);
+    if (!ctx.indoor) worldMargin(out, tags, buf, v, ctx.divX, ctx.divY, boxes, true);
     applyBreathingHalos(out, tags, v, W, H, boxes);
     applyLightBlooms(out, tags, v, W, H, ctx, sky, F, boxes, beacon, motion ? t : 0);
   }
@@ -2599,21 +2648,27 @@ function applyFocusPool(
       ) {
         continue;
       }
-      if (lightMap && lightMap[y * W + x] >= 0.14) continue;
-
       let dMin = 99;
       for (const a of anchors) {
         const d = Math.hypot((x - a.x) / a.rx, (y - a.y) / a.ry);
         if (d < dMin) dMin = d;
       }
+      // washed water thins smoothly with distance (no noise, no ring, no lit islands), so a
+      // river reads as one surface fading away from you instead of a patchwork of cells
+      const washed = o.wash !== undefined && o.bg === '#3300ff';
+      if (washed) {
+        const k = Math.max(0, Math.min(1, (dMin - 1) / 0.6));
+        const far = Math.min(o.wash!, 0.14);
+        o.wash = Math.round((o.wash! + (far - o.wash!) * k) * 100) / 100;
+      }
+      if (lightMap && lightMap[y * W + x] >= 0.14) continue;
+
       const d = dMin + (blueNoise(tg.wx ?? x, tg.wy ?? y) - 0.5) * 0.24;
       if (d <= 1.0) continue;
 
       if (d > 1.48) {
         o.fg = calmFar(o.fg);
-        // washed water just thins out with distance, so the shoreline never cuts off at a ring
-        if (o.wash !== undefined && o.bg === '#3300ff') o.wash = Math.min(o.wash, 0.14);
-        else if (o.bg !== '#000000') o.bg = o.bg === '#3300ff' ? '#000000' : '#404040';
+        if (!washed && o.bg !== '#000000') o.bg = o.bg === '#3300ff' ? '#000000' : '#404040';
         o.bold = false;
         o.glow = undefined;
         o.detail = undefined;

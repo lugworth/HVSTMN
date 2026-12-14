@@ -4,7 +4,7 @@ import { contourPattern } from './contour';
 import { FARM_SYMBOLS, FARM_SYMBOL_FALLBACK } from './farm-symbols';
 import { readFileSync } from 'node:fs';
 import { Screen, RenderCtx } from './screen';
-import { grey, windowLit, blueNoise, toneFor, shakeOffset, TIER_COLOURS, edgeGlyph, resetTrail, computeFrame, drawFrame, frameSignature, frameDirtyRect, skyFor, mix, inAnyBox, hexToRgb, hash, lightning, toIsotope, STRICT_ISOTOPE_HEXES, FARM_CHROME, HUD_PANEL_BG, rgbToHex, neon, hsv, lightReach, cropFamily, themeFor, THEMES, type OutCell } from './enhanced';
+import { grey, windowLit, blueNoise, toneFor, shakeOffset, TIER_COLOURS, edgeGlyph, resetTrail, computeFrame, drawFrame, frameSignature, frameDirtyRect, skyFor, mix, inAnyBox, hexToRgb, hash, lightning, toIsotope, STRICT_ISOTOPE_HEXES, FARM_CHROME, HUD_PANEL_BG, rgbToHex, neon, hsv, lightReach, cropFamily, themeFor, THEMES, WipeClock, type OutCell } from './enhanced';
 
 const lum = (hex: string) => {
   const [r, g, b] = hexToRgb(hex);
@@ -2266,6 +2266,30 @@ describe('soft look: smooth light, washed colour', () => {
     assert.ok(mono.flat().every((o) => o.wash === undefined), 'mono margin has no wash');
   });
 
+  test('dusk, rain and the night vignette dim water evenly, with no dither between cells', () => {
+    const lake = (over: Partial<RenderCtx>) => {
+      const s = scene(over);
+      for (let y = 4; y < 16; y++) for (let x = 4; x < 46; x++) { s.put(x, y, '~', '0D', '00'); s.tag(x, y, { t: 'water', wx: x, wy: y }); }
+      s.put(25, 17, '@', '07', '00', true);
+      s.tag(25, 17, { t: 'grass', wx: 25, wy: 17, ent: 'player' });
+      return s;
+    };
+    for (const [name, over] of [
+      ['dusk', { minutes: 18 * 60 + 40 }],
+      ['rain', { weather: 'Rain' }],
+      ['night', { minutes: 22 * 60 }],
+    ] as [string, Partial<RenderCtx>][]) {
+      const out = computeFrame(lake(over), 0);
+      const row = out[10].slice(8, 42);
+      assert.ok(row.every((o) => o.bg === '#3300ff' && o.wash !== undefined), `${name}: still one washed surface`);
+      const jumps = row.slice(1).map((o, i) => Math.abs(o.wash! - row[i].wash!));
+      assert.ok(Math.max(...jumps) <= 0.04, `${name}: neighbours differ by at most a step of the gradient (${Math.max(...jumps)})`);
+    }
+    // negative case: the strict look keeps its dithered banding
+    const mono = computeFrame(lake({ minutes: 18 * 60 + 40, palette: 'mono' }), 0);
+    assert.ok(mono[10].every((o) => o.wash === undefined), 'mono has no wash to smooth');
+  });
+
   test('drawFrame paints soft foam at its opacity and restores full alpha after', () => {
     const frame: OutCell[][] = Array.from({ length: 4 }, () =>
       Array.from({ length: 6 }, () => ({ ch: ' ', fg: '#808080', bg: '#000000', bold: false })),
@@ -2286,5 +2310,42 @@ describe('soft look: smooth light, washed colour', () => {
     drawFrame(canvas, frame, { cw: 10, ch: 20, fontPx: 16, font: 'monospace', dpr: 1 });
     assert.ok(calls.includes('rect:20,20:#ffffff@0.3'), 'soft foam drawn translucent');
     assert.ok(calls.includes('rect:20,40:#808080@1'), 'a path kerb after it is solid again');
+  });
+});
+
+describe('the map-change iris plays on the display clock', () => {
+  test('a wipe the engine stamped once keeps opening between engine draws, then lets go', () => {
+    const clock = new WipeClock();
+    const ctx: { wipe?: { age: number; duration: number; focus?: [number, number] } } = { wipe: { age: 0.01, duration: 0.32, focus: [25, 10] } };
+    const ages: number[] = [];
+    let wants = true;
+    for (let now = 100; wants && now < 101; now += 1 / 60) {
+      wants = clock.sync(ctx, now);
+      if (ctx.wipe) ages.push(ctx.wipe.age);
+    }
+    assert.ok(ages.length >= 16, `about one step per display frame (${ages.length})`);
+    for (let i = 1; i < ages.length; i++) assert.ok(ages[i] > ages[i - 1], 'the iris never stalls on one frame');
+    assert.equal(ctx.wipe, undefined, 'dropped once it has played');
+    assert.equal(wants, false, 'and stops asking for frames');
+    // the frames it drives really do open up: the far corner is dark early, clear later
+    const s = scene({ season: 3, wipe: { age: 0.03, duration: 0.32, focus: [25, 10] } }); // snow, so open ground is bright
+    const early = computeFrame(s, 1)[2][2].bg;
+    s.ctx!.wipe = { age: 0.3, duration: 0.32, focus: [25, 10] };
+    const late = computeFrame(s, 1)[2][2].bg;
+    assert.ok(lum(early) < lum(late), 'the corner is still closed early on, open by the end');
+  });
+
+  test('a fresh engine draw resets the count; reduced motion and no wipe ask for nothing', () => {
+    const clock = new WipeClock();
+    const ctx: { wipe?: { age: number; duration: number } } = { wipe: { age: 0, duration: 0.32 } };
+    clock.sync(ctx, 10);
+    clock.sync(ctx, 10.1);
+    ctx.wipe = { age: 0.05, duration: 0.32 }; // the engine drew again with its own age
+    clock.sync(ctx, 10.1);
+    assert.ok(Math.abs(ctx.wipe!.age - 0.05) < 1e-9, 'trusts the engine\'s new stamp');
+    const still: { wipe?: { age: number; duration: number } } = { wipe: { age: 0, duration: 0.32 } };
+    assert.equal(new WipeClock().sync(still, 5, true), false);
+    assert.equal(still.wipe, undefined, 'reduced motion: no iris at all');
+    assert.equal(new WipeClock().sync({}, 5), false, 'no wipe, no frames');
   });
 });

@@ -2895,7 +2895,8 @@ export class Game {
     this.cam_x = null;
     this.cam_y = null;
     if (this.started && prev !== mp) {
-      this.warp_fx = { born: Date.now() / 1000, duration: 0.22 };
+      // long enough to read as a threshold, short enough never to hold up a walk (about 150-500 ms)
+      this.warp_fx = { born: Date.now() / 1000, duration: 0.32 };
     }
     this.update_npcs();
     if (!this.map.indoor) {
