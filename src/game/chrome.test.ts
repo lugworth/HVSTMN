@@ -232,7 +232,7 @@ describe('season, weather, and status chrome', () => {
     const { divX, divY } = s.ctx!;
     const panel = out.slice(0, divY).map((r) => r.slice(divX + 1));
     // the value after a label, skipping leaders and the frame; a long hint wraps to the next row
-    const ink = (cells: OutCell[]) => cells.filter((o) => o.ch.trim() && !'.|+-'.includes(o.ch));
+    const ink = (cells: OutCell[]) => cells.filter((o) => o.ch.trim() && !/^[.|+\-·◆─-╿]$/.test(o.ch));
     const valueAfter = (label: string) => {
       const y = panel.findIndex((r) => text(r).includes(label));
       assert.ok(y >= 0, `${label} row is shown`);
@@ -249,7 +249,6 @@ describe('season, weather, and status chrome', () => {
     assert.ok(panel.some((r) => text(r).includes('YEAR') && r.some((o) => o.fg === '#00ffff')), 'headings stay cyan');
   });
 
-  test('winter and snow fit in the ASCII almanac', () => {
   test('winter and snow display celestial icon in the ornate almanac', () => {
     const { s, out } = farm(80, 24, (g) => { g.season = 3; g.weather = 'Snow'; g.minutes = 12 * 60; });
     const panel = out.slice(0, s.ctx!.divY).map((r) => text(r.slice(s.ctx!.divX + 1))).join('\n');
