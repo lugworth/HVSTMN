@@ -12147,12 +12147,15 @@ export class Game {
       s.put(x, row, text[0], '07', '00', true);
       s.tag(x, row, { t: 'ui', k: 'hud:label', label: { text, scale, w: width, h } });
     };
-    // Farm chrome: a post-and-rail fence between blocks, and ledger rows with dot leaders.
+    // Farm chrome: ornate post-and-rail divider between Almanac blocks, and ledger rows with dot leaders.
     const rail = (row: number) => {
       if (row >= end) return;
+      const mid = Math.floor(w / 2);
       for (let i = 0; i < w; i++) {
-        s.put(x + i, row, fencePost(i, w) ? '+' : '-', '01');
-        s.tag(x + i, row, { t: 'ui', k: 'hud:fence' });
+        const isPost = fencePost(i, w);
+        s.put(x + i, row, isPost ? '+' : '-', '01');
+        const k = i === mid && w >= 11 ? 'hud:almanac:gem' : isPost ? 'hud:almanac:post' : 'hud:almanac:div';
+        s.tag(x + i, row, { t: 'ui', k });
       }
     };
     const ledger = (row: number, name: string, value: string, col = '05') => {
@@ -12181,14 +12184,18 @@ export class Game {
     }
     y += dayH;
     const weatherMark = this.weather === 'Sunny' ? '*' : this.weather === 'Rain' ? '~' : this.weather === 'Snow' ? '.' : '!';
-    const weatherStr = `${weatherMark} ${this.weather.toUpperCase()}`;
+    const enhancedIcons = s.style === 'enhanced' && !!s.ctx;
+    const weatherStr = `${enhancedIcons ? ' ' : weatherMark} ${this.weather.toUpperCase()}`;
     line(y, weatherStr, WEATHER_COL[this.weather] || '09');
+    if (enhancedIcons && y < end) s.ctx!.icons.push({ x, y, icon: 'weather' });
     if (this.has_hearth_ward() && y < end && w >= weatherStr.length + 8) {
       const wardBadge = '✦ WARD';
       s.put(x + w - wardBadge.length, y, wardBadge, '0E', '00', true);
     } else if (compact && y < end && w >= weatherStr.length + 4) {
       const compactMoon = clip(`${moon.glyph} ${moon.name}`, Math.max(1, w - weatherStr.length - 1));
       s.put(x + w - compactMoon.length, y, compactMoon, moon.col);
+    } else if (!compact && moon.isSpooky && y < end && w >= weatherStr.length + 3) {
+      s.put(x + w - 1, y, '✦', moon.col, '00', true);
     }
     y += 1 + gap;
 
@@ -12236,12 +12243,25 @@ export class Game {
     if (y < end) this.draw_almanac_meter(x, y, w, fraction, staminaCol);
     y++;
     const hasTruthGem = Boolean(this.inv['Gem of Truth'] || this.truth_jewels >= 9);
+    const fatigueRow = y;
+    const fatigueCol = this.fatigue < 50 ? (hasTruthGem ? '0C' : '04') : this.fatigue < 80 ? '09' : '08';
     pair(
       y++,
       hasTruthGem ? 'FATIGUE ★' : 'FATIGUE',
       `${this.fatigue}/100`,
-      this.fatigue < 50 ? (hasTruthGem ? '0C' : '04') : this.fatigue < 80 ? '09' : '08',
+      fatigueCol,
     );
+    if (fatigueRow < end) {
+      const fFrac = clamp(this.fatigue / 100, 0, 1);
+      const fBarCol = this.fatigue < 50 ? '0C' : this.fatigue < 80 ? '09' : '08';
+      for (let i = 0; i < w; i++) {
+        const prev = s.tags[fatigueRow]?.[x + i];
+        s.tag(x + i, fatigueRow, {
+          ...(prev ?? { t: 'ui' }),
+          subBar: { frac: fFrac, pos: i, len: w, col: fBarCol, track: '01' },
+        });
+      }
+    }
     y += gap;
     ledger(y++, 'GOLD', `${this.gold}G`, '09');
     const binValue = py_sum(Object.entries(this.bin).map(([item, qty]) => (ITEMS[item] ? ITEMS[item][0] : 0) * qty));
@@ -12315,26 +12335,46 @@ export class Game {
   private draw_almanac_frame(x: number, top: number, w: number, bottom: number): void {
     const s = this.scr;
     const right = x + w - 1;
+    const midX = x + Math.floor(w / 2);
+    const midY = top + Math.floor((bottom - top) / 2);
     const rail = '+' + '-'.repeat(w - 2) + '+';
     for (const y of [top, bottom]) {
       s.put(x, y, rail, '01');
-      for (let cx = x; cx <= right; cx++) s.tag(cx, y, { t: 'ui', k: 'hud:fence' });
+      for (let cx = x; cx <= right; cx++) {
+        let k: string;
+        if (cx === x) k = y === top ? 'hud:almanac:tl' : 'hud:almanac:bl';
+        else if (cx === right) k = y === top ? 'hud:almanac:tr' : 'hud:almanac:br';
+        else if (cx === midX && w >= 12) k = 'hud:almanac:gem';
+        else if (w >= 16 && (cx === x + 4 || cx === right - 4)) k = 'hud:almanac:post';
+        else k = 'hud:almanac:h';
+        s.tag(cx, y, { t: 'ui', k });
+      }
     }
     for (let y = top + 1; y < bottom; y++) {
       for (const cx of [x, right]) {
         s.put(cx, y, '|', '01');
-        s.tag(cx, y, { t: 'ui', k: 'hud:fence' });
+        const k = y === midY && bottom - top >= 10 ? 'hud:almanac:vgem' : 'hud:almanac:v';
+        s.tag(cx, y, { t: 'ui', k });
       }
     }
   }
 
   private draw_almanac_meter(x: number, y: number, w: number, fraction: number, col: string): void {
     const s = this.scr;
-    const filled = Math.round(fraction * (w - 2));
+    const inner = Math.max(1, w - 2);
+    const filled = Math.round(fraction * inner);
     s.put(x, y, '[', '04');
+    s.tag(x, y, { t: 'ui', k: 'hud:meter:capl' });
     s.put(x + 1, y, '#'.repeat(filled), col, '00', true);
-    s.put(x + 1 + filled, y, '.'.repeat(w - 2 - filled), '03');
+    for (let i = 0; i < filled; i++) {
+      s.tag(x + 1 + i, y, { t: 'ui', k: 'hud:meter:fill' });
+    }
+    s.put(x + 1 + filled, y, '.'.repeat(inner - filled), '03');
+    for (let i = filled; i < inner; i++) {
+      s.tag(x + 1 + i, y, { t: 'ui', k: 'hud:meter:empty' });
+    }
     s.put(x + w - 1, y, ']', '04');
+    s.tag(x + w - 1, y, { t: 'ui', k: 'hud:meter:capr' });
   }
 
   /** Compact INFO almanac bounded above the message rail. */
@@ -12402,7 +12442,9 @@ export class Game {
     }
     this.draw_almanac_frame(x, 1, w, row);
     for (let y = 2; y < row; y++) {
-      for (let cx = x + 1; cx < right; cx++) s.tag(cx, y, { t: 'ui' });
+      for (let cx = x + 1; cx < right; cx++) {
+        if (!s.tags[y]?.[cx]) s.tag(cx, y, { t: 'ui' });
+      }
     }
   }
 

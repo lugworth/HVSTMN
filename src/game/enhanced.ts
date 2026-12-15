@@ -855,17 +855,17 @@ export function styleTile(F: Frame, x: number, y: number, tag: CellTag, cell: Ce
     const soil = groundBg(F, tag);
     switch (k) {
       case 'obj:weed':
-        return { ch: 'ψ', fg: toStrictIsotope(th.weed), bg: soil, bold: false };
+        return { ch: 'ψ', fg: toStrictIsotope(th.weed), bg: soil, bold: true };
       case 'obj:stone':
-        return { ch: '•', fg: '#d0d0d0', bg: soil, bold: true };
+        return { ch: '●', fg: '#e0e0e0', bg: soil, bold: true };
       case 'obj:rock':
-        return { ch: '•', fg: '#808080', bg: soil, bold: true };
+        return { ch: '◆', fg: '#c0c0c0', bg: '#404040', bold: true };
       case 'obj:boulder':
-        return { ch: '●', fg: '#c0c0c0', bg: '#404040', bold: false };
+        return { ch: '●', fg: '#e0e0e0', bg: '#404040', bold: true, detail: { ch: '·', fg: '#ffffff' } };
       case 'obj:stump':
-        return { ch: FARM_SYMBOLS.stump, fg: '#ff9900', bg: soil, bold: false };
+        return { ch: FARM_SYMBOLS.stump, fg: '#ff9900', bg: '#404040', bold: true };
       case 'obj:branch':
-        return { ch: '╱', fg: '#ff9900', bg: soil, bold: true };
+        return { ch: '╱', fg: '#ff9900', bg: soil, bold: true, detail: { ch: '·', fg: '#c0c0c0' } };
       case 'obj:dig': {
         const wriggle = F.t > 0 && Math.floor(F.t * 2 + hs * 8) % 5 === 0;
         return { ch: wriggle ? '∫' : '§', fg: '#ff9900', bg: '#404040', bold: true, accent: true };
@@ -1111,11 +1111,12 @@ export function styleTile(F: Frame, x: number, y: number, tag: CellTag, cell: Ce
       return { ch: hs < 0.5 ? '▓' : '▒', fg: '#606060', bg: '#000000', bold: false };
     }
     case 'floor': {
+      // Cohesive woven hearth rug around the farmhouse table (calm charcoal weave + delicate corner tassels)
       const orthoTable = [[-2, 0], [2, 0], [0, -1], [0, 1], [-1, 0], [1, 0]].some(([dx, dy]) => F.tags[y + dy]?.[x + dx]?.t === 'table');
       const diagTable = !orthoTable && [[-2, 1], [2, 1], [-2, -1], [2, -1]].some(([dx, dy]) => F.tags[y + dy]?.[x + dx]?.t === 'table');
-      if (diagTable) return { ch: '░', fg: '#ff0099', bg: '#000000', bold: false };
+      if (diagTable) return { ch: '·', fg: '#ff0099', bg: '#000000', bold: false, detail: { ch: '·', fg: '#606060' } };
       if (orthoTable) return { ch: '░', fg: '#404040', bg: '#000000', bold: false };
-      return { ch: hs < 0.08 ? '·' : wy % 2 ? '─' : ' ', fg: '#404040', bg: '#000000', bold: false };
+      return { ch: hs < 0.08 ? '·' : wy % 2 && hs < 0.42 ? '─' : ' ', fg: '#404040', bg: '#000000', bold: false };
     }
     case 'mfloor': {
       const biome = F.mineFloor && F.mineFloor >= 25 ? mineBiomeFor(F.mineFloor, F.mineType) : null;
@@ -1138,15 +1139,25 @@ export function styleTile(F: Frame, x: number, y: number, tag: CellTag, cell: Ce
     case 'bed': {
       const left = F.tags[y][x - 1];
       const head = !left || left.t !== 'bed';
-      if (head) return { ch: '▀', fg: '#ffffff', bg: '#404040', bold: false };
-      return { ch: '░', fg: '#00ffff', bg: '#000000', bold: false };
+      if (head) return { ch: '▄', fg: '#ffffff', bg: '#404040', bold: false, detail: { ch: '─', fg: '#c0c0c0' } };
+      return { ch: '▒', fg: '#00ffff', bg: '#3300ff', wash: F.soft ? 0.32 : undefined, bold: false, detail: { ch: '✦', fg: '#cc00ff' } };
     }
     case 'tv':
       return { ch: '▣', fg: '#00ffff', bg: '#000000', bold: true, glow: '#00ffff', glowR: 6, accent: true };
     case 'cal':
       return { ch: '▤', fg: '#d0d0d0', bg: '#000000', bold: false, detail: { ch: '▪', fg: '#ff0099' }, accent: true };
-    case 'table':
-      return { ch: '▀', fg: '#ff9900', bg: '#000000', bold: false };
+    case 'table': {
+      const left = F.tags[y]?.[x - 1];
+      const above = F.tags[y - 1]?.[x];
+      const candle = (!left || left.t !== 'table') && (!above || above.t !== 'table');
+      return {
+        ch: candle ? '╤' : '═',
+        fg: '#ff9900',
+        bg: '#000000',
+        bold: candle,
+        detail: candle ? { ch: '✦', fg: '#ffffff' } : undefined,
+      };
+    }
     case 'counter':
       return { ch: '▀', fg: '#ff9900', bg: '#404040', bold: false };
     case 'kitchen':
@@ -1168,7 +1179,12 @@ export function styleTile(F: Frame, x: number, y: number, tag: CellTag, cell: Ce
     case 'record_player':
       return { ch: '♪', fg: '#ff0099', bg: '#000000', bold: true, glow: '#cc00ff', glowR: 4, accent: true };
     case 'rug':
-      return { ch: '░', fg: (wx + wy) % 4 === 0 ? '#ff0099' : '#606060', bg: '#000000', bold: false };
+      return {
+        ch: (wx + wy) % 2 === 0 ? '░' : '·',
+        fg: wx % 3 === 0 && wy % 2 === 0 ? '#cc00ff' : '#606060',
+        bg: '#000000',
+        bold: false,
+      };
     case 'lamp':
       return { ch: '✶', fg: '#ff9900', bg: '#000000', bold: true, glow: '#ff9900', glowR: 8, accent: true };
     case 'up':
@@ -1229,7 +1245,12 @@ export function styleTile(F: Frame, x: number, y: number, tag: CellTag, cell: Ce
       const wind = F.indoor ? 1 : F.weather === 'Typhoon' ? 2.4 : F.weather === 'Rain' || F.weather === 'Blizzard' ? 1.5 : 1;
       const r = valueNoise(wx / 3 - T * 0.5 * wind, wy * 0.9, 21) * 0.8 + hash(wx, wy, 23) * 0.2;
       if (wind > 2 && depth >= 3 && r > 0.66) return { ch: '≋', fg: '#ffffff', bg, wash, bold: true };
-      const ch = r > 0.64 ? '≈' : r > 0.54 ? '∼' : ' ';
+      // Animated pond & spring surface ripples: gentle concentric ring pulses
+      if ((tag.t === 'pond' || tag.t === 'spring' || tag.t === 'fountain') && depth >= 1) {
+        const ring = hash(wx, wy, 151 + (Math.floor(T * 1.4) % 29));
+        if (ring < 0.085) return { ch: '◦', fg: '#00ffff', bg, wash, bold: false };
+      }
+      const ch = r > 0.64 ? '≈' : r > 0.52 ? '∼' : ' ';
       return { ch, fg: depth <= 1 ? '#00ffff' : fgc, bg, wash, bold: false };
     }
   }
@@ -1296,8 +1317,13 @@ function contourTile(F: Frame, tag: CellTag, o: OutCell, palette: PaletteMode = 
     const keepFlora = SEASONAL_FLORA.has(o.ch);
     if (fullCol) {
       if (F.theme.snow || keepFlora) return o;
+      // Keep unworked farmable field earth calm so clearable debris, crops, and reticle stand out cleanly.
+      if (tag.t === 'field') {
+        const speck = hash(x * 2, y * 2, 137);
+        return { ...o, ch: speck < 0.14 ? '·' : ' ', fg: '#404040', bold: false };
+      }
       const texture: ContourTexture = { x, y, kind: tag.t === 'sand' ? 'sand' : 'ground' };
-      const contourCol = tag.t === 'sand' ? toStrictIsotope(F.theme.sandFg) : toStrictIsotope(F.theme.contourFg);
+      const contourCol = tag.t === 'sand' ? toStrictIsotope(F.theme.sandFg) : '#404040';
       return { ...o, ch: contourPattern(texture, 1), fg: contourCol, bold: false, texture };
     }
     const g = MONO_GROUND[tag.t as 'grass' | 'field' | 'sand'];
@@ -1723,6 +1749,18 @@ export function computeFrame(
         else if (k === 'bar') o = { ch: '█', fg: toStrictIsotope(pal(cell[1])), bg: '#000000', bold: false };
         else if (k === 'bar:empty') o = { ch: '░', fg: '#404040', bg: '#000000', bold: false };
         else if (k === 'hud:fence') o = { ch: cell[0], fg: cell[0] === '+' ? FENCE_POST : FENCE_RAIL, bg: '#000000', bold: false };
+        else if (k === 'hud:almanac:tl') o = { ch: '╭', fg: FENCE_POST, bg: '#000000', bold: false };
+        else if (k === 'hud:almanac:tr') o = { ch: '╮', fg: FENCE_POST, bg: '#000000', bold: false };
+        else if (k === 'hud:almanac:bl') o = { ch: '╰', fg: FENCE_POST, bg: '#000000', bold: false };
+        else if (k === 'hud:almanac:br') o = { ch: '╯', fg: FENCE_POST, bg: '#000000', bold: false };
+        else if (k === 'hud:almanac:h' || k === 'hud:almanac:div') o = { ch: '═', fg: FENCE_RAIL, bg: '#000000', bold: false };
+        else if (k === 'hud:almanac:post') o = { ch: '╪', fg: FENCE_POST, bg: '#000000', bold: false };
+        else if (k === 'hud:almanac:gem' || k === 'hud:almanac:vgem') o = { ch: '◆', fg: FENCE_POST, bg: '#000000', bold: true };
+        else if (k === 'hud:almanac:v') o = { ch: '│', fg: FENCE_RAIL, bg: '#000000', bold: false };
+        else if (k === 'hud:meter:capl') o = { ch: '▏', fg: FENCE_RAIL, bg: '#000000', bold: false };
+        else if (k === 'hud:meter:capr') o = { ch: '▕', fg: FENCE_RAIL, bg: '#000000', bold: false };
+        else if (k === 'hud:meter:fill') o = { ch: '▰', fg: toStrictIsotope(pal(cell[1])), bg: '#000000', bold: true };
+        else if (k === 'hud:meter:empty') o = { ch: '▱', fg: '#404040', bg: '#000000', bold: false };
         else if (k === 'hud:legend') o = { ch: cell[0], fg: '╭╮╰╯'.includes(cell[0]) ? FENCE_POST : '─│'.includes(cell[0]) ? FENCE_RAIL : toStrictIsotope(pal(cell[1])), bg: '#000000', bold: cell[3] };
         else if (k === 'valley:link') o = { ch: cell[0], fg: FENCE_RAIL, bg: '#000000', bold: false };
         else if (k === 'hud:sign') o = { ch: cell[0], fg: toStrictIsotope(pal(cell[1])), bg: SIGN_BOARD, bold: cell[3] };
@@ -2243,20 +2281,26 @@ export function computeFrame(
         } else if (
           motion &&
           outdoorFx &&
-          sky.amb < 0.72 &&
-          (ctx.moonPhase === 'veil_moon' || ctx.moonPhase === 'harvest_moon') &&
-          tag.t === 'grass' &&
-          !tag.ent
+          (sky.amb < 0.78 || ctx.minutes < 450) &&
+          (tag.t === 'grass' || tag.t === 'field') &&
+          !tag.ent &&
+          !tag.k
         ) {
           const wx = tag.wx ?? x;
           const wy = tag.wy ?? y;
-          if (hash(wx, wy, 191) < 0.022 && hash(wx, wy, 193 + (Math.floor(t * 1.2) % 36)) > 0.42) {
-            const mistCol = ctx.moonPhase === 'veil_moon' ? '#cc00ff' : '#ff9900';
-            o.ch = hash(wx, wy, 197) > 0.5 ? '·' : '~';
+          const nearWaterOrTree = [[-1, 0], [1, 0], [0, -1], [0, 1]].some(([dx, dy]) => {
+            const nt = tags[y + dy]?.[x + dx];
+            return !!nt && (WATERY.has(nt.t) || nt.t === 'tree');
+          });
+          const spookyMoon = ctx.moonPhase === 'veil_moon' || ctx.moonPhase === 'harvest_moon';
+          const chance = nearWaterOrTree ? (spookyMoon ? 0.036 : 0.022) : (spookyMoon && sky.amb < 0.72 ? 0.018 : 0);
+          if (chance > 0 && hash(wx, wy, 191) < chance && hash(wx, wy, 193 + (Math.floor(t * 1.1) % 36)) > 0.45) {
+            const mistCol = ctx.moonPhase === 'veil_moon' ? '#cc00ff' : nearWaterOrTree && ctx.minutes < 450 ? '#00ffff' : '#ff9900';
+            o.ch = hash(wx, wy, 197) > 0.68 ? '∘' : '·';
             o.fg = mistCol;
             o.bold = false;
             o.glow = mistCol;
-            o.glowR = 5;
+            o.glowR = 4;
             o.accent = true;
           }
         }
@@ -2750,7 +2794,8 @@ function calmFills(out: OutCell[][], tags: (CellTag | null)[][], boxes: Screen['
       const tg = tags[y]?.[x];
       if (o.ui || !tg || tg.t === 'ui' || o.wash !== undefined || !CHROMA_BG.has(o.bg)) continue;
       if (inAnyBox(boxes, x, y)) continue;
-      o.wash = tg.hl ? 0.62 : 0.42;
+      // Keep faced-tile highlight gentle so it reads as a soft reticle wash rather than a solid purple block
+      o.wash = tg.hl ? 0.24 : 0.42;
     }
   }
 }
@@ -2862,6 +2907,9 @@ function applyLightBlooms(
         ) {
           // Clerestory daylight shaft spilling downward onto the oak floor
           setBloom(x, y + 1, '#ff9900', 2.1, goldenHour ? 0.16 : 0.13);
+        } else if (tg.t === 'table' && o.detail?.ch === '✦') {
+          // Soft warm brass-candle bloom on the farmhouse oak table
+          setBloom(x, y, '#ff9900', 1.9, 0.14 + flick(x, y, 4.4, 0.02));
         } else if (tg.t === 'clock') {
           setBloom(x, y, '#00ffff', 1.4, 0.09);
         }
@@ -2891,41 +2939,41 @@ function applyLightBlooms(
         if (beaconHere) {
           setBloom(x, y, '#ffffff', 3.4, 0.30);
         } else if (sky.windowsLit && windowLit(ctx.minutes, tg.wx ?? x, tg.wy ?? y)) {
-          setBloom(x, y, '#ff9900', 2.4, 0.23 + flick(x, y, 3.5, 0.02));
-        } else if (fair && sky.amb > 0.72) {
-          setBloom(x, y, goldenHour ? '#ff9900' : '#00ffff', 1.5, 0.11);
+          setBloom(x, y, '#ff9900', 2.4, 0.22 + flick(x, y, 3.5, 0.02));
+        } else if (fair && (goldenHour || sky.amb > 0.72)) {
+          setBloom(x, y, goldenHour ? '#ff9900' : '#00ffff', goldenHour ? 1.9 : 1.5, goldenHour ? 0.14 : 0.11);
         }
       } else if (tg.t === 'door') {
         if (sky.windowsLit) {
-          setBloom(x, y, '#ff9900', 2.4, 0.22 + flick(x, y, 3.3, 0.02));
+          setBloom(x, y, '#ff9900', 2.4, 0.21 + flick(x, y, 3.3, 0.02));
         } else if (o.ch === '▯') {
-          setBloom(x, y, '#ff9900', 2.2, 0.19);
+          setBloom(x, y, '#ff9900', 2.2, 0.18);
         } else if (fair) {
-          setBloom(x, y, '#ff9900', 1.6, 0.11);
+          setBloom(x, y, '#ff9900', goldenHour ? 2.0 : 1.6, goldenHour ? 0.15 : 0.11);
         }
       } else if (tg.t === 'farm_lamp' || tg.t === 'farm_shell_lamp' || tg.t === 'town_lantern') {
         const gold = tg.t === 'town_lantern' && ctx.townRank === 'S';
         const shell = tg.t === 'farm_shell_lamp';
         const col = gold ? '#ffffff' : shell ? '#00ffff' : '#ff9900';
-        if (sky.windowsLit) {
-          setBloom(x, y, col, gold ? 3.4 : 3.0, (gold ? 0.28 : 0.24) + flick(x, y, 5.1, 0.03));
+        if (sky.windowsLit || goldenHour) {
+          setBloom(x, y, col, gold ? 3.2 : 2.8, (sky.windowsLit ? (gold ? 0.26 : 0.22) : 0.15) + flick(x, y, 5.1, 0.02));
         } else {
           setBloom(x, y, col, 1.5, 0.10);
         }
       } else if (tg.t === 'fireplace') {
-        setBloom(x, y, '#ff9900', 3.0, 0.26 + flick(x, y, 6.7, 0.04));
+        setBloom(x, y, '#ff9900', 3.0, 0.25 + flick(x, y, 6.7, 0.03));
       } else if (WATERY.has(tg.t)) {
-        if (o.ch === '✦') {
-          setBloom(x, y, '#00ffff', 1.5, 0.14);
-        } else if ((tg.t === 'spring' || tg.t === 'fountain') && (tg.wx ?? x) % 3 === 0 && (tg.wy ?? y) % 2 === 0) {
-          setBloom(x, y, '#00ffff', 1.9, 0.10);
+        if (o.ch === '✦' || o.ch === '◦') {
+          setBloom(x, y, '#00ffff', o.ch === '✦' ? 1.6 : 1.3, o.ch === '✦' ? 0.14 : 0.09);
+        } else if ((tg.t === 'spring' || tg.t === 'fountain' || tg.t === 'pond') && (tg.wx ?? x) % 3 === 0 && (tg.wy ?? y) % 2 === 0) {
+          setBloom(x, y, '#00ffff', 1.8, 0.09);
         }
-      } else if (tg.t === 'grass' && o.ch === '·' && o.glow === '#ff9900') {
-        // Evening fireflies
-        setBloom(x, y, '#ff9900', 1.5, 0.18);
-      } else if (tg.t === 'grass' && o.glow === '#cc00ff') {
-        // Veil Moon drifting mist mote
-        setBloom(x, y, '#cc00ff', 1.4, 0.12);
+      } else if ((tg.t === 'grass' || tg.t === 'field') && o.ch === '·' && o.glow === '#ff9900') {
+        // Evening fireflies & warm twilight motes
+        setBloom(x, y, '#ff9900', 1.5, 0.16);
+      } else if ((tg.t === 'grass' || tg.t === 'field') && (o.glow === '#cc00ff' || o.glow === '#00ffff')) {
+        // Cozy twilight / Veil Moon / pond-edge drifting wisps
+        setBloom(x, y, o.glow, 1.5, 0.13);
       } else if ((tg.k || '').startsWith('crop:ripe') && !tg.ent) {
         // Dusk Jack-o'-Lantern warm glow on ripe Pumpkins, gentle shimmer on other ripe crops
         if (tg.cropName === 'Pumpkin' && !ctx.indoor && sky.amb < 0.72) {
@@ -3099,7 +3147,7 @@ function blendGroundEdges(out: OutCell[][], tags: (CellTag | null)[][], v: Rende
   }
 }
 
-/** Chimneys on the larger roofs, with smoke curling up from them. */
+/** Chimneys on the larger roofs, with hearth smoke curling up and gently downwind. */
 function chimneys(out: OutCell[][], tags: (CellTag | null)[][], v: RenderCtx['view'], t: number, W: number, H: number, weather: string) {
   if (weather === 'Typhoon') return;
   for (let y = v.y + 1; y < v.y + v.h && y < H; y++) {
@@ -3125,16 +3173,25 @@ function chimneys(out: OutCell[][], tags: (CellTag | null)[][], v: RenderCtx['vi
       out[y][cx] = { ...c, ch: '▐', fg: '#ff9900', glow: undefined };
       const seed = hash(start, y, 33);
       for (let k = 1; k <= 3; k++) {
-        const yy = y - k;
-        if (yy < v.y) break;
-        const drift = Math.round(Math.sin(t * 0.8 + k + seed * 6) * (k - 1) * 0.7);
+        const yy = Math.max(v.y, y - k);
+        // When the roof sits right below the top viewport edge, curl higher smoke wisps sideways along v.y
+        const capped = y - k < v.y;
+        const drift = capped
+          ? k - (y - v.y) + Math.round(Math.sin(t * 0.8 + k + seed * 6) * 0.6)
+          : Math.round(Math.sin(t * 0.8 + k + seed * 6) * (k - 1) * 0.7 + (k - 1) * 0.45);
         const xx = cx + drift;
         const tg = tags[yy]?.[xx];
         if (!tg || tg.t === 'ui' || tg.ent || tg.t === 'roof') continue;
-        const phase = (t * 0.9 + seed + k * 0.37) % 1;
-        if (phase < 0.25 * k - 0.2) continue;
+        const phase = (t * 0.85 + seed + k * 0.34) % 1;
+        if (k === 3 && phase < 0.28) continue;
         const o = out[yy][xx];
-        out[yy][xx] = { ...o, ch: k === 1 ? '°' : k === 2 ? '∘' : '·', fg: k === 1 ? '#e0e0e0' : k === 2 ? '#c0c0c0' : '#808080', bold: k === 1, glow: undefined };
+        out[yy][xx] = {
+          ...o,
+          ch: k === 1 ? (phase < 0.5 ? '°' : '∘') : k === 2 ? '∘' : '·',
+          fg: k === 1 ? '#d0d0d0' : k === 2 ? '#808080' : '#606060',
+          bold: false,
+          glow: undefined,
+        };
       }
     }
   }
@@ -4203,24 +4260,46 @@ export function drawFrame(g: CanvasRenderingContext2D, frame: OutCell[][], m: Me
     dx.push(x); dy.push(y); ds.push(str); df.push(fg);
   };
   const sliding: [OutCell, number, number][] = [];
-  /** A villager, animal or player disc: fill, rim and the facing dot. */
+  /** A villager, animal or player token: crisp hooded/medallion silhouette, subtle shadow base, and directional chevron. */
   const drawToken = (o: OutCell, px: number, py: number) => {
+    const cx = px + cw / 2;
+    const cy = py + ch / 2;
+    const isPlayer = !!o.face;
+    // Soft ground shadow anchor beneath the token
     g.beginPath();
-    g.ellipse(px + cw / 2, py + ch / 2, cw * 0.62, ch * 0.46, 0, 0, Math.PI * 2);
+    g.ellipse(cx, cy + ch * 0.24, cw * 0.48, ch * 0.22, 0, 0, Math.PI * 2);
+    g.fillStyle = '#000000';
+    g.fill();
+    // Main obsidian token body
+    g.beginPath();
+    g.ellipse(cx, cy, cw * (isPlayer ? 0.54 : 0.58), ch * (isPlayer ? 0.42 : 0.44), 0, 0, Math.PI * 2);
     g.fillStyle = o.token!;
     g.fill();
+    if (isPlayer) {
+      // Cozy hooded-cloak shoulder crescent at the base of the medallion
+      g.beginPath();
+      g.ellipse(cx, cy + ch * 0.2, cw * 0.44, ch * 0.22, 0, 0, Math.PI);
+      g.fillStyle = o.riding ? '#ff9900' : '#0066ff';
+      g.fill();
+    }
     if (o.rim) {
-      g.strokeStyle = o.rim;
-      g.lineWidth = o.riding ? 1.8 : 1.2;
+      g.beginPath();
+      g.ellipse(cx, cy, cw * (isPlayer ? 0.54 : 0.58), ch * (isPlayer ? 0.42 : 0.44), 0, 0, Math.PI * 2);
+      g.strokeStyle = isPlayer ? (o.riding ? '#ff9900' : '#00ffff') : o.rim;
+      g.lineWidth = o.riding ? 1.8 : 1.3;
       g.stroke();
     }
     if (o.face && (o.face[0] !== 0 || o.face[1] !== 0)) {
       const [fx, fy] = o.face;
-      const tipX = px + cw / 2 + fx * cw * 0.66;
-      const tipY = py + ch / 2 + fy * ch * 0.5;
+      const tipX = cx + fx * cw * 0.68;
+      const tipY = cy + fy * ch * 0.52;
+      const sz = Math.max(2.2, cw * 0.18);
       g.beginPath();
-      g.arc(tipX, tipY, Math.max(1.6, cw * 0.14), 0, Math.PI * 2);
-      g.fillStyle = o.fg;
+      g.moveTo(tipX, tipY);
+      g.lineTo(tipX - fx * sz - fy * sz * 0.65, tipY - fy * sz + fx * sz * 0.65);
+      g.lineTo(tipX - fx * sz + fy * sz * 0.65, tipY - fy * sz - fx * sz * 0.65);
+      g.closePath();
+      g.fillStyle = '#00ffff';
       g.fill();
     }
   };
@@ -4426,6 +4505,30 @@ export function drawFrame(g: CanvasRenderingContext2D, frame: OutCell[][], m: Me
         g.fill();
         continue;
       }
+      // Seamless vector Almanac segmented visual stamina meters ('▰', '▱', '▏', '▕')
+      if (o.ui && !o.label && '▰▱▏▕'.includes(o.ch)) {
+        if (glowOn) { g.shadowBlur = 0; glowOn = false; }
+        const segH = Math.max(4, Math.round(ch * 0.46));
+        const segY = Math.round(py + (ch - segH) / 2);
+        const padX = Math.max(1, Math.round(cw * 0.1));
+        const segW = Math.max(2, Math.round(cw) - padX * 2);
+        if (o.ch === '▰') {
+          g.fillStyle = o.fg;
+          g.fillRect(Math.round(px) + padX, segY, segW, segH);
+        } else if (o.ch === '▱') {
+          g.fillStyle = '#404040';
+          g.fillRect(Math.round(px) + padX, segY + Math.max(1, Math.floor(segH * 0.35)), segW, Math.max(2, Math.round(segH * 0.3)));
+        } else if (o.ch === '▏') {
+          const capW = Math.max(1, Math.round(cw * 0.18));
+          g.fillStyle = o.fg;
+          g.fillRect(Math.round(px + cw - capW - 1), segY - 1, capW, segH + 2);
+        } else {
+          const capW = Math.max(1, Math.round(cw * 0.18));
+          g.fillStyle = o.fg;
+          g.fillRect(Math.round(px + 1), segY - 1, capW, segH + 2);
+        }
+        continue;
+      }
       // Seamless vector box-drawing rules & rounded modal corners (no vertical/horizontal font gaps)
       if (o.ui && !o.label && '─│┬┴├┤╭╮╰╯═╪╧║'.includes(o.ch)) {
         if (glowOn) { g.shadowBlur = 0; glowOn = false; }
@@ -4595,10 +4698,10 @@ export function drawFrame(g: CanvasRenderingContext2D, frame: OutCell[][], m: Me
         g.globalAlpha = 1;
       }
       if (o.aoePrimary) {
-        g.globalAlpha = (o.aoe ? 0.75 : 0.38) + (o.actionReticle ? 0.14 : 0);
-        g.fillStyle = o.aoeCol ?? '#808080';
+        g.globalAlpha = (o.aoe ? 0.8 : 0.62) + (o.actionReticle ? 0.18 : 0);
+        g.fillStyle = o.aoe ? (o.aoeCol ?? '#00ffff') : (o.actionReticle ? '#00ffff' : '#c0c0c0');
         const tw = Math.max(1, Math.floor(aw));
-        const tk = Math.max(2, Math.round(Math.min(cw, ch) * 0.2));
+        const tk = Math.max(3, Math.round(Math.min(cw, ch) * 0.24));
         g.fillRect(X, Y, tk, tw);
         g.fillRect(X, Y, tw, tk);
         g.fillRect(X + Wc - tk, Y, tk, tw);

@@ -44,15 +44,18 @@ describe('fence rails', () => {
     }
   });
 
-  test('desktop: the map fence meets the closed almanac frame', () => {
+  test('desktop: the map fence meets the ornate closed almanac frame', () => {
     for (const [w, h] of [[80, 24], [110, 24], [132, 30], [160, 50]]) {
       const { s, out } = farm(w, h);
       const { divX, divY } = s.ctx!;
       const row = out[divY];
       assert.ok(row.slice(0, divX).every((o) => '═╪'.includes(o.ch) && o.ui), `${w}x${h}: ${text(row)}`);
-      const rail = '+' + '-'.repeat(w - divX - 2) + '+';
-      assert.equal(text(row.slice(divX)), rail);
-      assert.equal(text(out[0].slice(divX)), rail);
+      assert.equal(out[0][divX].ch, '╭');
+      assert.equal(out[0][w - 1].ch, '╮');
+      assert.equal(out[divY][divX].ch, '╰');
+      assert.equal(out[divY][w - 1].ch, '╯');
+      assert.ok(text(out[0].slice(divX + 1, w - 1)).includes('◆'), 'top almanac rail has center jewel');
+      assert.ok(text(out[divY].slice(divX + 1, w - 1)).includes('◆'), 'bottom almanac rail has center jewel');
       for (let x = 0; x < divX; x++) {
         const o = row[x];
         assert.equal(o.fg, o.ch === '═' ? FARM_CHROME.rail : FARM_CHROME.post);
@@ -64,26 +67,25 @@ describe('fence rails', () => {
       }
       for (let y = 1; y < divY; y++) {
         for (const x of [divX, w - 1]) {
-          assert.equal(out[y][x].ch, '|');
-          assert.equal(out[y][x].fg, FARM_CHROME.rail);
+          assert.ok(out[y][x].ch === '│' || out[y][x].ch === '◆');
+          assert.equal(out[y][x].fg, out[y][x].ch === '◆' ? FARM_CHROME.post : FARM_CHROME.rail);
         }
       }
     }
   });
 
-  test('desktop: two panel rails replace the blank row and the old cyan rule', () => {
+  test('desktop: two ornate panel rails replace the blank row and the old cyan rule', () => {
     const { s, out } = farm(80, 24);
     const { divX, divY } = s.ctx!;
     const rails: string[] = [];
     for (let y = 1; y < divY; y++) {
-      const cells = out[y].slice(divX + 1, -1).filter((_, i) => s.tags[y][divX + 1 + i]?.k === 'hud:fence');
+      const cells = out[y].slice(divX + 1, -1).filter((_, i) => s.tags[y][divX + 1 + i]?.k?.startsWith('hud:almanac:'));
       if (!cells.length) continue;
       rails.push(text(cells));
-      assert.ok(cells.every((o) => o.ui && o.bg === '#000000' && o.fg === (o.ch === '+' ? FARM_CHROME.post : FARM_CHROME.rail)));
+      assert.ok(cells.every((o) => o.ui && o.bg === '#000000' && o.fg === (o.ch === '═' ? FARM_CHROME.rail : FARM_CHROME.post)));
     }
-    assert.deepEqual(rails, ['+-----+-----+-----+', '+-----+-----+-----+']);
-    const panel = out.slice(0, divY).map((r) => text(r.slice(divX + 1))).join('\n');
-    assert.ok(!/[╪═─·]/.test(panel), 'panel chrome is ASCII');
+    assert.equal(rails.length, 2, 'two ornate dividers in the desktop almanac');
+    assert.ok(rails.every((r) => r.includes('═') && r.includes('◆') && r.startsWith('╪') && r.endsWith('╪')), rails.join('\n'));
   });
 
   test('a dialog over the divider hides the fence beneath it', () => {
@@ -248,11 +250,11 @@ describe('season, weather, and status chrome', () => {
   });
 
   test('winter and snow fit in the ASCII almanac', () => {
+  test('winter and snow display celestial icon in the ornate almanac', () => {
     const { s, out } = farm(80, 24, (g) => { g.season = 3; g.weather = 'Snow'; g.minutes = 12 * 60; });
     const panel = out.slice(0, s.ctx!.divY).map((r) => text(r.slice(s.ctx!.divX + 1))).join('\n');
     assert.match(panel, /WINTER \/ YEAR 1/);
-    assert.match(panel, /\. SNOW/);
-    assert.ok(!/[❆❄]/.test(panel));
+    assert.match(panel, /❄ SNOW/);
   });
 
   test('compact top bar shows the season, date and weekday', () => {
@@ -261,7 +263,7 @@ describe('season, weather, and status chrome', () => {
     assert.equal(out[0][1].fg, '#ff9900');
   });
 
-  test('INFO frame keeps ASCII chrome and accented player/item text intact', () => {
+  test('INFO frame keeps ornate chrome, visual stamina meter, and accented player/item text intact', () => {
     const { s, g } = farm(50, 24, (game) => {
       game.name = 'János';
       game.tool = 'Éclair Seeds';
@@ -270,15 +272,13 @@ describe('season, weather, and status chrome', () => {
     g.show_panel = true;
     g.render();
     const rendered = computeFrame(s, 0);
-    const rail = '+' + '-'.repeat(30) + '+';
-    const lowerRail = rendered.findIndex((row, y) => y > 1 && text(row.slice(17, 49)) === rail);
-    assert.ok(lowerRail > 1 && lowerRail < s.ctx!.divY, 'a closed frame fits above the compact status row');
+    const lowerRail = rendered.findIndex((row, y) => y > 1 && row[17]?.ch === '╰' && row[48]?.ch === '╯');
+    assert.ok(lowerRail > 1 && lowerRail < s.ctx!.divY, 'a closed ornate frame fits above the compact status row');
     const frame = rendered.slice(1, lowerRail + 1).map((row) => text(row.slice(17, 49))).join('\n');
-    assert.match(frame, /\+-+\+/);
+    assert.match(frame, /╭═+.*◆.*═+╮/);
     assert.match(frame, /János/);
     assert.match(frame, /Éclair Seeds/);
-    assert.match(frame, /\[#+\]/);
-    assert.ok(!/[╭╮╰╯│─·]/.test(frame), `almanac frame and leaders are ASCII\n${frame}`);
+    assert.match(frame, /▏▰+▕/);
     for (let y = 1; y <= lowerRail; y++) {
       for (let x = 17; x < 49; x++) {
         assert.equal(rendered[y][x].ui, true, `overlay cell ${x},${y}`);
@@ -400,26 +400,39 @@ describe('chrome colours', () => {
   });
 });
 
-describe('tool XP sub-bar', () => {
-  test('desktop: upgradable tool level row carries a snapped cyan subBar that tracks tool_exp', () => {
+describe('tool XP and fatigue sub-bars', () => {
+  test('desktop: upgradable tool level row and fatigue row carry snapped strict-Isotope subBars', () => {
     const allowed = new Set(STRICT_ISOTOPE_HEXES);
     const { s, out } = farm(80, 24, (g) => {
       g.tool = 'Hoe';
       g.tool_exp['Hoe'] = 45;
+      g.fatigue = 30;
     });
     const { divX, divY } = s.ctx!;
-    const bars = out.slice(0, divY).flatMap((r) => r.slice(divX + 1)).filter((o) => o.subBar);
-    assert.equal(bars.length, 19);
-    assert.ok(bars.every((o, i) => o.subBar!.pos === i && o.subBar!.len === 19));
-    assert.ok(Math.abs(bars[0].subBar!.frac - 0.45) < 1e-6);
-    assert.ok(allowed.has(bars[0].subBar!.col) && allowed.has(bars[0].subBar!.track));
-    assert.ok(bars.every((o) => o.bg !== FARM_CHROME.board), 'subBar sits below the sign, never on it');
+    const subRows = out
+      .slice(0, divY)
+      .map((r) => r.slice(divX + 1).filter((o) => o.subBar))
+      .filter((cells) => cells.length > 0);
+    assert.equal(subRows.length, 2, 'tool XP row and fatigue row each carry a subBar');
+    const [xpBar, fatBar] = subRows;
+    assert.equal(xpBar.length, 19);
+    assert.ok(xpBar.every((o, i) => o.subBar!.pos === i && o.subBar!.len === 19));
+    assert.ok(Math.abs(xpBar[0].subBar!.frac - 0.45) < 1e-6);
+    assert.ok(allowed.has(xpBar[0].subBar!.col) && allowed.has(xpBar[0].subBar!.track));
+    assert.ok(xpBar.every((o) => o.bg !== FARM_CHROME.board), 'subBar sits below the sign, never on it');
+    assert.equal(fatBar.length, 19);
+    assert.ok(Math.abs(fatBar[0].subBar!.frac - 0.3) < 1e-6);
+    assert.ok(allowed.has(fatBar[0].subBar!.col) && allowed.has(fatBar[0].subBar!.track));
 
     const seeds = farm(80, 24, (g) => {
       g.tool = 'Turnip Seeds';
       g.inv['Turnip Seeds'] = 2;
     });
-    assert.equal(seeds.out.flat().filter((o) => o.subBar).length, 0, 'seed bags have no XP bar');
+    const seedSubRows = seeds.out
+      .slice(0, seeds.s.ctx!.divY)
+      .map((r) => r.slice(seeds.s.ctx!.divX + 1).filter((o) => o.subBar))
+      .filter((cells) => cells.length > 0);
+    assert.equal(seedSubRows.length, 1, 'seed bags have no XP bar (only fatigue subBar remains)');
   });
 });
 

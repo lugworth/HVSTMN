@@ -108,7 +108,7 @@ html, body {
   flex-wrap: nowrap;
   align-items: center;
   gap: 6px;
-  padding: 8px 16px;
+  padding: 6px 14px;
   border-top: 1px solid var(--fence-rail);
   background: var(--base00);
   font-size: clamp(11.5px, 1.05vw, 15px);
@@ -1086,20 +1086,19 @@ html, body {
   padding-top: 2px;
 }
 
-/* ---- Task 69: "Today at a Glance" single-line HUD strip ---- */
+/* ---- Task 69: "Today at a Glance" streamlined HUD ticker integrated above the toolbar ---- */
 .glance-strip {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
+  gap: 10px;
   width: 100%;
-  min-height: 26px;
-  padding: 3px 12px;
+  min-height: 22px;
+  padding: 2px 14px 3px;
   border: 0;
-  border-top: 1px solid var(--fence-rail);
   background: var(--base00);
   color: var(--base06);
-  font: 600 clamp(11px, 0.95vw, 13.5px)/1.2 "HRVSTMN Mono", ui-monospace, "DejaVu Sans Mono", Menlo, monospace;
+  font: 600 clamp(11px, 0.92vw, 13px)/1.2 "HRVSTMN Mono", ui-monospace, "DejaVu Sans Mono", Menlo, monospace;
   letter-spacing: 0.02em;
   cursor: pointer;
   transition: color var(--chrome-fast) var(--chrome-ease), background-color var(--chrome-fast) var(--chrome-ease);
@@ -1125,6 +1124,10 @@ html, body {
   font-size: 0.88em;
   flex: none;
 }
+.glance-strip-label::before {
+  content: "◆ ";
+  color: var(--fence-post);
+}
 .glance-strip-text {
   min-width: 0;
   overflow: hidden;
@@ -1143,9 +1146,9 @@ html, body {
 .glance-strip-key {
   flex: none;
   padding: 1px 5px;
-  border: 1px solid var(--fence-rail);
+  border: 1px solid var(--base02);
   background: var(--base00);
-  color: var(--base04);
+  color: var(--base0C);
   font-size: 10px;
 }
 .glance-strip-touch {
