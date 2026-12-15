@@ -10,10 +10,6 @@ const lum = (hex: string) => {
   const [r, g, b] = hexToRgb(hex);
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 };
-/**
- * What the player sees in a cell: its background (thinned by any wash) plus the canvas light of every
- * pool and bloom that reaches it, using drawFrame's gradient stops (a cell is about half as wide as tall).
- */
 const STRICT_SET = new Set(STRICT_ISOTOPE_HEXES);
 const WORLD_SET = new Set(WORLD_HEXES);
 /**
@@ -41,6 +37,10 @@ const falloff = (stops: [number, number][], d: number) => {
   }
   return 0;
 };
+/**
+ * What the player sees in a cell: its background (thinned by any wash) plus the canvas light of every
+ * pool and bloom that reaches it, using drawFrame's gradient stops (a cell is about half as wide as tall).
+ */
 const shown = (f: OutCell[][], x: number, y: number) => {
   let v = lum(f[y][x].bg) * (f[y][x].wash ?? 1);
   if (f[y][x].dark) return v;
@@ -143,12 +143,13 @@ describe('computeFrame', () => {
     assert.deepEqual(frameDirtyRect(null, a), { x0: 0, y0: 0, x1: 5, y1: 5 });
   });
 
-  test('tagged grass gets obsidian ground in spring and frosted slate in winter, inked from the world palette', () => {
+  test('tagged grass sits on a green ground in spring and a pale snow ground in winter, inked from the world palette', () => {
     const spring = computeFrame(scene({ season: 0 }), 0)[5][5];
     const winter = computeFrame(scene({ season: 3 }), 0)[5][5];
-    assert.equal(spring.bg, '#000000');
+    assert.equal(spring.bg, '#267800');
+    assert.ok(spring.wash !== undefined && spring.wash > 0.5, 'the ground is laid as a strong wash, not black');
     assert.ok(WORLD_SET.has(spring.fg), spring.fg);
-    assert.equal(winter.bg, '#404040');
+    assert.equal(winter.bg, '#808080');
   });
 
   test('entities render as single creature tokens', () => {
@@ -235,8 +236,8 @@ describe('computeFrame', () => {
     s.put(25, 10, '@', '07', '00', true);
     s.tag(25, 10, { t: 'grass', wx: 25, wy: 10, ent: 'player' });
     const night = computeFrame(s, 0);
-    assert.ok(lum(night[2][2].bg) < lum(day[2][2].bg));
-    assert.ok(lum(night[10][27].bg) > lum(night[2][2].bg), 'cells near the lantern are brighter');
+    assert.ok(shown(night, 2, 2) < shown(day, 2, 2));
+    assert.ok(shown(night, 27, 10) > shown(night, 2, 2), 'cells near the lantern are brighter');
   });
 
   test('lit windows glow at night', () => {
@@ -308,9 +309,7 @@ describe('computeFrame', () => {
     const s = scene({ season: 3 });
     s.put(10, 5, '#', '02', '01');
     s.tag(10, 5, { t: 'wall', wx: 10, wy: 5 });
-    const shaded = computeFrame(s, 0)[6][10].bg;
-    const open = computeFrame(scene({ season: 3 }), 0)[6][10].bg;
-    assert.ok(lum(shaded) < lum(open));
+    assert.ok(shown(computeFrame(s, 0), 10, 6) < shown(computeFrame(scene({ season: 3 }), 0), 10, 6));
   });
 
   test('cloud shadows appear on sunny days only, and drift', () => {
@@ -734,7 +733,7 @@ describe('computeFrame', () => {
 
   test('meadow shading comes in soft patches rather than per-cell speckle', () => {
     const iso = computeFrame(scene({ weather: 'Rain' }), 0);
-    assert.ok(iso.slice(2, 19).every((r) => r.slice(0, 40).every((o) => o.bg === '#000000')), 'strict Isotope meadow bg is uniform obsidian');
+    assert.ok(iso.slice(2, 19).every((r) => r.slice(0, 40).every((o) => o.bg === '#267800' && o.wash === iso[2][0].wash)), 'the colour look lays the meadow as one even green ground');
     const out = computeFrame(scene({ palette: 'mono', weather: 'Sunny' }), 0);
     let near = 0;
     let far = 0;
@@ -1826,12 +1825,12 @@ describe('terrain reads by value in black and white', () => {
     objs.forEach(([k], i) => assert.ok(lum(f[10][6 + i].fg) > ground + 50, `${k} ${f[10][6 + i].fg} vs ground texture ${ground}`));
   });
 
-  test('the colour look keeps royal-indigo water and an obsidian/green meadow, distinct from mono', () => {
+  test('the colour look keeps royal-indigo water and a green meadow, distinct from mono', () => {
     const f = computeFrame(terrain({ palette: 'isotope' }), 0);
     const waterBgs = f.slice(6, 15).flatMap((r) => r.slice(28, 36)).map((o) => o.bg);
     assert.ok(waterBgs.includes('#3300ff'), 'water shallows/mid sit on royal indigo #3300ff');
-    // and its grounds are not regraded to mono's #404040 grey: meadow sits on pure #000000 obsidian with green flora/contours
-    assert.equal(f[10][GRASS + 3].bg, '#000000', 'the meadow sits on pure obsidian #000000');
+    // and its grounds are not regraded to mono's #404040 grey: the meadow sits on a green ground with green flora/contours
+    assert.equal(f[10][GRASS + 3].bg, '#267800', 'the meadow sits on its green ground');
     const meadowFgs = f.slice(6, 15).flatMap((r) => r.slice(GRASS, GRASS + 8)).filter((o) => o.ch !== ' ').map((o) => o.fg);
     assert.ok(meadowFgs.some((c) => ['#33ff00', '#267800', '#00251f'].includes(c)), `the meadow is inked in greens: ${[...new Set(meadowFgs)]}`);
     assert.ok(meadowFgs.every((c) => !['#606060', '#c0c0c0', '#d0d0d0', '#e0e0e0'].includes(c)), 'no grey grass left');
@@ -1996,9 +1995,9 @@ describe('eye-comfort ASCII lighting & contrast (2+3+4)', () => {
     s.put(19, 8, '@', '07', '00', true);
     s.tag(19, 8, { t: 'floor', ent: 'player', wx: 19, wy: 8 });
     const out = computeFrame(s, 0);
-    assert.ok(out[8][19].bg === '#000000' || out[8][19].bg === '#404040', 'player sits on a calm neutral cell');
+    assert.ok(['#000000', '#404040', '#4a1900'].includes(out[8][19].bg), 'player sits on a calm cell: black, charcoal or the floor ground');
     assert.equal(out[8][18].fg, worldInk('#404040', 'earth'), 'adjacent rose rug corner softens to the floor\'s dark weave next to the player');
-    assert.equal(out[8][18].bg, '#000000', 'adjacent tile carries obsidian breathing room');
+    assert.equal(out[8][18].bg, '#4a1900', 'adjacent tile keeps the calm floor ground, never a neon fill');
   });
 });
 
@@ -2027,7 +2026,7 @@ describe('atmospheric radial lighting & fixture pools', () => {
     assert.equal(out[4][12].fg, '#00ffff', 'floor tile below TV catches subtle cyan light spill');
     assert.equal(out[3][20].bloom?.col, '#ff9900', 'fireplace emits warm amber hearth bloom');
     assert.equal(out[13][16].bloom?.col, '#ff9900', 'daytime doorway spills warm amber sunlight inward');
-    assert.equal(out[12][16].bg, '#000000', 'threshold floor stays smooth obsidian under the radial doorway bloom');
+    assert.equal(out[12][16].bg, '#4a1900', 'threshold floor stays the smooth floor ground under the radial doorway bloom');
     assert.ok(out[7][15].bloom && out[7][15].bloom.a <= 0.12, 'player carries a gentle low-glare focus aura');
 
     for (const row of out) {

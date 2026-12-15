@@ -48,6 +48,10 @@ export type OutCell = {
   accent?: boolean;
   /** HUD / panel cell: left untouched by the scene passes. */
   ui?: boolean;
+  /** Past the map's edge: the world cell this margin cell continues. */
+  marginOf?: CellTag;
+  /** Colour look: the palette ground this cell's wash lays down (lit, shaded and faded as a wash). */
+  ground?: string;
   /** Per-world-cell noise for the high-resolution texture pass. */
   seed?: number;
   /** Shoreline foam on these sides (bitmask: 1 top, 2 right, 4 bottom, 8 left). */
@@ -398,16 +402,56 @@ export function isWorldCell(o: OutCell, tag: CellTag | null | undefined, boxes: 
   return !o.ui && !!tag && tag.t !== 'ui' && !inAnyBox(boxes, x, y);
 }
 
+// ---- ground: the colour look lays a palette colour under every open world cell instead of black.
+// Terrain takes its own ground; props, furniture and creatures stand on the ground around them
+// (outdoors grass or snow, indoors the floor). Walls, roofs and water keep their own backgrounds.
+const NO_GROUND = new Set(['wall', 'mwall', 'void', 'cave', 'water', 'fountain', 'spring', 'pond', 'ice', 'bath', 'ferry_boat']);
+const GROUND_OF: Record<string, string> = {
+  grass: '#267800', flower: '#267800', town_flowerbox: '#267800',
+  tree: '#267800', orchard_tree: '#267800', shade_tree: '#267800',
+  field: '#4a1900', cliff: '#4a1900', door: '#4a1900', floor: '#4a1900', mfloor: '#4a1900', rug: '#4a1900',
+  sand: '#793e00',
+  path: '#404040', farm_path: '#404040', farm_glass_path: '#404040', bridge: '#4a1900',
+};
+/** The ground's own shadow: edge blocks drawn in black (field rims, contour steps) take this instead. */
+/** Buildings stand on dark tones of their own: crimson roofs and indigo room walls (outside walls keep their stone grey). */
+const BUILT_GROUND: Record<string, string> = { roof: '#750035', iwall: '#1c008e' };
+const GROUND_SHADE: Record<string, string> = { '#267800': '#00251f', '#4a1900': '#1e061e', '#793e00': '#4a1900', '#808080': '#404040', '#404040': '#000000', '#750035': '#320238', '#1c008e': '#110054' };
+const SHADE_BLOCKS = new Set('▀▄▌▐█▛▜▙▟▝▘▗▖▔▁');
+/** A glyph the same colour as its ground steps to the neighbouring shade, so it never disappears. */
+const GROUND_CLASH: Record<string, string> = {
+  '#267800': '#00251f', '#00251f': '#267800', '#4a1900': '#793e00', '#793e00': '#4a1900', '#404040': '#808080', '#808080': '#404040',
+  '#750035': '#ff0099', '#1c008e': '#3300ff',
+};
+/** How strongly the ground shows in full daylight (1 = the palette colour itself). */
+export const GROUND_DAY = 0.85;
+/** The least the ground ever shows, on the darkest night away from any light. */
+export const GROUND_NIGHT = 0.22;
+
+/** The ground colour under a world cell, or null where the cell keeps its own background. */
+export function groundFor(tag: CellTag, snow: boolean, indoor: boolean): string | null {
+  if (NO_GROUND.has(tag.t)) return null;
+  const built = BUILT_GROUND[tag.t];
+  // snow settles on roofs
+  if (built && !(snow && !indoor && tag.t === 'roof')) return built;
+  if (snow && !indoor) return '#808080';
+  return GROUND_OF[tag.t] ?? (indoor ? '#4a1900' : '#267800');
+}
+
+/** A raised tone of each ground: the aimed tile and shafts of sun lift the ground instead of covering it. */
+const GROUND_LIFT: Record<string, string> = { '#267800': '#33ff00', '#4a1900': '#793e00', '#793e00': '#ff9900', '#404040': '#808080', '#808080': '#fdfdcf', '#750035': '#ff0000', '#1c008e': '#3300ff' };
+
 /**
  * Final snap for a map frame in the colour look: world cells into the world palette,
  * everything a person reads or clicks (HUD, menus, dialogs, labels) strictly into Isotope.
+ * Glyphs that would vanish into their own ground take a darker or lighter tone of it.
  */
 function snapWorldFrame(frame: OutCell[][], tags: (CellTag | null | undefined)[][], boxes: Screen['boxes'], snow: boolean) {
   for (let y = 0; y < frame.length; y++) {
     const row = frame[y];
     for (let x = 0; x < row.length; x++) {
       const o = row[x];
-      const tag = tags[y]?.[x];
+      const tag = tags[y]?.[x] ?? o.marginOf;
       if (!isWorldCell(o, tag, boxes, x, y)) {
         o.fg = toStrictIsotope(o.fg);
         o.bg = toStrictIsotope(o.bg);
@@ -420,6 +464,11 @@ function snapWorldFrame(frame: OutCell[][], tags: (CellTag | null | undefined)[]
       o.bg = worldGround(o.bg);
       if (o.detail) o.detail = { ch: o.detail.ch, fg: worldInk(o.detail.fg, mat) };
       snapCell(o, toWorld);
+      const g = o.ground;
+      if (g === undefined || o.bg !== g) continue;
+      if (o.fg === '#000000' && SHADE_BLOCKS.has(o.ch)) o.fg = GROUND_SHADE[g] ?? o.fg;
+      if (o.fg === g) o.fg = GROUND_CLASH[g] ?? o.fg;
+      if (o.detail && o.detail.fg === g) o.detail = { ch: o.detail.ch, fg: GROUND_CLASH[g] ?? o.detail.fg };
     }
   }
 }
@@ -1824,6 +1873,8 @@ export function computeFrame(
   // instead of stepping cell backgrounds through the greys. Off for the strict mono/duotone looks
   // and high contrast, which keep the crisp per-cell treatment.
   const softLight = palette === 'isotope' && !scr.highContrast;
+  // the colour look lays map tiles on palette grounds instead of black (title and menus keep black)
+  const groundLook = softLight && !!ctx && scr.scene !== 'title';
   const skyNow = ctx ? skyFor(ctx) : null;
   // with reduced motion every tile animation (sway, ripples, twinkles) holds its first frame
   const F: Frame = { buf, tags, theme: themeFor(season, ctx?.day), t: motion ? t : 0, indoor: !!ctx?.indoor, weather: ctx?.weather ?? 'Sunny', amb: skyNow?.amb ?? 1, minutes: ctx?.minutes ?? 720, wetness: ctx?.wetness ?? 0, sea: SEA_MAPS.has(ctx?.mapName ?? ''), map: ctx?.mapName ?? '', season, mineFloor: ctx?.mineFloor, mineType: ctx?.mineType, townRank: ctx?.townRank, moonPhase: ctx?.moonPhase, soft: softLight };
@@ -1886,7 +1937,19 @@ export function computeFrame(
           o = contourTile(F, tag, styleTile(F, x, y, tag, cell), palette);
           if (o.texture) o.textureGlyph = o.ch;
         }
-        if (tag.hl) {
+        // the colour look lays each open tile on its palette ground, a wash the light and shade act on
+        if (groundLook && !o.ui && (o.bg === '#000000' || (F.theme.snow && o.bg === '#404040')) && !(scr.boxes.length && inAnyBox(scr.boxes, x, y))) {
+          const g = groundFor(tag, !!F.theme.snow, !!ctx?.indoor);
+          if (g) {
+            o.bg = g;
+            o.wash = GROUND_DAY;
+            o.ground = g;
+          }
+        }
+        if (o.ground) {
+          // the aimed tile (and an area being aimed) lifts its ground a tone, held clear of night and shade
+          if (tag.hl || tag.hlArea) o = { ...o, bg: GROUND_LIFT[o.ground] ?? o.bg, wash: tag.hl ? 0.62 : 0.5, ground: undefined };
+        } else if (tag.hl) {
           o.bg = o.bg === '#404040' ? '#606060' : o.bg === '#606060' ? '#808080' : '#3300ff';
         } else if (tag.hlArea) {
           if (o.bg === '#000000') o.bg = '#3300ff';
@@ -2096,9 +2159,11 @@ export function computeFrame(
   const scaleWash = (o: OutCell, f: number) => {
     o.wash = Math.round(o.wash! * Math.max(0, Math.min(1, f)) * 100) / 100;
   };
+  /** Colour look: a cell still showing its palette ground, laid as a wash. */
+  const isGroundWash = (o: OutCell) => o.ground !== undefined && o.wash !== undefined && o.bg === o.ground;
   /** Shade one step: a washed fill (soft look) thins its wash instead of dropping straight to black. */
   const shadeCell = (o: OutCell) => {
-    if (isWashedWater(o)) scaleWash(o, 0.6);
+    if (isWashedWater(o) || isGroundWash(o)) scaleWash(o, 0.6);
     else o.bg = stepDownBg(o.bg);
   };
   const dimTerrainFg = (fg: string): string =>
@@ -2163,7 +2228,9 @@ export function computeFrame(
           o.fg = fgDim >= 0.36 ? dimTerrainFg(dimTerrainFg(o.fg)) : dimTerrainFg(o.fg);
         }
         if (shaft > 0.5 && !tag.ent) {
-          o.bg = o.bg === '#000000' ? '#404040' : o.bg === '#404040' ? '#606060' : o.bg;
+          // a shaft of sun lifts the ground a tone (the colour look) or a grey step (the strict looks)
+          if (isGroundWash(o)) Object.assign(o, { bg: GROUND_LIFT[o.ground!] ?? o.bg, wash: 0.62, ground: undefined });
+          else o.bg = o.bg === '#000000' ? '#404040' : o.bg === '#404040' ? '#606060' : o.bg;
         }
         // sunlight dapples through the leaves onto the shaded ground (in dense woods, only inside sun shafts)
         if (o.ch === ' ' && sunny && (((!woods || !gloom) && up?.t === 'tree' && hash(wx * 2, wy, 150) < 0.5) || (shaft > 0.4 && hash(wx * 2, wy, 151) < 0.4))) {
@@ -2205,7 +2272,7 @@ export function computeFrame(
       for (let x = v.x; x < v.x + v.w && x < W; x++) {
         const tag = tags[y][x];
         if (tag && tag.t !== 'ui' && !tag.ent && SHADOW_RECEIVERS.has(tag.t)) {
-          if (softLight && isWashedWater(out[y][x])) scaleWash(out[y][x], 0.8); // rain dulls water evenly
+          if (softLight && (isWashedWater(out[y][x]) || isGroundWash(out[y][x]))) scaleWash(out[y][x], 0.8); // rain dulls water and ground evenly
           else if (blueNoise(tag.wx ?? x, tag.wy ?? y) < 0.45) shadeCell(out[y][x]);
         }
       }
@@ -2381,8 +2448,9 @@ export function computeFrame(
             o.bg = '#3300ff';
           }
         } else if (sky.amb < 0.78 && tag.ent !== 'player') {
+          const ground = isGroundWash(o); // the ground is dimmed smoothly below, never stepped or dithered
           if (sky.amb < 0.45) {
-            if (o.bg === '#404040') o.bg = '#000000';
+            if (ground) { /* relit below */ } else if (o.bg === '#404040') o.bg = '#000000';
             else if (o.bg === '#606060' || o.bg === '#808080') o.bg = '#404040';
             else if (isWashedWater(o)) scaleWash(o, 0.55 + 0.45 * waterLit);
             else if (o.bg === '#3300ff' && bn < 0.65) o.bg = '#000000';
@@ -2394,6 +2462,8 @@ export function computeFrame(
               // soft light: one even night shade, not a speckle of indigo and charcoal
               else if (o.fg !== '#000000') o.fg = softLight ? '#404040' : bn < 0.5 ? '#3300ff' : '#404040';
             }
+          } else if (ground) {
+            // relit below
           } else if (softLight && isWashedWater(o)) {
             // dusk on water is one even dimming, not a dither of light and dark cells
             const f = 0.6 + 0.4 * (sky.amb - 0.45) / 0.33;
@@ -2402,6 +2472,12 @@ export function computeFrame(
             shadeCell(o);
             if (!o.accent && !tag.ent && o.fg === '#404040') o.fg = '#000000';
           }
+        }
+
+        // the ground's wash follows the sky and the lamps: one smooth dimming, brightened near a light
+        if (isGroundWash(o)) {
+          const f = Math.min(1, Math.max(GROUND_NIGHT / GROUND_DAY, sky.amb + ls * 0.8));
+          if (f < 1) scaleWash(o, f);
         }
 
         // the rim of each light pool fades out through ':' and '.' (an ASCII gradient)
@@ -2414,8 +2490,8 @@ export function computeFrame(
           const ny = (y - (v.y + v.h / 2)) / (v.h / 2);
           const d = Math.sqrt(nx * nx + ny * ny) / 1.25;
           const k = Math.max(0, Math.min(1, (d - 0.5) / 0.5 + (bn - 0.5) * 0.18)) * vignette;
-          if (softLight && isWashedWater(o)) {
-            if (k > 0) scaleWash(o, 1 - 0.45 * k); // the vignette deepens water smoothly toward the edges
+          if (softLight && (isWashedWater(o) || isGroundWash(o))) {
+            if (k > 0) scaleWash(o, 1 - 0.45 * k); // the vignette deepens water and ground smoothly toward the edges
           } else if (k > 0.25) {
             shadeCell(o);
             if (!o.accent && (o.fg === '#404040' || o.fg === '#3300ff')) o.fg = '#000000';
@@ -2700,17 +2776,21 @@ function worldMargin(out: OutCell[][], tags: (CellTag | null)[][], buf: Cell[][]
           : fade < 0.78 && src.bg !== '#404040'
             ? '#404040'
             : '#000000';
-      // washed water carries its wash into the margin and thins out, instead of turning solid blue
-      const wash = soft && src.wash !== undefined && bg !== '#000000' && !sparse
+      // washed water and ground carry their wash into the margin and thin out, instead of turning solid
+      const ground = soft && src.ground !== undefined && src.wash !== undefined && src.bg === src.ground;
+      const wash = soft && src.wash !== undefined && (ground || (bg !== '#000000' && !sparse))
         ? Math.round(src.wash * Math.max(0, (0.97 - fade) / 0.57) * 100) / 100
         : undefined;
+      const thin = wash !== undefined && wash > 0.02;
       out[y][x] = {
         ch,
         fg,
-        bg: wash !== undefined ? (wash > 0.02 ? src.bg : '#000000') : bg,
-        ...(wash !== undefined && wash > 0.02 ? { wash } : {}),
+        bg: wash !== undefined ? (thin ? src.bg : '#000000') : bg,
+        ...(thin ? { wash } : {}),
+        ...(thin && ground ? { ground: src.ground } : {}),
         bold: false,
         seed: hash(x, y, 213),
+        ...(st ? { marginOf: st } : {}),
       };
     }
   }
@@ -3316,6 +3396,7 @@ function blendGroundEdges(out: OutCell[][], tags: (CellTag | null)[][], v: Rende
       if (hash((tag.wx ?? x) * 2, tag.wy ?? y, 61) > 0.7) continue;
       for (let i = 0; i < 3; i++) occ[i][0] = occ[i][1] = occ[i][2] = false;
       let fg = '';
+      let fgGround: string | undefined;
       let fgRank = -1;
       for (let dy = -1; dy <= 1; dy++) {
         for (let dx = -1; dx <= 1; dx++) {
@@ -3326,13 +3407,14 @@ function blendGroundEdges(out: OutCell[][], tags: (CellTag | null)[][], v: Rende
           if (r > fgRank) {
             fgRank = r;
             fg = out[y + dy][x + dx].bg;
+            fgGround = out[y + dy][x + dx].ground;
           }
         }
       }
       if (fgRank < 0) continue;
       const ch = edgeGlyph(occ);
       if (ch !== ' ') {
-        const edgeFg = fg === '#000000' ? '#404040' : fg === '#404040' ? '#606060' : fg === '#808080' ? '#c0c0c0' : toStrictIsotope(fg);
+        const edgeFg = fgGround && fgGround === fg ? fgGround : fg === '#000000' ? '#404040' : fg === '#404040' ? '#606060' : fg === '#808080' ? '#c0c0c0' : toStrictIsotope(fg);
         out[y][x] = { ...out[y][x], ch, fg: edgeFg };
       }
     }
