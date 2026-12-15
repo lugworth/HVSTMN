@@ -53,6 +53,8 @@ export type OutCell = {
   /** Shoreline foam on these sides (bitmask: 1 top, 2 right, 4 bottom, 8 left). */
   foam?: number;
   foamCol?: string;
+  /** Soft look: the foam line's opacity, so the shore laps instead of being outlined. */
+  foamA?: number;
   /** Connected tilled-soil / garden-bed outer border (bitmask: 1 top, 2 right, 4 bottom, 8 left). */
   plot?: number;
   plotCol?: string;
@@ -1509,6 +1511,37 @@ export function shakeOffset(shake: RenderCtx['shake'], reducedMotion = false): [
   return [Math.round(amp * (k % 2 ? 1 : -1)), Math.round(amp * 0.5 * ((k >> 1) % 2 ? 1 : -1))];
 }
 
+/**
+ * Runs the map-change iris on the display clock. The engine stamps the wipe's age only when it
+ * draws (every ~70 ms during a warp), so on its own the iris opened in a few coarse steps and read
+ * as a flicker. `sync` re-ages the engine's wipe from the moment it was first seen, drops it once
+ * it has played, and says whether another animation frame is wanted.
+ */
+export class WipeClock {
+  private seen: RenderCtx['wipe'] | null = null;
+  private born = 0;
+
+  sync(ctx: Pick<RenderCtx, 'wipe'> | null | undefined, now: number, reducedMotion = false): boolean {
+    const w = ctx?.wipe;
+    if (!ctx || !w) return false;
+    if (reducedMotion) {
+      ctx.wipe = undefined;
+      return false;
+    }
+    // a new wipe object means the engine drew: trust its age, then keep counting from there
+    if (w !== this.seen) {
+      this.seen = w;
+      this.born = now - w.age;
+    }
+    w.age = now - this.born;
+    if (w.age >= w.duration) {
+      ctx.wipe = undefined;
+      return false;
+    }
+    return true;
+  }
+}
+
 function styleMinimapCell(k: string, ch: string, t: number): OutCell {
   switch (k) {
     case 'minimap:water':
@@ -1866,9 +1899,15 @@ export function computeFrame(
   const shaftT = motion ? Math.floor(t * 2) / 2 : 0;
   const stepDownBg = (bg: string): string =>
     bg === '#808080' ? '#606060' : bg === '#606060' ? '#404040' : bg === '#404040' || bg === '#3300ff' ? '#000000' : bg;
+  /** Soft look: water drawn as a translucent indigo wash over black. */
+  const isWashedWater = (o: OutCell) => o.wash !== undefined && o.bg === '#3300ff';
+  /** Dim a washed cell by a smooth factor (two decimals, so frames compare cheaply). */
+  const scaleWash = (o: OutCell, f: number) => {
+    o.wash = Math.round(o.wash! * Math.max(0, Math.min(1, f)) * 100) / 100;
+  };
   /** Shade one step: a washed fill (soft look) thins its wash instead of dropping straight to black. */
   const shadeCell = (o: OutCell) => {
-    if (o.wash !== undefined && o.bg === '#3300ff') o.wash = Math.round(o.wash * 0.6 * 100) / 100;
+    if (isWashedWater(o)) scaleWash(o, 0.6);
     else o.bg = stepDownBg(o.bg);
   };
   const dimTerrainFg = (fg: string): string =>
@@ -1975,7 +2014,8 @@ export function computeFrame(
       for (let x = v.x; x < v.x + v.w && x < W; x++) {
         const tag = tags[y][x];
         if (tag && tag.t !== 'ui' && !tag.ent && SHADOW_RECEIVERS.has(tag.t)) {
-          if (blueNoise(tag.wx ?? x, tag.wy ?? y) < 0.45) shadeCell(out[y][x]);
+          if (softLight && isWashedWater(out[y][x])) scaleWash(out[y][x], 0.8); // rain dulls water evenly
+          else if (blueNoise(tag.wx ?? x, tag.wy ?? y) < 0.45) shadeCell(out[y][x]);
         }
       }
     }
@@ -2129,7 +2169,9 @@ export function computeFrame(
         if (shaded && shaded[li] && LS[li] <= 0) o.dark = true;
 
         // soft light feathers the edge of a pool with blue noise, so the dim/bright boundary has no ring
-        const litHere = softLight ? ls >= 0.12 + bn * 0.22 : ls >= 0.12;
+        // water instead fades its dimming in with the light (below), so it needs no feathering
+        const litHere = softLight && !isWashedWater(o) ? ls >= 0.12 + bn * 0.22 : ls >= 0.12;
+        const waterLit = Math.min(1, ls / 0.12);
         if (flash) {
           if (o.bg === '#000000' && bn < 0.55) o.bg = '#3300ff';
           else if (o.bg === '#404040') o.bg = '#606060';
@@ -2151,7 +2193,7 @@ export function computeFrame(
           if (sky.amb < 0.45) {
             if (o.bg === '#404040') o.bg = '#000000';
             else if (o.bg === '#606060' || o.bg === '#808080') o.bg = '#404040';
-            else if (o.bg === '#3300ff' && o.wash !== undefined) o.wash = Math.round(o.wash * 0.55 * 100) / 100;
+            else if (isWashedWater(o)) scaleWash(o, 0.55 + 0.45 * waterLit);
             else if (o.bg === '#3300ff' && bn < 0.65) o.bg = '#000000';
             if (!o.accent && !tag.ent) {
               if (o.fg === '#404040') o.fg = '#000000';
@@ -2161,6 +2203,10 @@ export function computeFrame(
               // soft light: one even night shade, not a speckle of indigo and charcoal
               else if (o.fg !== '#000000') o.fg = softLight ? '#404040' : bn < 0.5 ? '#3300ff' : '#404040';
             }
+          } else if (softLight && isWashedWater(o)) {
+            // dusk on water is one even dimming, not a dither of light and dark cells
+            const f = 0.6 + 0.4 * (sky.amb - 0.45) / 0.33;
+            scaleWash(o, f + (1 - f) * waterLit);
           } else if (bn > sky.amb) {
             shadeCell(o);
             if (!o.accent && !tag.ent && o.fg === '#404040') o.fg = '#000000';
@@ -2177,7 +2223,9 @@ export function computeFrame(
           const ny = (y - (v.y + v.h / 2)) / (v.h / 2);
           const d = Math.sqrt(nx * nx + ny * ny) / 1.25;
           const k = Math.max(0, Math.min(1, (d - 0.5) / 0.5 + (bn - 0.5) * 0.18)) * vignette;
-          if (k > 0.25) {
+          if (softLight && isWashedWater(o)) {
+            if (k > 0) scaleWash(o, 1 - 0.45 * k); // the vignette deepens water smoothly toward the edges
+          } else if (k > 0.25) {
             shadeCell(o);
             if (!o.accent && (o.fg === '#404040' || o.fg === '#3300ff')) o.fg = '#000000';
           }
@@ -2266,13 +2314,16 @@ export function computeFrame(
   }
   // ---- reflections in calm water (after lighting, so lit windows reflect too)
   if (outdoor && ctx.weather === 'Sunny') reflections(out, tags, v, t, W, H);
-  shoreFoam(out, tags, v, W, H, motion ? t : 0);
+  shoreFoam(out, tags, v, W, H, motion ? t : 0, softLight);
   connectedBorders(out, tags, v, W, H, ctx.toolTier ?? 0);
   if (ctx.fx?.length) drawFx(out, ctx.fx, v, W, H, motion);
-  if (!ctx.indoor) worldMargin(out, tags, buf, v, ctx.divX, ctx.divY, boxes, softLight);
+  // the soft look borrows the margin after the focus pool, so it continues the world as drawn
+  // (a river thinned toward the edges stays thin past them, instead of brightening into end caps)
+  if (!ctx.indoor) { if (!softLight) worldMargin(out, tags, buf, v, ctx.divX, ctx.divY, boxes); }
   else if (ctx.mapName !== 'mine') indoorFrame(out, tags, buf, v, ctx.divX, ctx.divY, boxes);
   if (palette === 'isotope' && !scr.highContrast) {
     applyFocusPool(out, tags, v, W, H, !!ctx.indoor, lightMap, boxes);
+    if (!ctx.indoor) worldMargin(out, tags, buf, v, ctx.divX, ctx.divY, boxes, true);
     applyBreathingHalos(out, tags, v, W, H, boxes);
     applyLightBlooms(out, tags, v, W, H, ctx, sky, F, boxes, beacon, motion ? t : 0);
   }
@@ -2370,7 +2421,7 @@ function birds(out: OutCell[][], tags: (CellTag | null)[][], v: RenderCtx['view'
 }
 
 /** Mark water cells that touch land so the painter can draw a thin foam line on that side. */
-function shoreFoam(out: OutCell[][], tags: (CellTag | null)[][], v: RenderCtx['view'], W: number, H: number, t: number) {
+function shoreFoam(out: OutCell[][], tags: (CellTag | null)[][], v: RenderCtx['view'], W: number, H: number, t: number, softLook = false) {
   const T = Math.floor(t * 3) / 3;
   const land = (n: CellTag | null | undefined) => !!n && n.t !== 'ui' && !WATERY.has(n.t) && n.t !== 'bridge' && n.t !== 'void';
   for (let y = v.y; y < v.y + v.h && y < H; y++) {
@@ -2387,7 +2438,13 @@ function shoreFoam(out: OutCell[][], tags: (CellTag | null)[][], v: RenderCtx['v
       if (lap < 0.16) continue;
       const o = out[y][x];
       o.foam = m;
-      o.foamCol = lap > 0.72 ? '#ffffff' : lap > 0.42 ? '#00ffff' : '#0066ff';
+      if (softLook) {
+        // one white line whose strength follows the lap: the shore breathes rather than being drawn round
+        o.foamCol = '#ffffff';
+        o.foamA = 0.12 + 0.4 * lap;
+      } else {
+        o.foamCol = lap > 0.72 ? '#ffffff' : lap > 0.42 ? '#00ffff' : '#0066ff';
+      }
     }
   }
   // the same thin edge line, fainter, gives paths a stone kerb where they meet grass or soil
@@ -2451,10 +2508,15 @@ function worldMargin(out: OutCell[][], tags: (CellTag | null)[][], buf: Cell[][]
           : fade < 0.78 && src.bg !== '#404040'
             ? '#404040'
             : '#000000';
+      // washed water carries its wash into the margin and thins out, instead of turning solid blue
+      const wash = soft && src.wash !== undefined && bg !== '#000000' && !sparse
+        ? Math.round(src.wash * Math.max(0, (0.97 - fade) / 0.57) * 100) / 100
+        : undefined;
       out[y][x] = {
         ch,
         fg,
-        bg,
+        bg: wash !== undefined ? (wash > 0.02 ? src.bg : '#000000') : bg,
+        ...(wash !== undefined && wash > 0.02 ? { wash } : {}),
         bold: false,
         seed: hash(x, y, 213),
       };
@@ -2630,21 +2692,27 @@ function applyFocusPool(
       ) {
         continue;
       }
-      if (lightMap && lightMap[y * W + x] >= 0.14) continue;
-
       let dMin = 99;
       for (const a of anchors) {
         const d = Math.hypot((x - a.x) / a.rx, (y - a.y) / a.ry);
         if (d < dMin) dMin = d;
       }
+      // washed water thins smoothly with distance (no noise, no ring, no lit islands), so a
+      // river reads as one surface fading away from you instead of a patchwork of cells
+      const washed = o.wash !== undefined && o.bg === '#3300ff';
+      if (washed) {
+        const k = Math.max(0, Math.min(1, (dMin - 1) / 0.6));
+        const far = Math.min(o.wash!, 0.14);
+        o.wash = Math.round((o.wash! + (far - o.wash!) * k) * 100) / 100;
+      }
+      if (lightMap && lightMap[y * W + x] >= 0.14) continue;
+
       const d = dMin + (blueNoise(tg.wx ?? x, tg.wy ?? y) - 0.5) * 0.24;
       if (d <= 1.0) continue;
 
       if (d > 1.48) {
         o.fg = calmFar(o.fg);
-        // washed water just thins out with distance, so the shoreline never cuts off at a ring
-        if (o.wash !== undefined && o.bg === '#3300ff') o.wash = Math.min(o.wash, 0.14);
-        else if (o.bg !== '#000000') o.bg = o.bg === '#3300ff' ? '#000000' : '#404040';
+        if (!washed && o.bg !== '#000000') o.bg = o.bg === '#3300ff' ? '#000000' : '#404040';
         o.bold = false;
         o.glow = undefined;
         o.detail = undefined;
@@ -4121,7 +4189,7 @@ export function frameDirtyRect(prev: OutCell[][] | null, next: OutCell[][]): Dir
         p.face?.[0] !== n.face?.[0] || p.face?.[1] !== n.face?.[1] || p.riding !== n.riding ||
         p.shift?.[0] !== n.shift?.[0] || p.shift?.[1] !== n.shift?.[1] || p.ghost !== n.ghost ||
         p.plain !== n.plain || p.ui !== n.ui || p.accent !== n.accent || p.seed !== n.seed ||
-        p.foam !== n.foam || p.foamCol !== n.foamCol ||
+        p.foam !== n.foam || p.foamCol !== n.foamCol || p.foamA !== n.foamA ||
         p.plot !== n.plot || p.plotCol !== n.plotCol ||
         p.aoe !== n.aoe || p.aoeCol !== n.aoeCol || p.aoePrimary !== n.aoePrimary || p.actionReticle !== n.actionReticle ||
         p.detail?.ch !== n.detail?.ch || p.detail?.fg !== n.detail?.fg ||
@@ -4606,10 +4674,12 @@ export function drawFrame(g: CanvasRenderingContext2D, frame: OutCell[][], m: Me
       }
       if (o.foam) {
         g.fillStyle = o.foamCol ?? '#c0c0c0';
+        if (o.foamA !== undefined) g.globalAlpha = o.foamA;
         if (o.foam & 1) g.fillRect(X, Y, Wc, fw);
         if (o.foam & 4) g.fillRect(X, Y + Hc - fw, Wc, fw);
         if (o.foam & 8) g.fillRect(X, Y, fw, Hc);
         if (o.foam & 2) g.fillRect(X + Wc - fw, Y, fw, Hc);
+        g.globalAlpha = 1;
       }
       if (o.plot) {
         g.fillStyle = o.plotCol ?? '#ff9900';
@@ -4665,6 +4735,6 @@ export function drawFrame(g: CanvasRenderingContext2D, frame: OutCell[][], m: Me
 /** Cheap change detection so we only repaint when something visible changed. */
 export function frameSignature(frame: OutCell[][]): string {
   let s = '';
-  for (const row of frame) for (const o of row) s += o.ch + o.fg + o.bg + (o.bold ? 1 : 0) + (o.glow ? 'g' : '') + (o.bloom ? `B${o.bloom.col}${o.bloom.r},${o.bloom.a}` : '') + (o.pool ? `L${o.pool.col}${o.pool.r},${o.pool.a}` : '') + (o.wash !== undefined ? `w${o.wash}` : '') + (o.dark ? 'D' : '') + (o.seed ? (o.seed * 97) | 0 : '') + (o.foam ? 'f' + o.foam + o.foamCol : '') + (o.plot ? 'p' + o.plot + o.plotCol : '') + (o.aoe ? 'a' + o.aoe + o.aoeCol : '') + (o.aoePrimary ? 'P' : '') + (o.actionReticle ? 'A' : '') + (o.face ? `F${o.face[0]},${o.face[1]}` : '') + (o.riding ? 'R' : '') + (o.shift ? `S${o.shift[0].toFixed(3)},${o.shift[1].toFixed(3)}` : '') + (o.ghost ? `G${o.ghost}` : '') + (o.detail ? 'd' + o.detail.ch + o.detail.fg : '') + (o.texture ? `t${o.texture.kind}:${o.texture.x}:${o.texture.y}:${o.textureGlyph}` : '') + (o.label ? `l${o.label.text}:${o.label.scale}:${o.label.w}:${o.label.h}` : '') + (o.subBar ? `b${Math.round(o.subBar.frac * 100)}:${o.subBar.pos}${o.subBar.col}${o.subBar.track}` : '');
+  for (const row of frame) for (const o of row) s += o.ch + o.fg + o.bg + (o.bold ? 1 : 0) + (o.glow ? 'g' : '') + (o.bloom ? `B${o.bloom.col}${o.bloom.r},${o.bloom.a}` : '') + (o.pool ? `L${o.pool.col}${o.pool.r},${o.pool.a}` : '') + (o.wash !== undefined ? `w${o.wash}` : '') + (o.dark ? 'D' : '') + (o.seed ? (o.seed * 97) | 0 : '') + (o.foam ? 'f' + o.foam + o.foamCol + (o.foamA ?? '') : '') + (o.plot ? 'p' + o.plot + o.plotCol : '') + (o.aoe ? 'a' + o.aoe + o.aoeCol : '') + (o.aoePrimary ? 'P' : '') + (o.actionReticle ? 'A' : '') + (o.face ? `F${o.face[0]},${o.face[1]}` : '') + (o.riding ? 'R' : '') + (o.shift ? `S${o.shift[0].toFixed(3)},${o.shift[1].toFixed(3)}` : '') + (o.ghost ? `G${o.ghost}` : '') + (o.detail ? 'd' + o.detail.ch + o.detail.fg : '') + (o.texture ? `t${o.texture.kind}:${o.texture.x}:${o.texture.y}:${o.textureGlyph}` : '') + (o.label ? `l${o.label.text}:${o.label.scale}:${o.label.w}:${o.label.h}` : '') + (o.subBar ? `b${Math.round(o.subBar.frac * 100)}:${o.subBar.pos}${o.subBar.col}${o.subBar.track}` : '');
   return s;
 }

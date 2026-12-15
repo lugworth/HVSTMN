@@ -4,7 +4,7 @@ import { contourPattern } from './contour';
 import { FARM_SYMBOLS, FARM_SYMBOL_FALLBACK } from './farm-symbols';
 import { readFileSync } from 'node:fs';
 import { Screen, RenderCtx } from './screen';
-import { grey, windowLit, blueNoise, toneFor, shakeOffset, TIER_COLOURS, edgeGlyph, resetTrail, computeFrame, drawFrame, frameSignature, frameDirtyRect, skyFor, mix, inAnyBox, hexToRgb, hash, lightning, toIsotope, STRICT_ISOTOPE_HEXES, FARM_CHROME, HUD_PANEL_BG, rgbToHex, neon, hsv, lightReach, cropFamily, themeFor, THEMES, type OutCell } from './enhanced';
+import { grey, windowLit, blueNoise, toneFor, shakeOffset, TIER_COLOURS, edgeGlyph, resetTrail, computeFrame, drawFrame, frameSignature, frameDirtyRect, skyFor, mix, inAnyBox, hexToRgb, hash, lightning, toIsotope, STRICT_ISOTOPE_HEXES, FARM_CHROME, HUD_PANEL_BG, rgbToHex, neon, hsv, lightReach, cropFamily, themeFor, THEMES, WipeClock, type OutCell } from './enhanced';
 
 const lum = (hex: string) => {
   const [r, g, b] = hexToRgb(hex);
@@ -2215,5 +2215,137 @@ describe('soft look: smooth light, washed colour', () => {
     const dirty = frameDirtyRect(before, frame)!;
     assert.ok(dirty.y0 <= 0 && dirty.x0 <= 0 && dirty.x1 >= 30, 'a wider pool repaints its whole footprint');
     assert.notEqual(frameSignature(before), frameSignature(frame));
+  });
+
+  test('the shore laps as one translucent white line, not a ring of solid colour bands', () => {
+    const lake = () => {
+      const s = scene();
+      for (let y = 6; y < 12; y++) for (let x = 15; x < 30; x++) { s.put(x, y, '~', '0D', '00'); s.tag(x, y, { t: 'water', wx: x, wy: y }); }
+      return s;
+    };
+    const shoreAt = (f: OutCell[][]) => f.flat().filter((o) => o.foam && o.bg === '#3300ff');
+    const soft = [0, 0.4, 0.9, 1.7].flatMap((t) => shoreAt(computeFrame(lake(), t)));
+    assert.ok(soft.length > 0, 'the shore still has foam');
+    assert.ok(soft.every((o) => o.foamCol === '#ffffff'), 'one colour: no cyan or blue bands');
+    assert.ok(soft.every((o) => o.foamA! > 0.1 && o.foamA! < 0.6), 'drawn translucent, never a solid outline');
+    assert.ok(new Set(soft.map((o) => o.foamA)).size > 2, 'its strength follows the lap');
+    // the strict looks keep their solid stepped foam
+    const monoLake = lake();
+    monoLake.ctx = { ...monoLake.ctx!, palette: 'mono' };
+    const mono = computeFrame(monoLake, 0).flat().filter((o) => o.foam);
+    assert.ok(mono.length > 0 && mono.every((o) => o.foamA === undefined), 'mono foam stays solid');
+    const hc = computeFrame(Object.assign(lake(), { highContrast: true }), 0).flat().filter((o) => o.foam);
+    assert.ok(hc.every((o) => o.foamA === undefined), 'high contrast foam stays solid');
+  });
+
+  test('water running off the map edge keeps its wash in the margin and thins out', () => {
+    const edge = (palette?: 'mono') => {
+      const s = new Screen(80, 24);
+      s.ctx = {
+        mapName: 'town', indoor: false, minutes: 12 * 60, season: 0, weather: 'Sunny', zoom: 1,
+        view: { x: 12, y: 3, w: 30, h: 14 }, divX: 50, divY: 20, icons: [], ...(palette ? { palette } : {}),
+      };
+      for (let y = 3; y < 17; y++) for (let x = 12; x < 42; x++) {
+        const wet = y >= 9 && y <= 10;
+        s.put(x, y, wet ? '~' : ' ', wet ? '0D' : '0B', '00');
+        s.tag(x, y, { t: wet ? 'water' : 'grass', wx: x, wy: y });
+      }
+      return s;
+    };
+    const out = computeFrame(edge(), 0);
+    // the margin borrows from a jittered neighbour row, so compare against the river's thickest edge cell
+    const riverMax = Math.max(...[8, 9, 10, 11].flatMap((y) => [12, 13].map((x) => (out[y][x].bg === '#3300ff' ? out[y][x].wash ?? 1 : 0))));
+    const band = (x0: number, x1: number) => [9, 10].flatMap((y) => out[y].slice(x0, x1)).filter((o) => o.bg === '#3300ff');
+    const margin = band(0, 12);
+    assert.ok(margin.length > 0, 'the river carries on past the edge');
+    assert.ok(margin.every((o) => o.wash !== undefined && o.wash < riverMax), 'never solid blue, never thicker than the river itself');
+    const mean = (cells: OutCell[]) => cells.reduce((a, o) => a + (o.wash ?? 0), 0) / Math.max(1, cells.length);
+    assert.ok(mean(band(10, 12)) > mean(band(0, 10)), 'it thins with distance from the map');
+    // negative case: the strict looks keep their solid margin
+    const mono = computeFrame(edge('mono'), 0);
+    assert.ok(mono.flat().every((o) => o.wash === undefined), 'mono margin has no wash');
+  });
+
+  test('dusk, rain and the night vignette dim water evenly, with no dither between cells', () => {
+    const lake = (over: Partial<RenderCtx>) => {
+      const s = scene(over);
+      for (let y = 4; y < 16; y++) for (let x = 4; x < 46; x++) { s.put(x, y, '~', '0D', '00'); s.tag(x, y, { t: 'water', wx: x, wy: y }); }
+      s.put(25, 17, '@', '07', '00', true);
+      s.tag(25, 17, { t: 'grass', wx: 25, wy: 17, ent: 'player' });
+      return s;
+    };
+    for (const [name, over] of [
+      ['dusk', { minutes: 18 * 60 + 40 }],
+      ['rain', { weather: 'Rain' }],
+      ['night', { minutes: 22 * 60 }],
+    ] as [string, Partial<RenderCtx>][]) {
+      const out = computeFrame(lake(over), 0);
+      const row = out[10].slice(8, 42);
+      assert.ok(row.every((o) => o.bg === '#3300ff' && o.wash !== undefined), `${name}: still one washed surface`);
+      const jumps = row.slice(1).map((o, i) => Math.abs(o.wash! - row[i].wash!));
+      assert.ok(Math.max(...jumps) <= 0.04, `${name}: neighbours differ by at most a step of the gradient (${Math.max(...jumps)})`);
+    }
+    // negative case: the strict look keeps its dithered banding
+    const mono = computeFrame(lake({ minutes: 18 * 60 + 40, palette: 'mono' }), 0);
+    assert.ok(mono[10].every((o) => o.wash === undefined), 'mono has no wash to smooth');
+  });
+
+  test('drawFrame paints soft foam at its opacity and restores full alpha after', () => {
+    const frame: OutCell[][] = Array.from({ length: 4 }, () =>
+      Array.from({ length: 6 }, () => ({ ch: ' ', fg: '#808080', bg: '#000000', bold: false })),
+    );
+    frame[1][2] = { ...frame[1][2], bg: '#3300ff', wash: 0.4, foam: 1, foamCol: '#ffffff', foamA: 0.3 };
+    frame[2][2] = { ...frame[2][2], foam: 1, foamCol: '#808080' };
+    const calls: string[] = [];
+    let alpha = 1;
+    let fill = '';
+    const canvas = {
+      save() {}, restore() {}, beginPath() {}, rect() {}, clip() {}, arc() {}, fill() {}, stroke() {}, fillText() {},
+      fillRect(x: number, y: number) { calls.push(`rect:${x},${y}:${fill}@${alpha}`); },
+      set fillStyle(v: string) { fill = typeof v === 'string' ? v : 'gradient'; }, get fillStyle() { return fill; },
+      set globalAlpha(v: number) { alpha = v; }, get globalAlpha() { return alpha; },
+      globalCompositeOperation: 'source-over',
+      createRadialGradient() { return { addColorStop() {} }; },
+    } as unknown as CanvasRenderingContext2D;
+    drawFrame(canvas, frame, { cw: 10, ch: 20, fontPx: 16, font: 'monospace', dpr: 1 });
+    assert.ok(calls.includes('rect:20,20:#ffffff@0.3'), 'soft foam drawn translucent');
+    assert.ok(calls.includes('rect:20,40:#808080@1'), 'a path kerb after it is solid again');
+  });
+});
+
+describe('the map-change iris plays on the display clock', () => {
+  test('a wipe the engine stamped once keeps opening between engine draws, then lets go', () => {
+    const clock = new WipeClock();
+    const ctx: { wipe?: { age: number; duration: number; focus?: [number, number] } } = { wipe: { age: 0.01, duration: 0.32, focus: [25, 10] } };
+    const ages: number[] = [];
+    let wants = true;
+    for (let now = 100; wants && now < 101; now += 1 / 60) {
+      wants = clock.sync(ctx, now);
+      if (ctx.wipe) ages.push(ctx.wipe.age);
+    }
+    assert.ok(ages.length >= 16, `about one step per display frame (${ages.length})`);
+    for (let i = 1; i < ages.length; i++) assert.ok(ages[i] > ages[i - 1], 'the iris never stalls on one frame');
+    assert.equal(ctx.wipe, undefined, 'dropped once it has played');
+    assert.equal(wants, false, 'and stops asking for frames');
+    // the frames it drives really do open up: the far corner is dark early, clear later
+    const s = scene({ season: 3, wipe: { age: 0.03, duration: 0.32, focus: [25, 10] } }); // snow, so open ground is bright
+    const early = computeFrame(s, 1)[2][2].bg;
+    s.ctx!.wipe = { age: 0.3, duration: 0.32, focus: [25, 10] };
+    const late = computeFrame(s, 1)[2][2].bg;
+    assert.ok(lum(early) < lum(late), 'the corner is still closed early on, open by the end');
+  });
+
+  test('a fresh engine draw resets the count; reduced motion and no wipe ask for nothing', () => {
+    const clock = new WipeClock();
+    const ctx: { wipe?: { age: number; duration: number } } = { wipe: { age: 0, duration: 0.32 } };
+    clock.sync(ctx, 10);
+    clock.sync(ctx, 10.1);
+    ctx.wipe = { age: 0.05, duration: 0.32 }; // the engine drew again with its own age
+    clock.sync(ctx, 10.1);
+    assert.ok(Math.abs(ctx.wipe!.age - 0.05) < 1e-9, 'trusts the engine\'s new stamp');
+    const still: { wipe?: { age: number; duration: number } } = { wipe: { age: 0, duration: 0.32 } };
+    assert.equal(new WipeClock().sync(still, 5, true), false);
+    assert.equal(still.wipe, undefined, 'reduced motion: no iris at all');
+    assert.equal(new WipeClock().sync({}, 5), false, 'no wipe, no frames');
   });
 });

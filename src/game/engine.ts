@@ -2895,7 +2895,8 @@ export class Game {
     this.cam_x = null;
     this.cam_y = null;
     if (this.started && prev !== mp) {
-      this.warp_fx = { born: Date.now() / 1000, duration: 0.22 };
+      // long enough to read as a threshold, short enough never to hold up a walk (about 150-500 ms)
+      this.warp_fx = { born: Date.now() / 1000, duration: 0.32 };
     }
     this.update_npcs();
     if (!this.map.indoor) {
@@ -12281,19 +12282,21 @@ export class Game {
     if (this.power_berries || this.has_mystic_berry) ledger(y++, 'BERRIES', `${this.power_berries}${this.has_mystic_berry ? ' + Mystic' : ''}`);
     if (!compact || y + 1 < end) {
       const tr = this.town_rank();
-      ledger(y++, 'TOWN', `Rank ${tr.tier.grade}`, tr.tier.grade === 'S' ? '0A' : '0C');
+      // a value, not a heading: plain unless it is the top rank (cyan is the panel's structure)
+      ledger(y++, 'TOWN', `Rank ${tr.tier.grade}`, tr.tier.grade === 'S' ? '0A' : '05');
     }
     if (y < end) {
+      // the facing hint is plain bright text: magenta belongs to the moon and magic
       if (facing.length <= w - 7) {
-        pair(y++, 'FACING', facing, '0E');
+        pair(y++, 'FACING', facing, '06');
       } else if (y + 3 < end) {
         line(y++, 'FACING', '04');
         const wrapped = wrapLines([facing], w);
         for (let i = 0; i < Math.min(2, wrapped.length) && y + 1 < end; i++) {
-          line(y++, wrapped[i], '0E');
+          line(y++, wrapped[i], '06');
         }
       } else {
-        pair(y++, 'FACING', facing.replace(' / ', ' ').replace(' stamina', 'st'), '0E');
+        pair(y++, 'FACING', facing.replace(' / ', ' ').replace(' stamina', 'st'), '06');
       }
     }
     if (this.first_steps && y + 2 < end - 1) {
