@@ -43,6 +43,26 @@ Runs on [http://0.0.0.0:3000](http://0.0.0.0:3000).
 npm test     # unit + integration tests (game rules, renderer, engine rendering)
 ```
 
+### Pixel art world (Glade 8×8 pack)
+
+The map pane is drawn from Glade's own 8×8 art pack by default: terrain autotiles (grass, dirt,
+sand, sea, ponds, cobble paths, mine walls), building fronts cut into roof, wall, window and door
+pieces, crops by growth stage, field clutter, forage, furniture, the player (4 directions, walk
+cycle), the 19 villagers, farm animals and pets, autumn and winter tilesets, rain, snow and a
+night shade. F10 → View → **World art** picks Pixel (Isotope Glade), Pixel (ZX Spectrum) or
+ASCII (the looks below). The HUD, menus and dialogs are still the text UI.
+
+- `public/assets/glade8/`: the pack's sheets for both palettes plus `atlas.json`. Rebuild them
+  from the Godot packs with `python3 scripts/build-pixel-assets.py ISOTOPE_ART_DIR [ZX_ART_DIR]`.
+- `src/game/pixel/sprites.ts` picks a sprite for each cell from its CellTag and the map
+  (pure, tested in `src/game/pixel.test.ts`); `src/game/pixel/render.ts` paints the layer, which
+  GameScreen composites over the map cells like the Classic look. Anything without a sprite keeps
+  its ASCII glyph, so new tiles never vanish.
+- Tiles are one text row tall and square, so the pane shows fewer columns than the text grid,
+  centred on the player; taps are mapped back to the engine's cells.
+
+![ASCII and pixel art Brackenford](docs/pixel-art-before-after.png)
+
 ### Colour
 
 **Contour Farm UI (`expirimental-ui`):** world-anchored contour glyphs replace the outdoor

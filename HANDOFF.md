@@ -1,5 +1,19 @@
 # Handoff: GLADE
 
+## Pixel art world from the Glade 8×8 pack, 2026-12-16
+
+- New default world look: `src/game/pixel/` draws the map pane from `public/assets/glade8/` (Isotope Glade, plus the
+  ZX Spectrum recolour). Setting: F10 → View → World art (localStorage `glade-world-art` = isotope / zx / ascii).
+  GameScreen draws it on the Classic layer canvas and copies it over `classicMask` cells; the enhanced frame keeps the
+  HUD, menus and dialogs. Classic is skipped while the pixel look is on. No engine changes.
+- Tiles are `ch` (one row) square; rows match the engine's rows, columns are centred on the player within the columns
+  the engine drew, and the camera glides with the step slide. `pixelPick` maps taps back to engine cells.
+- Still text: HUD, dialogs (no portraits yet), menus, title screen, fonts, tool swings and most effects. Villagers the
+  pack doesn't draw (festival guests, Otto, Ferreira, Corin, etc.), insects, farm-works fixtures, fish pockets and the
+  crab pot keep their ASCII glyph on top of the pixel ground.
+- Building fronts are cut into pieces by `scripts/build-pixel-assets.py` (roof split, plainest wall columns, door frame,
+  window box). The building of a cell is found by flood fill from its door (`DOOR_BUILDING`), cached per map object.
+
 ## UI and touch fixes, 2026-11-22
 
 - Dialogue boxes (`say`) are clamped to the map pane so the HUD column stays visible; the speaker bar shows the heart
