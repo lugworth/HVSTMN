@@ -9,8 +9,12 @@ export type HudLabel = { text: string; scale: number; w: number; h: number };
 /** Visual style used by the canvas renderer. 'classic' is kept for tests and development. */
 export type VisualStyle = 'enhanced' | 'classic';
 
-/** World colour treatment in the enhanced renderer: Contour Mono (default), Seasonal Duotone, or Full Isotope. */
-export type PaletteMode = 'mono' | 'duotone' | 'isotope';
+/**
+ * World colour treatment: Classic (the launch look, drawn by classic/render), or the enhanced
+ * renderer's Contour Mono, Seasonal Duotone or Seasonal Isotope. The HUD, menus and title are
+ * the same in every mode.
+ */
+export type PaletteMode = 'classic' | 'mono' | 'duotone' | 'isotope';
 
 /** Optional presentation metadata for dialogs and broadcast modals. */
 export type BoxStyle = {

@@ -2331,8 +2331,9 @@ export class Game {
       this.show_minimap = !this.show_minimap;
       this.msg(`Minimap ${this.show_minimap ? 'shown' : 'hidden'}.`, '0C');
     } else if (k === 'V') {
-      const order: PaletteMode[] = ['mono', 'duotone', 'isotope'];
+      const order: PaletteMode[] = ['classic', 'mono', 'duotone', 'isotope'];
       const labels: Record<PaletteMode, string> = {
+        classic: 'Classic',
         mono: 'Contour Mono',
         duotone: 'Seasonal Duotone',
         isotope: 'Seasonal Isotope',

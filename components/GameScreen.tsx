@@ -5,6 +5,8 @@ import { Screen, Cell, type PaletteMode } from '@/src/game/screen';
 import { Game } from '@/src/game/engine';
 import { PALETTE, TOOLS, DAY_PACES, type DayPace } from '@/src/game/constants';
 import { computeFrame, drawFrame, shakeOffset, frameDirtyRect, stepOffset, WipeClock, type OutCell } from '@/src/game/enhanced';
+import * as classicRender from '@/src/game/classic/render';
+import { usesClassicWorld, classicMask, unionRect, blitClassic } from '@/src/game/classic/composite';
 import { HeldDirections, type HeldContext } from '@/src/game/held';
 import { FARM_SYMBOLS } from '@/src/game/farm-symbols';
 import { isCompact } from '@/src/game/compact';
@@ -273,8 +275,8 @@ export default function GameScreen() {
   const reducedMotionRef = useRef(false);
   const [crt, setCrtState] = useState(false);
   const crtRef = useRef(false);
-  const [paletteMode, setPaletteModeState] = useState<PaletteMode>('isotope');
-  const paletteModeRef = useRef<PaletteMode>('isotope');
+  const [paletteMode, setPaletteModeState] = useState<PaletteMode>('classic');
+  const paletteModeRef = useRef<PaletteMode>('classic');
   const [haptics, setHapticsState] = useState(true);
   const hapticsRef = useRef(true);
   const [canFullscreen, setCanFullscreen] = useState(false);
@@ -720,9 +722,16 @@ export default function GameScreen() {
         title: 'View',
         items: [
           {
+            id: 'pal-classic',
+            label: 'Palette: Classic',
+            shortcut: 'Shift+V',
+            kind: 'radio',
+            checked: paletteMode === 'classic',
+            run: () => selectPalette('classic'),
+          },
+          {
             id: 'pal-isotope',
             label: 'Palette: Seasonal Isotope',
-            shortcut: 'Shift+V',
             kind: 'radio',
             checked: paletteMode === 'isotope',
             run: () => selectPalette('isotope'),
@@ -841,14 +850,15 @@ export default function GameScreen() {
         // storage unavailable; the choice still applies this session
       }
     };
-    let savedPalette: PaletteMode = 'isotope';
+    // v3: the Classic look became the default, so earlier saved choices start over on it
+    let savedPalette: PaletteMode = 'classic';
     try {
-      const rawPalette = window.localStorage.getItem('hrvstmn-palette-v2');
-      if (rawPalette === 'mono' || rawPalette === 'duotone' || rawPalette === 'isotope') {
+      const rawPalette = window.localStorage.getItem('hrvstmn-palette-v3');
+      if (rawPalette === 'classic' || rawPalette === 'mono' || rawPalette === 'duotone' || rawPalette === 'isotope') {
         savedPalette = rawPalette;
       }
     } catch {
-      savedPalette = 'isotope';
+      savedPalette = 'classic';
     }
     screen.paletteMode = savedPalette;
     paletteModeRef.current = savedPalette;
@@ -857,7 +867,7 @@ export default function GameScreen() {
       paletteModeRef.current = next;
       setPaletteModeState(next);
       try {
-        window.localStorage.setItem('hrvstmn-palette-v2', next);
+        window.localStorage.setItem('hrvstmn-palette-v3', next);
       } catch {
         // storage unavailable; the choice still applies this session
       }
@@ -926,6 +936,12 @@ export default function GameScreen() {
       ctx.textBaseline = 'middle';
       ctx.fillStyle = `#${PALETTE['00']}`;
       ctx.fillRect(0, 0, w * cw, h * ch);
+      // the Classic look paints its map here first, then copies it onto the visible canvas
+      layer.width = canvas.width;
+      layer.height = canvas.height;
+      layerCtx?.setTransform(dpr, 0, 0, dpr, 0, 0);
+      if (layerCtx) layerCtx.textBaseline = 'middle';
+      prevClassic = null;
     }
 
     function drawCell(x: number, y: number, c: string, fg: string, bg: string, bold: boolean) {
@@ -945,6 +961,10 @@ export default function GameScreen() {
 
     let prevBuf: Cell[][] | null = null;
     let prevFrame: OutCell[][] | null = null;
+    // the Classic look's map layer (an offscreen canvas the size of the visible one)
+    const layer = document.createElement('canvas');
+    const layerCtx = layer.getContext('2d', { alpha: false });
+    let prevClassic: classicRender.OutCell[][] | null = null;
     // the render-mode prefix (palette/crt/contrast) of the last painted frame; '' forces a full repaint
     let lastMode = '';
 
@@ -986,13 +1006,29 @@ export default function GameScreen() {
       // mode changes (palette, CRT, high contrast) force a full repaint
       const mode = `${screen.paletteMode}:${screen.crt ? 'c' : ''}:${screen.highContrast ? 'hc' : ''}`;
       const modeChanged = mode !== lastMode;
-      const dirty = frameDirtyRect(modeChanged ? null : prevFrame, frame);
-      if (prevFrame && !dirty) return;
+      const full = { x0: 0, y0: 0, x1: screen.w, y1: screen.h };
+      const fresh = modeChanged || !prevFrame;
+      const dirty = fresh ? full : frameDirtyRect(prevFrame, frame);
+      // Classic look: the map comes from the launch-era renderer, drawn on its own layer
+      const classic = layerCtx && usesClassicWorld(screen) ? classicRender.computeFrame(screen, screen.reducedMotion ? 0 : now) : null;
+      const classicDirty = classic ? (fresh || !prevClassic ? full : classicRender.frameDirtyRect(prevClassic, classic)) : null;
+      if (!dirty && !classicDirty) return;
       lastMode = mode;
-      drawFrame(ctx, frame, {
-        cw, ch, fontPx, font: FONT, displayFont: DISPLAY_FONT, dpr,
-        crt: screen.crt, farmSymbols: farmSymbolsReady,
-      }, dirty ?? undefined);
+      if (dirty) {
+        drawFrame(ctx, frame, {
+          cw, ch, fontPx, font: FONT, displayFont: DISPLAY_FONT, dpr,
+          crt: screen.crt, farmSymbols: farmSymbolsReady,
+        }, dirty);
+      }
+      if (classic && layerCtx) {
+        // the classic painter overlaps cell edges, so a change repaints its whole layer (no seams)
+        if (classicDirty) classicRender.drawFrame(layerCtx, classic, { cw, ch, fontPx, font: FONT, dpr, hires: true, crt: screen.crt });
+        // a cell wider: both painters lay backgrounds 1px past their dirty rect
+        const changed = unionRect(dirty, classicDirty);
+        const rect = changed && { x0: changed.x0 - 1, y0: changed.y0 - 1, x1: changed.x1 + 1, y1: changed.y1 + 1 };
+        if (rect) blitClassic(ctx, layer, classicMask(screen, frame), screen.w, rect, cw, ch, dpr);
+      }
+      prevClassic = classic;
       prevFrame = frame;
     };
 
