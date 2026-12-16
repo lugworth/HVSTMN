@@ -1626,7 +1626,9 @@ export function computeFrame(
 ): OutCell[][] {
   const { buf, tags, ctx } = scr;
   const boxes = scr.boxes ?? [];
-  const palette: PaletteMode = ctx?.palette ?? scr.paletteMode ?? 'isotope';
+  // the Classic look draws the world with classic/render; this frame supplies its chrome in the colour look
+  const askedPalette: PaletteMode = ctx?.palette ?? scr.paletteMode ?? 'isotope';
+  const palette: PaletteMode = askedPalette === 'classic' ? 'isotope' : askedPalette;
   const H = buf.length;
   const W = H ? buf[0].length : 0;
   const season = ctx ? ((ctx.season % 4) + 4) % 4 : 0;

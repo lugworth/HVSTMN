@@ -472,9 +472,11 @@ test('empty stamina keeps the HUD meter empty and the tool fainting warning visi
 });
 
 describe('graphical engine integration', () => {
-  test('Shift+V cycles Screen.paletteMode through isotope, mono, and duotone', async () => {
+  test('Shift+V cycles Screen.paletteMode through classic, mono, duotone, and isotope', async () => {
     const { s, g } = farm();
     assert.equal(s.paletteMode, 'isotope');
+    await g.handle('V');
+    assert.equal(s.paletteMode, 'classic');
     await g.handle('V');
     assert.equal(s.paletteMode, 'mono');
     await g.handle('V');
