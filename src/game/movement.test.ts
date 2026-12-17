@@ -219,3 +219,59 @@ describe('the camera glides to rest', () => {
     assert.deepEqual([g.cam_x, g.cam_y], frozenCam, 'rendering during a dialog does not creep the camera');
   });
 });
+
+describe('organic curved pathways', () => {
+  test('all non-farm outdoor regions curve their roads organically while the farm stays straight', async () => {
+    const { build_valley, GameMap } = await import('./map');
+    const maps = build_valley();
+
+    // Farm paths must stay completely straight (exact match to prebuilt + straight south gate mouth)
+    const preFarm = GameMap.fromPrebuilt('farm');
+    for (let y = 0; y < preFarm.h; y++) {
+      for (let x = 0; x < preFarm.w; x++) {
+        if (x >= 30 && x < 33 && y >= 22) {
+          assert.equal(maps.farm.tile(x, y), 'path', 'farm south gate stays a straight 3-wide track');
+        } else if ((x === 0 || x === 1) && y >= 6 && y <= 8) {
+          assert.equal(maps.farm.tile(x, y), 'path', 'farm west gate stays straight');
+        } else {
+          assert.equal(
+            maps.farm.tile(x, y) === 'path',
+            preFarm.tile(x, y) === 'path',
+            `farm path layout unchanged at (${x},${y})`,
+          );
+        }
+      }
+    }
+
+    // Helper: average y of path tiles per x column across a horizontal span has >= 2 distinct rounded centers
+    const distinctColCenters = (m: any, x0: number, x1: number, y0: number, y1: number) => {
+      const centers = new Set<number>();
+      for (let x = x0; x <= x1; x++) {
+        const ys: number[] = [];
+        for (let y = y0; y <= y1; y++) if (m.tile(x, y) === 'path') ys.push(y);
+        if (ys.length) centers.add(Math.round((ys.reduce((a, b) => a + b, 0) / ys.length) * 2) / 2);
+      }
+      return centers.size;
+    };
+    const distinctRowCenters = (m: any, y0: number, y1: number, x0: number, x1: number) => {
+      const centers = new Set<number>();
+      for (let y = y0; y <= y1; y++) {
+        const xs: number[] = [];
+        for (let x = x0; x <= x1; x++) if (m.tile(x, y) === 'path') xs.push(x);
+        if (xs.length) centers.add(Math.round((xs.reduce((a, b) => a + b, 0) / xs.length) * 2) / 2);
+      }
+      return centers.size;
+    };
+
+    assert.ok(distinctColCenters(maps.town, 45, 69, 9, 14) >= 3, 'town East Road curves organically');
+    assert.ok(distinctRowCenters(maps.town, 21, 27, 33, 39) >= 3, 'town South Road curves organically');
+    assert.ok(distinctRowCenters(maps.mountain, 8, 24, 30, 40) >= 3, 'mountain spine trail curves organically');
+    assert.ok(distinctColCenters(maps.beach, 35, 61, 10, 15) >= 3, 'beach shore road curves organically');
+    assert.ok(distinctColCenters(maps.woods, 37, 61, 6, 10) >= 2, 'woods Ranch Lane curves organically');
+    assert.ok(distinctColCenters(maps.ridge, 24, 48, 18, 23) >= 3, 'ridge switchbacks curve organically');
+    assert.ok(distinctColCenters(maps.river, 3, 33, 9, 15) >= 3, 'river valley road curves organically');
+    assert.ok(distinctColCenters(maps.point, 3, 50, 9, 15) >= 3, 'lighthouse headland road curves organically');
+    assert.ok(distinctColCenters(maps.grove, 23, 61, 5, 10) >= 3, 'grove forest road curves organically');
+  });
+});
+

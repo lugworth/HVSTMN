@@ -175,6 +175,96 @@ function clearPlot(m: GameMap, x: number, y: number, w: number, h: number, tile 
   }
 }
 
+/** Tiles that organic path carving must never overwrite (landmarks, buildings, water, fixtures). */
+const PATH_PROTECTED = new Set([
+  'roof', 'wall', 'door', 'sign', 'bench', 'lamp', 'fountain', 'stall', 'trash', 'pantry',
+  'cave', 'pond', 'spring', 'cliff', 'bridge', 'water', 'doghouse', 'stable', 'mill', 'bin',
+]);
+
+/** Clear existing 'path' tiles inside a box back to open ground (leaving non-path tiles untouched). */
+function clearPathRect(m: GameMap, x: number, y: number, w: number, h: number, fill = 'grass'): void {
+  for (let yy = y; yy < y + h; yy++) {
+    for (let xx = x; xx < x + w; xx++) {
+      if (m.inb(xx, yy) && m.tile(xx, yy) === 'path' && !(pkey(xx, yy) in m.warps)) {
+        m.set(xx, yy, fill);
+      }
+    }
+  }
+}
+
+/** Sample a smooth Catmull-Rom spline through waypoints and carve an organic curved path. */
+function carvePath(
+  m: GameMap,
+  pts: readonly [number, number][],
+  opts: {
+    radius?: number;
+    clearTrees?: boolean;
+    bridgeWater?: boolean;
+    allowBorder?: boolean;
+  } = {},
+): void {
+  if (pts.length < 2) return;
+  const r = opts.radius ?? 1.05;
+  const r2 = r * r;
+  const pad = Math.ceil(r);
+  const clearTrees = opts.clearTrees ?? false;
+  const bridgeWater = opts.bridgeWater ?? false;
+  const allowBorder = opts.allowBorder ?? false;
+
+  const stamp = (cx: number, cy: number) => {
+    const x0 = Math.floor(cx - pad);
+    const x1 = Math.ceil(cx + pad);
+    const y0 = Math.floor(cy - pad);
+    const y1 = Math.ceil(cy + pad);
+    for (let y = y0; y <= y1; y++) {
+      for (let x = x0; x <= x1; x++) {
+        if (!m.inb(x, y)) continue;
+        if (!allowBorder && (x === 0 || y === 0 || x === m.w - 1 || y === m.h - 1)) continue;
+        const dx = x - cx;
+        const dy = y - cy;
+        if (dx * dx + dy * dy > r2) continue;
+        const k = pkey(x, y);
+        if (k in m.doors || k in m.signs) continue;
+        const cur = m.tile(x, y);
+        if (cur === 'water' && bridgeWater) {
+          m.set(x, y, 'bridge');
+          continue;
+        }
+        if (PATH_PROTECTED.has(cur)) continue;
+        if (cur === 'tree' && !clearTrees) continue;
+        m.set(x, y, 'path');
+      }
+    }
+  };
+
+  for (let i = 0; i < pts.length - 1; i++) {
+    const p0 = pts[Math.max(0, i - 1)];
+    const p1 = pts[i];
+    const p2 = pts[i + 1];
+    const p3 = pts[Math.min(pts.length - 1, i + 2)];
+    const dist = Math.hypot(p2[0] - p1[0], p2[1] - p1[1]);
+    const steps = Math.max(8, Math.ceil(dist * 6));
+    for (let s = 0; s <= steps; s++) {
+      const t = s / steps;
+      const t2 = t * t;
+      const t3 = t2 * t;
+      const x = 0.5 * (
+        (2 * p1[0]) +
+        (-p0[0] + p2[0]) * t +
+        (2 * p0[0] - 5 * p1[0] + 4 * p2[0] - p3[0]) * t2 +
+        (-p0[0] + 3 * p1[0] - 3 * p2[0] + p3[0]) * t3
+      );
+      const y = 0.5 * (
+        (2 * p1[1]) +
+        (-p0[1] + p2[1]) * t +
+        (2 * p0[1] - 5 * p1[1] + 4 * p2[1] - p3[1]) * t2 +
+        (-p0[1] + 3 * p1[1] - 3 * p2[1] + p3[1]) * t3
+      );
+      stamp(x, y);
+    }
+  }
+}
+
 export function build_farm(): GameMap {
   const m = GameMap.fromPrebuilt('farm');
   // Add Honey & Apple Tree next to Farmhouse
@@ -241,10 +331,20 @@ export function build_town(): GameMap {
   m.set(50, 2, 'tree');
   // An orchard on the west side: rows of fruit trees with a walk between them.
   for (const y of [9, 11]) for (let x = 3; x <= 11; x += 2) m.set(x, y, 'tree');
-  m.rect(15, 7, 1, 13, 'path'); // the alley between the two streets
-  // East Road: from Market Cross straight out to Willow Bend, with a lane up to the main street.
-  m.rect(44, 11, 28, 3, 'path');
-  m.rect(62, 8, 2, 3, 'path');
+  // Gently curving west orchard lane tucked cleanly into the alley between Clinic and Inn.
+  carvePath(m, [[15, 7], [16.2, 9.6], [14.6, 12.2], [15, 14.2]], { radius: 0.65 });
+  m.rect(15, 14, 1, 6, 'path');
+  // Curve the north hill road gently between Town Green and the flower garden.
+  clearPathRect(m, 35, 1, 3, 6);
+  carvePath(m, [[36, 0.5], [36.8, 2.4], [38.0, 4.6], [36.4, 7]], { radius: 1.18 });
+  // East Road: graceful curved cobblestone lane from Market Cross out to Willow Bend,
+  // with a curved church lane sweeping up to the north street around the street lamp.
+  carvePath(m, [[43.5, 12], [49, 10.6], [56.5, 13.0], [64.5, 11.4], [70.5, 12]], { radius: 1.28, clearTrees: true });
+  carvePath(m, [[63.5, 7], [65.0, 9.2], [63.8, 11.4]], { radius: 0.9, clearTrees: true });
+  // Soften the four outer corners of Market Cross plaza so the square feels organic.
+  for (const [cx, cy] of [[29, 8], [43, 8], [29, 19], [43, 19]]) {
+    if (m.tile(cx, cy) === 'path') m.set(cx, cy, 'grass');
+  }
   m.set(27, 8, 'sign');
   m.signs[pkey(27, 8)] =
     "Fingerpost — WEST: your farm, and beyond it Ironwood Grove (Hilde's forge). SOUTH OF THE FARM: Cedar Hollow (Feathercote, Highmeadow Dairy, Thornvale Vineyard). EAST: Willow Bend (Hearthfolk). SOUTH: the beach, and Lighthouse Point (Otto & Ferreira).";
@@ -259,8 +359,8 @@ export function build_town(): GameMap {
   m.set(STALL_SPOT[0], STALL_SPOT[1], 'stall');
   // Community pantry chest by Market Cross (mechanics task 15).
   m.set(PANTRY_SPOT[0], PANTRY_SPOT[1], 'pantry');
-  // Add South path & bridge across the river to Brackenford Beach (warp only at the south border y=31!)
-  m.rect(35, 21, 3, 7, 'path');
+  // Curved south road meandering down from the square to the river bridge & Brackenford Beach.
+  carvePath(m, [[36, 20], [37.4, 22.4], [35.2, 25.2], [36, 27.6]], { radius: 1.18 });
   m.rect(35, 28, 3, 2, 'bridge');
   m.rect(35, 30, 3, 2, 'path');
   // the compass sign stands where the south road leaves the square, not in the far west corner
@@ -288,16 +388,18 @@ export function build_mountain(): GameMap {
   m.rect(45, 8, 3, 2, 'pond');
   m.set(44, 8, 'sign');
   m.signs[pkey(44, 8)] = 'Wellkeeper Pond — Hold an item and press X facing the pond to make an offering to the Wellkeeper!';
-  // the lake-side ridge road joins the Skyline Ridge exit to the town spine
-  m.rect(25, 7, 11, 1, 'path');
-  m.rect(25, 1, 1, 7, 'path');
-  m.rect(23, 1, 3, 1, 'path');
   // Talking Cedar Spirit tree by the summit trail (grants the 10th Heartseed)
   m.set(26, 2, 'tree');
   m.signs[pkey(26, 2)] = 'cedar_spirit';
   // Copperseam Mine: deep floors west of the pond
   m.set(51, 4, 'sign');
   m.signs[pkey(51, 4)] = 'Copperseam Mine — Step down on floor tiles to delve deeper; each floor holds ore, gems and side chambers. Bring a lamp.';
+  // Replace the ruler-straight prebuilt spine with winding mountain trails climbing to Ingrid's,
+  // Copperseam Mine, and the Skyline Ridge pass around Beacon Hill Lake.
+  clearPathRect(m, 1, 1, m.w - 2, m.h - 2);
+  carvePath(m, [[36, 24.5], [35.4, 21.5], [33.4, 18.0], [37.2, 14.2], [35.0, 10.4], [38.2, 7.4]], { radius: 0.95, clearTrees: true });
+  carvePath(m, [[38.0, 7.4], [42.5, 7.2], [47.8, 6.4], [52.0, 5.2]], { radius: 0.9, clearTrees: true });
+  carvePath(m, [[37.5, 7.5], [31.5, 7.4], [27.2, 6.4], [25.0, 4.2], [23.6, 1.8], [21.0, 1.0]], { radius: 0.88, clearTrees: true });
 
   // Mirewater Mine island in the middle of Beacon Hill Lake (surrounded by water; freezes in Winter!)
   m.rect(14, 8, 3, 2, 'grass');
@@ -311,8 +413,9 @@ export function build_mountain(): GameMap {
 export function build_beach(): GameMap {
   const m = new GameMap('beach', 'Brackenford Beach', 64, 24, 'sand');
   m.border('tree');
-  // North exit back to Town
-  m.rect(31, 0, 4, 4, 'path');
+  // North exit back to Town (gently tapered coastal apron leading onto the pier)
+  m.rect(31, 0, 4, 3, 'path');
+  m.rect(31, 3, 3, 1, 'path');
   for (const x of [31, 32, 33, 34]) {
     m.warps[pkey(x, 0)] = ['town', 36, 30, [0, -1]];
   }
@@ -327,9 +430,9 @@ export function build_beach(): GameMap {
   // (Otto & Ferreira's house now stands on Lighthouse Point, east along the shore.)
   // Nico's Seaside Lodge
   m.building(42, 5, 10, 5, 5, 'kai_shack', 'SEASIDE', '09');
-  m.rect(47, 10, 2, 3, 'path');
-  // the shore road links the pier, the lodge stub and the Lighthouse Point exit
-  m.rect(34, 11, 29, 3, 'path');
+  // Sweeping coastal shore road curving from the pier past Nico's lodge to Lighthouse Point
+  carvePath(m, [[34.2, 12], [40.5, 13.5], [47.5, 11.4], [55.0, 13.6], [62.5, 12]], { radius: 1.28 });
+  carvePath(m, [[47.3, 10.0], [47.6, 11.6]], { radius: 0.85 });
   return m;
 }
 
@@ -381,7 +484,6 @@ export function build_woods(): GameMap {
     const cx = 31 + Math.round(5 * Math.sin(y / 3.2));
     for (let x = cx - 1; x <= cx + 1; x++) m.set(x, y, m.tile(x, y) === 'water' ? 'bridge' : 'path');
   }
-  m.rect(31, 19, 16, 2, 'path');
   // the clearing, with a mossy pond and wildflowers
   m.rect(40, 17, 18, 7, 'grass');
   m.rect(48, 19, 5, 2, 'pond');
@@ -391,21 +493,22 @@ export function build_woods(): GameMap {
   m.set(36, 2, 'sign');
   m.signs[pkey(36, 2)] = 'Cedar Hollow — Fallen branches gather here every morning. Bring an Axe! Ranch Lane runs east to the Feathercote and Highmeadow Dairy; the Winery is down by the clearing.';
   // Ranch Lane: a pasture clearing east of the trail, with Rosalind's Feathercote and Highmeadow Dairy
-  // side by side and a lane along their doors.
+  // side by side and a softly curving lane along their doors.
   m.rect(38, 1, 25, 10, 'grass');
   placeBuilding(m, townBuilding('poultry'), 38, 2);
   placeBuilding(m, townBuilding('yodel'), 51, 2);
-  m.rect(36, 7, 27, 2, 'path');
   m.set(50, 6, 'tree'); // closes the dead-end alley between Feathercote and the Dairy
-  for (let y = 9; y <= 10; y++) for (let x = 38; x <= 62; x++) if (layoutNoise(x, y, 8) < 0.12) m.set(x, y, 'flower');
-  // Thornvale Vineyard, south of the creek on the path to the clearing, with a few rows of vines beside it.
+  carvePath(m, [[35.5, 7.4], [43.5, 7.2], [49.5, 8.6], [56.5, 7.2], [61.5, 8.4]], { radius: 0.98, clearTrees: true });
+  for (let y = 9; y <= 10; y++) for (let x = 38; x <= 62; x++) if (m.tile(x, y) === 'grass' && layoutNoise(x, y, 8) < 0.12) m.set(x, y, 'flower');
+  // Thornvale Vineyard, south of the creek on a curved track to the clearing, with rows of vines beside it.
   m.building(31, 15, 9, 4, 4, 'winery', 'WINERY', '0E');
   m.rect(41, 15, 5, 2, 'grass');
   for (const x of [41, 43, 45]) for (const y of [15, 16]) m.set(x, y, 'flower');
+  carvePath(m, [[29.5, 19.2], [35.0, 19.2], [41.2, 20.6], [46.5, 19.4]], { radius: 0.95, clearTrees: true });
   return m;
 }
 
-/** Skyline Ridge: switchbacks through two cliff bands up to a lookout and a mountain tarn. */
+/** Skyline Ridge: organic serpentine switchbacks through two cliff bands up to a lookout and a mountain tarn. */
 export function build_ridge(): GameMap {
   const m = new GameMap('ridge', 'Skyline Ridge', 64, 26, 'grass');
   for (let y = 1; y < m.h - 1; y++) {
@@ -421,19 +524,16 @@ export function build_ridge(): GameMap {
   m.rect(1, 8, 62, 2, 'cliff');
   m.rect(49, 16, 3, 2, 'path');
   m.rect(12, 8, 3, 2, 'path');
-  // the switchback trail
-  m.rect(20, 18, 3, 8, 'path');
-  m.rect(20, 18, 32, 2, 'path');
-  m.rect(49, 10, 3, 8, 'path');
-  m.rect(12, 10, 40, 2, 'path');
-  m.rect(12, 3, 3, 7, 'path');
-  m.rect(12, 3, 22, 2, 'path');
-  // the lookout and a cold tarn
-  m.rect(30, 2, 6, 4, 'path');
-  m.rect(36, 3, 8, 2, 'path'); // on to the tarn shore
+  // the lookout sign and cold alpine tarn (placed first so path carving respects them)
   m.rect(44, 2, 8, 4, 'water');
   m.set(33, 6, 'sign');
   m.signs[pkey(33, 6)] = 'ridge_lookout';
+  // organic serpentine alpine switchbacks across the three terraces
+  carvePath(m, [[21.0, 24.5], [21.6, 22.0], [25.5, 19.4], [35.5, 21.4], [45.0, 19.4], [50.0, 17.8]], { radius: 1.15, clearTrees: true });
+  carvePath(m, [[50.0, 15.6], [48.2, 12.2], [39.0, 13.8], [28.0, 11.4], [18.0, 13.2], [13.2, 10.4]], { radius: 1.12, clearTrees: true });
+  carvePath(m, [[13.2, 7.6], [13.6, 4.6], [18.5, 3.2], [26.0, 4.5], [32.8, 3.8], [39.0, 4.2], [43.2, 3.5]], { radius: 1.1, clearTrees: true });
+  // rounded lookout apron overlooking the valley and tarn
+  carvePath(m, [[31.5, 3.4], [33.0, 4.4], [34.5, 3.6]], { radius: 1.35, clearTrees: true });
   return m;
 }
 
@@ -465,32 +565,32 @@ export function build_river(): GameMap {
   }
   m.border('tree');
   for (let y = 1; y < m.h - 1; y++) m.rect(riverX(y), y, 5, 1, 'water');
-  // the road from town crosses on a bridge
-  for (let x = 0; x < m.w - 6; x++) {
-    for (let y = 11; y < 14; y++) m.set(x, y, m.tile(x, y) === 'water' ? 'bridge' : 'path');
-  }
-  // approaches to the footbridge sign and the east-bank dock (dry land only)
-  m.rect(30, 14, 1, 5, 'path');
-  m.rect(41, 14, 1, 5, 'path');
-  m.rect(37, 18, 5, 1, 'path');
+  // The Hearthfolk' hut & riverside signs placed before carving so paths curve naturally around them.
+  m.building(49, 6, 9, 4, 4, 'sprites', 'SPRITES', '0A');
+  m.set(28, 10, 'sign');
+  m.signs[pkey(28, 10)] = 'Willow Bend — The river runs slow and deep here. Good fishing off the east-bank dock, and the flat stones skip well (face the river, press X). Footbridge washed out; ask Ingrid.';
+  const [sx, sy] = FOOTBRIDGE_SIGN;
+  m.set(sx, sy, 'sign');
+  m.signs[pkey(sx, sy)] = 'footbridge';
   // a fishing dock on the far bank
   for (const y of FOOTBRIDGE_ROWS) {
     m.set(riverX(y) + 4, y, 'bridge');
     m.set(riverX(y) + 5, y, 'path');
   }
-  // the dock was once a footbridge: its western planks washed out (task 12, see footbridge_cells)
-  const [sx, sy] = FOOTBRIDGE_SIGN;
-  m.set(sx, sy, 'sign');
-  m.signs[pkey(sx, sy)] = 'footbridge';
   // east-bank sign facing the dock, where the rebuilt planks will land
   const [ex, ey] = [riverX(FOOTBRIDGE_ROWS[3]) + 5, FOOTBRIDGE_ROWS[3]];
   m.set(ex, ey, 'sign');
   m.signs[pkey(ex, ey)] = 'Footbridge — the western planks washed away; ask Ingrid at her workshop to rebuild.';
-  // The Hearthfolk' hut, in the meadow on the far bank, just off the road.
-  m.building(49, 6, 9, 4, 4, 'sprites', 'SPRITES', '0A');
+  // Sweeping river-valley road from town crossing on a horizontal wooden bridge and curving up to Hearthfolk' hut
+  carvePath(m, [[0.5, 12], [9.5, 13.6], [19.5, 10.8], [28.0, 12.6], [37.8, 12]], { radius: 1.25, clearTrees: true });
+  carvePath(m, [[42.2, 12], [47.0, 13.2], [53.0, 10.8], [57.5, 11.8]], { radius: 1.2, clearTrees: true });
+  for (let y = 11; y < 14; y++) {
+    for (let x = riverX(y); x < riverX(y) + 5; x++) m.set(x, y, 'bridge');
+  }
   m.set(53, 10, 'path');
-  m.set(28, 10, 'sign');
-  m.signs[pkey(28, 10)] = 'Willow Bend — The river runs slow and deep here. Good fishing off the east-bank dock, and the flat stones skip well (face the river, press X). Footbridge washed out; ask Ingrid.';
+  // Curved footpaths down both banks to the old footbridge sign and east-bank fishing dock
+  carvePath(m, [[28.5, 13.2], [27.5, 15.8], [29.8, 18.0]], { radius: 0.72, clearTrees: true });
+  carvePath(m, [[42.6, 13.0], [43.8, 15.8], [41.5, 18.2], [37.5, 18.2]], { radius: 0.72, clearTrees: true });
   return m;
 }
 
@@ -514,12 +614,14 @@ export function build_point(): GameMap {
   m.rect(46, 3, 4, 2, 'roof');
   m.rect(46, 5, 4, 6, 'wall');
   m.deco[pkey(47, 7)] = ['=', '0C'];
-  m.rect(1, 11, 52, 3, 'path');
   m.set(45, 10, 'sign');
   m.signs[pkey(45, 10)] = 'lighthouse_log';
   // Otto & Ferreira's house, a short walk along the shore road from the beach.
   m.building(18, 5, 10, 5, 5, 'zack', 'CARRIER', '0D');
-  m.rect(23, 10, 2, 1, 'path');
+  // Sweeping coastal headland road curving past Carrier House and out to the old lighthouse
+  carvePath(m, [[0.5, 12], [9.0, 13.5], [17.5, 11.8], [23.5, 10.8], [32.5, 13.4], [41.5, 11.4], [46.5, 12.6], [51.2, 12.0]], { radius: 1.25 });
+  m.set(23, 10, 'path');
+  m.set(45, 11, 'path');
   // the sea runs off the map edge instead of stopping at a treeline
   m.rect(63, 1, 1, 22, 'water');
   m.rect(1, 23, 62, 1, 'water');
@@ -538,27 +640,28 @@ export function build_grove(): GameMap {
     }
   }
   m.border('tree');
-  // the forge road, in from the farm's west gate and on to the quarry mouth
-  m.rect(22, 6, 42, 3, 'path');
   // the old quarry: a bare floor walled by rock, open to the road
   m.rect(5, 3, 17, 8, 'cliff');
   m.rect(6, 4, 15, 6, 'path');
   m.rect(21, 6, 1, 3, 'path');
-  // the forge yard, down a track south of the road
-  m.rect(28, 9, 3, 9, 'path');
+  // the forge yard clearing and Hilde's forge
   m.rect(10, 12, 21, 8, 'grass');
   placeBuilding(m, townBuilding('blacksmith'), 13, 12);
-  m.rect(11, 17, 20, 2, 'path');
   for (const [x, y] of [[10, 12], [25, 12], [10, 19], [26, 19]]) m.set(x, y, 'tree');
-  // a still pool in a glade, down a short path from the road
+  // a still pool in a glade south of the forest road
   m.rect(41, 13, 12, 6, 'grass');
   m.rect(43, 15, 8, 3, 'water');
   m.rect(44, 14, 6, 1, 'water');
-  m.rect(46, 9, 2, 5, 'path');
   m.set(59, 5, 'sign');
   m.signs[pkey(59, 5)] = "Ironwood Grove — Hilde's forge is down the track to the south-west. The old quarry lies at the end of the road, and there is quiet fishing at the pool.";
   m.set(23, 5, 'sign');
   m.signs[pkey(23, 5)] = 'Old Quarry — Worked out long ago. Folk still turn up odd things in the ground around here.';
+  // Winding woodland road from the farm's west gate to the quarry mouth
+  carvePath(m, [[62.5, 7], [55.0, 8.6], [46.0, 6.4], [36.0, 8.4], [28.0, 7.2], [21.5, 7.0]], { radius: 1.22, clearTrees: true });
+  // Curving forge track sweeping smoothly from the woodland road past Hilde's door
+  carvePath(m, [[29.0, 8.0], [30.4, 11.8], [29.4, 16.0], [25.2, 18.2], [18.5, 17.5], [12.5, 18.0]], { radius: 1.02, clearTrees: true });
+  // Winding glade path down to the still woodland pool
+  carvePath(m, [[46.0, 7.2], [47.6, 10.2], [46.4, 13.4]], { radius: 0.86, clearTrees: true });
   return m;
 }
 

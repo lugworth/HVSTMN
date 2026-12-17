@@ -182,8 +182,12 @@ describe('engine + renderer', () => {
         for (let x = 0; x < m.w; x++) if (pass(m, x, y)) assert.ok(seen.has(`${name}:${x},${y}`), `${name} ${x},${y} is unreachable`);
       }
     }
-    // the East Road runs from Market Cross out to Willow Bend
-    for (let x = 44; x <= 71; x++) for (const y of [11, 12, 13]) assert.equal(g.maps.town.tile(x, y), 'path', `town ${x},${y}`);
+    // the East Road curves organically from Market Cross out to Willow Bend
+    for (let x = 44; x <= 71; x++) {
+      const pathRows = [9, 10, 11, 12, 13, 14, 15].filter((y) => g.maps.town.tile(x, y) === 'path');
+      assert.ok(pathRows.length >= 2, `town East Road continuous at x=${x}`);
+    }
+    for (const y of [11, 12, 13]) assert.equal(g.maps.town.tile(71, y), 'path', `town east gate 71,${y}`);
     // every building can be walked to, and stepping back out of it lands at its own front door
     const doors: Record<string, string[]> = {};
     for (const name of outdoor) {
