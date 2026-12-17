@@ -1,5 +1,25 @@
 # Handoff: GLADE
 
+## ZX Spectrum is the only look, 2026-12-17
+
+- The ZX Spectrum 8x8 pixel world from PR #50 is back and is the only look: no World art switch, no
+  palette choice (Classic renderer, Contour Mono, Seasonal Duotone, Seasonal Isotope and Shift+V
+  are removed). High contrast still shows the text world. Assets: `public/assets/glade8/` (ZX only),
+  rebuilt by `scripts/build-pixel-assets.py ZX_ART_DIR`, which runs `scripts/zx_tune.py` (black grass
+  with sparse ink, black indoor floors, BRIGHT dropped from big fills; it fails on any off-palette pixel).
+- Rooms: `pixelMask` (pixel/render.ts) gives the layer the whole map pane; the old text-cell mask
+  clipped square-tile rooms (twice as wide as their text) and hid the player indoors. Rooms get a
+  blue double rule (`roomFrame`).
+- Light: `lightAt` steps day / dusk (BRIGHT off) / night (land in blue ink, yellow lamps); sheets are
+  recoloured once at load (`litColour`), no alpha overlay.
+- The visible canvas is wrapped in `spectrumContext` (src/game/zx-canvas.ts): every fill, stroke and
+  gradient stop snaps to the 15 colours (`toZx`, src/game/zx.ts) and shadowBlur is 0. computeFrame
+  still works in the 16 Isotope logical colours, so its tests are unchanged. CSS and component
+  colours use the Spectrum values. Tests: zx.test.ts, pixel.test.ts.
+- Not done: the title still says "a farming tale in ASCII"; UI font is unchanged (ZX Origins 8x8
+  fonts by Damien Guard are a candidate, credit required); the text-world soft-light branches are
+  off (`softLight = false`) but some of their code remains.
+
 ## UI and touch fixes, 2026-11-22
 
 - Dialogue boxes (`say`) are clamped to the map pane so the HUD column stays visible; the speaker bar shows the heart

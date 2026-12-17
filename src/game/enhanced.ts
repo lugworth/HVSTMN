@@ -6,7 +6,7 @@
 // lighting with lanterns and lit windows, and animated weather. It never
 // changes game state, so 'classic' and 'enhanced' are pure presentation.
 
-import type { Cell, CellTag, EmoteKind, HudLabel, PaletteMode, RenderCtx, Screen } from './screen';
+import type { Cell, CellTag, EmoteKind, HudLabel, RenderCtx, Screen } from './screen';
 import { HIVE_SPOT, PALETTE } from './constants';
 import { contourPattern, type ContourTexture } from './contour';
 import { FENCE_PITCH, SEASON_GLYPHS } from './chrome';
@@ -235,7 +235,7 @@ export function toStrictIsotope(hex: string): string {
   return out;
 }
 
-/** Snap every colour in a title-screen frame strictly to the 16 Base16 Isotope Dark hexes. */
+/** Snap every colour in a frame strictly to the 16 Base16 Isotope Dark hexes (the logical palette; drawFrame shows it in Spectrum colours). */
 function snapStrictIsotopeFrame(frame: OutCell[][]) {
   for (const row of frame) {
     for (const o of row) {
@@ -298,19 +298,8 @@ export function blueNoise(x: number, y: number): number {
   return BLUE_NOISE[((y & 31) << 5) | (x & 31)] / 256;
 }
 
-/** How far the black-and-white world leans warm (dawn, golden hour) or cool (night), 0..1. */
-export function toneFor(minutes: number, weather: string, indoor: boolean, mapName: string): { warm: number; cool: number } {
-  if (indoor || mapName === 'mine') return { warm: 0, cool: 0 };
-  const h = (((minutes / 60) % 24) + 24) % 24;
-  const bump = (c: number, w: number) => Math.max(0, 1 - Math.abs(h - c) / w);
-  const fair = weather !== 'Rain' && weather !== 'Typhoon' && weather !== 'Blizzard';
-  const warm = fair ? Math.min(1, Math.max(bump(6.25, 1.25), bump(17.6, 1.4)) * 1.4) : 0;
-  const cool = h >= 19 ? Math.min(1, (h - 19) / 1.5) : h < 5 ? 1 : h < 6 ? 6 - h : 0;
-  return { warm, cool };
-}
 
-// Strict 16-color Base16 Isotope Dark greys (00..07) and seasonal duotone ramps.
-const STRICT_GREYS = ['#000000', '#404040', '#606060', '#808080', '#c0c0c0', '#d0d0d0', '#e0e0e0', '#ffffff'] as const;
+// Seasonal tone ramps (quantising targets for toIsotope).
 const TONE_S = 0.28;
 const toneHue = (code: string): RGB => {
   const c = hexToRgb(`#${PALETTE[code]}`);
@@ -321,7 +310,6 @@ const WARM_TONE = toneHue('09');
 const COOL_TONE = toneHue('0D');
 const SPRING_TONE = toneHue('0B');
 const SUMMER_TONE = toneHue('0C');
-const SEASON_TONES: RGB[] = [SPRING_TONE, SUMMER_TONE, WARM_TONE, COOL_TONE];
 const tintGrey = (y: number, t: RGB): RGB => {
   const c: RGB = [1 - TONE_S + TONE_S * t[0], 1 - TONE_S + TONE_S * t[1], 1 - TONE_S + TONE_S * t[2]];
   const k = y / (0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]);
@@ -333,80 +321,9 @@ const ALL_TONES: RGB[] = [WARM_TONE, COOL_TONE, SPRING_TONE, SUMMER_TONE];
 const TONE_HEXES = ALL_TONES.flatMap((tone) => TONE_LEVELS.map((l) => tintHex(l, tone)));
 const TONE_SET = new Set(TONE_HEXES);
 
-/** Map luminance strictly onto the 8 Base16 Isotope Dark neutral greys (00..07). */
-function strictGrey(hex: string): string {
-  const [r, g, b] = hexToRgb(hex);
-  const y = 0.2126 * r + 0.7152 * g + 0.0722 * b;
-  if (y < 24) return STRICT_GREYS[0];
-  if (y < 78) return STRICT_GREYS[1];
-  if (y < 112) return STRICT_GREYS[2];
-  if (y < 160) return STRICT_GREYS[3];
-  if (y < 200) return STRICT_GREYS[4];
-  if (y < 216) return STRICT_GREYS[5];
-  if (y < 238) return STRICT_GREYS[6];
-  return STRICT_GREYS[7];
-}
 
-/** Map luminance onto a strict 16-color Base16 Isotope Dark duotone ramp. */
-function strictToned(hex: string, t: RGB | null, isBg = false): string {
-  if (!t) return strictGrey(hex);
-  const [r, g, b] = hexToRgb(hex);
-  const y = 0.2126 * r + 0.7152 * g + 0.0722 * b;
-  if (isBg) {
-    if (t === WARM_TONE) return y < 85 ? '#ff0099' : '#ff9900';
-    if (t === SPRING_TONE) return y < 72 ? '#3300ff' : '#0066ff';
-    if (t === SUMMER_TONE) return y < 72 ? '#0066ff' : '#00ffff';
-    return y < 72 ? '#3300ff' : '#0066ff';
-  }
-  if (y < 20) return '#000000';
-  if (t === WARM_TONE) return y < 90 ? '#ff0099' : y < 190 ? '#ff9900' : '#ffffff';
-  if (t === SPRING_TONE) return y < 85 ? '#3300ff' : y < 185 ? '#33ff00' : '#00ffff';
-  if (t === SUMMER_TONE) return y < 85 ? '#0066ff' : y < 185 ? '#00ffff' : '#ffffff';
-  return y < 65 ? '#3300ff' : y < 210 ? '#00ffff' : '#ffffff';
-}
 
-type Tone = { warm: number; cool: number; light: Float32Array | null; tags: (CellTag | null)[][]; base?: RGB | null };
 
-/**
- * Strict 16-color Contour Mono (`tone.base == null`) or Seasonal Duotone (`tone.base != null`) pass:
- * non-accents use strict Isotope greys or seasonal jewel duotones; accents keep pure Isotope neon hues.
- */
-function monochrome(out: OutCell[][], boxes: Screen['boxes'], tone?: Tone) {
-  const inBox = (x: number, y: number) => inAnyBox(boxes, x, y);
-  const W = out[0]?.length ?? 0;
-  for (let y = 0; y < out.length; y++) {
-    for (let x = 0; x < out[y].length; x++) {
-      const o = out[y][x];
-      if (o.ui || inBox(x, y)) continue;
-      let t: RGB | null = tone?.base ?? null;
-      const watery = !!tone && WATERY.has(tone.tags[y]?.[x]?.t ?? '');
-      if (!t && watery) t = COOL_TONE;
-      if (tone) {
-        const lit = tone.light ? Math.min(1, tone.light[y * W + x] * 3) : 0;
-        const warm = Math.max(tone.warm, lit);
-        const cool = tone.cool * (1 - lit);
-        if (warm > 0 || cool > 0) {
-          const tg = tone.tags[y]?.[x];
-          const bn = blueNoise(tg?.wx ?? x, tg?.wy ?? y);
-          if (warm > bn) t = WARM_TONE;
-          else if (cool > bn) t = COOL_TONE;
-        }
-      }
-      o.bg = strictToned(o.bg, t, true);
-      if (o.detail) o.detail = { ch: o.detail.ch, fg: toStrictIsotope(neon(o.detail.fg, 0.5)) };
-      if (o.token) o.token = strictToned(o.token, t, true);
-      if (o.foamCol) o.foamCol = strictToned(o.foamCol, t, false);
-      if (o.plotCol) o.plotCol = strictToned(o.plotCol, t, false);
-      if (o.accent) {
-        o.fg = toStrictIsotope(neon(o.fg, 0.5));
-        continue;
-      }
-      o.fg = strictToned(o.fg, t, false);
-      if (o.glow) o.glow = strictToned(o.glow, t, false);
-      if (o.rim) o.rim = strictToned(o.rim, t, false);
-    }
-  }
-}
 
 /** Pull a glyph colour toward the nearest pure Isotope hue (greys are left alone). */
 export function neon(hex: string, k = 0.5): string {
@@ -1302,8 +1219,8 @@ const MONO_GROUND = {
 
 const SEASONAL_FLORA = new Set(['☘', '❀', '✿', 'ʷ', '"', 'ʸ', '❦', '❧', '•', ',', '▁', '❆', '❄']);
 
-function contourTile(F: Frame, tag: CellTag, o: OutCell, palette: PaletteMode = 'isotope'): OutCell {
-  const fullCol = palette === 'isotope';
+function contourTile(F: Frame, tag: CellTag, o: OutCell): OutCell {
+  const fullCol = true;
   const x = tag.wx ?? 0;
   const y = tag.wy ?? 0;
   if (tag.k === 'tree:edge') {
@@ -1621,22 +1538,18 @@ function applyStep(out: OutCell[][], step: RenderCtx['step'], t: number, W: numb
 }
 
 export function computeFrame(
-  scr: Pick<Screen, 'buf' | 'tags' | 'ctx' | 'w' | 'h'> & Partial<Pick<Screen, 'scene' | 'boxes' | 'paletteMode' | 'reducedMotion' | 'highContrast'>>,
+  scr: Pick<Screen, 'buf' | 'tags' | 'ctx' | 'w' | 'h'> & Partial<Pick<Screen, 'scene' | 'boxes' | 'reducedMotion' | 'highContrast'>>,
   t: number,
 ): OutCell[][] {
   const { buf, tags, ctx } = scr;
   const boxes = scr.boxes ?? [];
-  // the Classic look draws the world with classic/render; this frame supplies its chrome in the colour look
-  const askedPalette: PaletteMode = ctx?.palette ?? scr.paletteMode ?? 'isotope';
-  const palette: PaletteMode = askedPalette === 'classic' ? 'isotope' : askedPalette;
   const H = buf.length;
   const W = H ? buf[0].length : 0;
   const season = ctx ? ((ctx.season % 4) + 4) % 4 : 0;
   const motion = !(ctx?.reducedMotion ?? scr.reducedMotion);
-  // Soft light: lamps, windows and hearths light the world with wide canvas pools (smooth falloff)
-  // instead of stepping cell backgrounds through the greys. Off for the strict mono/duotone looks
-  // and high contrast, which keep the crisp per-cell treatment.
-  const softLight = palette === 'isotope' && !scr.highContrast;
+  // Light steps cell by cell, like Spectrum attributes: no soft canvas pools or gradients
+  // (snapZxFrame would drop them anyway). The soft branches below stay off.
+  const softLight = false;
   const skyNow = ctx ? skyFor(ctx) : null;
   // with reduced motion every tile animation (sway, ripples, twinkles) holds its first frame
   const F: Frame = { buf, tags, theme: themeFor(season, ctx?.day), t: motion ? t : 0, indoor: !!ctx?.indoor, weather: ctx?.weather ?? 'Sunny', amb: skyNow?.amb ?? 1, minutes: ctx?.minutes ?? 720, wetness: ctx?.wetness ?? 0, sea: SEA_MAPS.has(ctx?.mapName ?? ''), map: ctx?.mapName ?? '', season, mineFloor: ctx?.mineFloor, mineType: ctx?.mineType, townRank: ctx?.townRank, moonPhase: ctx?.moonPhase, soft: softLight };
@@ -1696,7 +1609,7 @@ export function computeFrame(
             };
           }
         } else {
-          o = contourTile(F, tag, styleTile(F, x, y, tag, cell), palette);
+          o = contourTile(F, tag, styleTile(F, x, y, tag, cell));
           if (o.texture) o.textureGlyph = o.ch;
         }
         if (tag.hl) {
@@ -1840,9 +1753,6 @@ export function computeFrame(
         }
       }
       titleScene(out, buf, tags, boxes, motion ? t : 0, W, H);
-      if (palette !== 'isotope') {
-        monochrome(out, boxes, palette === 'duotone' ? { warm: 0, cool: 1, light: null, tags, base: COOL_TONE } : undefined);
-      }
       decorateBoxes(out, boxes, W, H, t, true);
       snapStrictIsotopeFrame(out);
       return out;
@@ -2323,22 +2233,10 @@ export function computeFrame(
   // (a river thinned toward the edges stays thin past them, instead of brightening into end caps)
   if (!ctx.indoor) { if (!softLight) worldMargin(out, tags, buf, v, ctx.divX, ctx.divY, boxes); }
   else if (ctx.mapName !== 'mine') indoorFrame(out, tags, buf, v, ctx.divX, ctx.divY, boxes);
-  if (palette === 'isotope' && !scr.highContrast) {
-    applyFocusPool(out, tags, v, W, H, !!ctx.indoor, lightMap, boxes);
-    if (!ctx.indoor) worldMargin(out, tags, buf, v, ctx.divX, ctx.divY, boxes, true);
-    applyBreathingHalos(out, tags, v, W, H, boxes);
-    applyLightBlooms(out, tags, v, W, H, ctx, sky, F, boxes, beacon, motion ? t : 0);
-  }
 
-  const tod = toneFor(ctx.minutes, ctx.weather, !!ctx.indoor, ctx.mapName);
-  if (palette !== 'isotope') {
-    const base = palette === 'duotone' ? (ctx.indoor ? WARM_TONE : SEASON_TONES[season]) : null;
-    monochrome(out, boxes, { ...tod, light: lightMap, tags, base });
-  }
   if (ctx.wipe && motion && t > 0) applyWipe(out, v, W, H, ctx.wipe);
   if (ctx.step && motion) applyStep(out, ctx.step, t, W, H);
   decorateBoxes(out, boxes, W, H, t);
-  if (softLight) calmFills(out, tags, boxes);
   if (scr.highContrast) {
     for (let y = 0; y < H; y++) {
       for (let x = 0; x < W; x++) {
@@ -2594,213 +2492,10 @@ function indoorFrame(
   setFrame(fx1, fy1, '╯', FENCE_POST);
 }
 
-const FOCUS_EXEMPT_TILES = new Set(['door', 'tv', 'fireplace', 'lamp', 'farm_lamp', 'farm_shell_lamp', 'town_lantern', 'bed', 'cal', 'clock', 'record_player', 'kitchen', 'pocket_seam', 'pocket_geode', 'pocket_moss', 'up', 'down', 'exit']);
-const HALO_SURFACES = new Set(['grass', 'floor', 'rug', 'field', 'path', 'sand']);
 
-/**
- * Brogue-style focus-pool lighting falloff: keeps full Base16 Isotope vibrancy around
- * the player, villagers, doorways, and warm light fixtures while gently stepping distant
- * peripheral terrain and far walls down into calm Isotope greys (#808080 -> #606060 -> #404040).
- */
-function applyFocusPool(
-  out: OutCell[][],
-  tags: (CellTag | null)[][],
-  v: RenderCtx['view'],
-  W: number,
-  H: number,
-  indoor: boolean,
-  lightMap: Float32Array | null,
-  boxes: Screen['boxes'],
-) {
-  const anchors: { x: number; y: number; rx: number; ry: number }[] = [];
-  let hasPlayer = false;
-  const rxP = indoor ? 9 : 19;
-  const ryP = indoor ? 6 : 10;
-  for (let y = v.y; y < v.y + v.h && y < H; y++) {
-    for (let x = v.x; x < v.x + v.w && x < W; x++) {
-      const tg = tags[y][x];
-      if (!tg || tg.t === 'ui') continue;
-      if (tg.ent === 'player') {
-        hasPlayer = true;
-        anchors.push({ x, y, rx: rxP, ry: ryP });
-      } else if (
-        tg.ent === 'npc' ||
-        tg.t === 'door' ||
-        tg.t === 'tv' ||
-        tg.t === 'fireplace' ||
-        tg.t === 'lamp' ||
-        tg.t === 'farm_lamp' ||
-        tg.t === 'farm_shell_lamp' ||
-        tg.t === 'town_lantern' ||
-        (tg.k === 'deco' && tg.dch === '=')
-      ) {
-        anchors.push({ x, y, rx: indoor ? 6 : 8, ry: indoor ? 4 : 5 });
-      }
-    }
-  }
-  if (!hasPlayer) return;
 
-  const calmMid = (hex: string): string =>
-    hex === '#000000' || hex === '#404040'
-      ? hex
-      : hex === '#606060'
-        ? '#404040'
-        : hex === '#808080'
-          ? '#606060'
-          : hex === '#3300ff' || hex === '#0066ff'
-            ? '#606060'
-            : '#808080';
 
-  const calmFar = (hex: string): string =>
-    hex === '#000000' || hex === '#404040'
-      ? hex
-      : hex === '#606060' || hex === '#3300ff'
-        ? '#404040'
-        : '#606060';
 
-  const inBox = (x: number, y: number) => inAnyBox(boxes, x, y);
-  const y0 = indoor ? Math.max(1, v.y - 1) : v.y;
-  const y1 = indoor ? Math.min(H, v.y + v.h + 1) : Math.min(H, v.y + v.h);
-  const x0 = indoor ? Math.max(0, v.x - 2) : v.x;
-  const x1 = indoor ? Math.min(W, v.x + v.w + 2) : Math.min(W, v.x + v.w);
-
-  for (let y = y0; y < y1; y++) {
-    for (let x = x0; x < x1; x++) {
-      if (inBox(x, y)) continue;
-      const tg = tags[y]?.[x];
-      const o = out[y][x];
-      // Soften far indoor cartouche rails ('═' / '║') while preserving pinpoint cyan clasps & corners
-      if (!tg) {
-        if (indoor && o.ui && (o.ch === '═' || o.ch === '║')) {
-          let dMin = 99;
-          for (const a of anchors) {
-            const d = Math.hypot((x - a.x) / a.rx, (y - a.y) / a.ry);
-            if (d < dMin) dMin = d;
-          }
-          if (dMin > 1.25) o.fg = '#404040';
-          else if (dMin > 0.92) o.fg = '#606060';
-        }
-        continue;
-      }
-      if (
-        tg.t === 'ui' ||
-        tg.ent ||
-        tg.cropName ||
-        tg.fishPocket ||
-        tg.fixture ||
-        tg.k?.startsWith('obj:forage') ||
-        FOCUS_EXEMPT_TILES.has(tg.t) ||
-        o.aoeCol
-      ) {
-        continue;
-      }
-      let dMin = 99;
-      for (const a of anchors) {
-        const d = Math.hypot((x - a.x) / a.rx, (y - a.y) / a.ry);
-        if (d < dMin) dMin = d;
-      }
-      // washed water thins smoothly with distance (no noise, no ring, no lit islands), so a
-      // river reads as one surface fading away from you instead of a patchwork of cells
-      const washed = o.wash !== undefined && o.bg === '#3300ff';
-      if (washed) {
-        const k = Math.max(0, Math.min(1, (dMin - 1) / 0.6));
-        const far = Math.min(o.wash!, 0.14);
-        o.wash = Math.round((o.wash! + (far - o.wash!) * k) * 100) / 100;
-      }
-      if (lightMap && lightMap[y * W + x] >= 0.14) continue;
-
-      const d = dMin + (blueNoise(tg.wx ?? x, tg.wy ?? y) - 0.5) * 0.24;
-      if (d <= 1.0) continue;
-
-      if (d > 1.48) {
-        o.fg = calmFar(o.fg);
-        if (!washed && o.bg !== '#000000') o.bg = o.bg === '#3300ff' ? '#000000' : '#404040';
-        o.bold = false;
-        o.glow = undefined;
-        o.detail = undefined;
-      } else {
-        o.fg = calmMid(o.fg);
-        if (o.bg === '#3300ff' && !WATERY.has(tg.t)) o.bg = '#000000';
-        o.bold = false;
-        o.glow = undefined;
-        if (o.detail) o.detail = { ch: o.detail.ch, fg: '#606060' };
-      }
-    }
-  }
-}
-
-/**
- * 1-cell dark breathing halos around focal entities and glowing fixtures so vivid
- * Base16 Isotope sprites never clash directly against neighboring saturated tiles.
- */
-function applyBreathingHalos(
-  out: OutCell[][],
-  tags: (CellTag | null)[][],
-  v: RenderCtx['view'],
-  W: number,
-  H: number,
-  boxes: Screen['boxes'],
-) {
-  const inBox = (x: number, y: number) => inAnyBox(boxes, x, y);
-  const foci: [number, number][] = [];
-  for (let y = v.y; y < v.y + v.h && y < H; y++) {
-    for (let x = v.x; x < v.x + v.w && x < W; x++) {
-      const tg = tags[y][x];
-      if (!tg || tg.t === 'ui') continue;
-      if (tg.ent === 'player' || tg.ent === 'npc' || tg.t === 'door' || tg.t === 'tv' || tg.t === 'fireplace' || tg.t === 'lamp') {
-        foci.push([x, y]);
-      }
-    }
-  }
-  if (!foci.length) return;
-
-  for (const [fx, fy] of foci) {
-    const center = out[fy][fx];
-    const cTag = tags[fy][fx];
-    if (cTag && !WATERY.has(cTag.t) && !center.aoeCol && !inBox(fx, fy) && (center.bg === '#3300ff' || center.bg === '#0066ff')) {
-      center.bg = '#000000';
-    }
-    for (let dy = -1; dy <= 1; dy++) {
-      for (let dx = -1; dx <= 1; dx++) {
-        if (!dx && !dy) continue;
-        const nx = fx + dx;
-        const ny = fy + dy;
-        if (nx < v.x || ny < v.y || nx >= v.x + v.w || ny >= v.y + v.h || nx >= W || ny >= H) continue;
-        if (inBox(nx, ny)) continue;
-        const nt = tags[ny][nx];
-        if (!nt || nt.t === 'ui' || nt.ent || nt.cropName || nt.fixture || nt.fishPocket || nt.k?.startsWith('obj:forage')) continue;
-        if (!HALO_SURFACES.has(nt.t)) continue;
-        const no = out[ny][nx];
-        if (no.aoeCol) continue;
-        if (no.bg === '#3300ff' || no.bg === '#0066ff') no.bg = '#000000';
-        if ((nt.t === 'rug' || nt.t === 'floor') && (no.fg === '#ff0099' || no.fg === '#3300ff')) {
-          no.fg = '#404040';
-        }
-      }
-    }
-  }
-}
-
-/** Saturated Isotope hues that read as a slab when used as a whole cell's background. */
-const CHROMA_BG = new Set(['#3300ff', '#0066ff', '#cc00ff', '#ff0099', '#ff0000', '#33ff00', '#00ffff', '#ff9900']);
-
-/**
- * Soft look: any world cell still filled with a saturated hue (sign plaques, previews, highlights,
- * flashes) is laid down as a wash over black, so colour tints the ground instead of blocking it out.
- * The aimed tile keeps a stronger wash so it still reads at a glance. HUD and dialog cells are untouched.
- */
-function calmFills(out: OutCell[][], tags: (CellTag | null)[][], boxes: Screen['boxes']) {
-  for (let y = 0; y < out.length; y++) {
-    for (let x = 0; x < out[y].length; x++) {
-      const o = out[y][x];
-      const tg = tags[y]?.[x];
-      if (o.ui || !tg || tg.t === 'ui' || o.wash !== undefined || !CHROMA_BG.has(o.bg)) continue;
-      if (inAnyBox(boxes, x, y)) continue;
-      // Keep faced-tile highlight gentle so it reads as a soft reticle wash rather than a solid purple block
-      o.wash = tg.hl ? 0.24 : 0.42;
-    }
-  }
-}
 
 /** Largest light pool radius in rows; drawFrame and frameDirtyRect size their margins from it. */
 export const POOL_MAX_R = 10;
@@ -2817,179 +2512,6 @@ function setPool(o: OutCell, col: string, r: number, a: number) {
   if (!o.pool || qa > o.pool.a) o.pool = { col: toStrictIsotope(col), r: qr, a: qa };
 }
 
-/**
- * Assign soft radial canvas light blooms to indoor fixtures, doorways, clerestory sunbeams,
- * outdoor windows, lanterns, water glints, fireflies, ripe crops, mine torches, and the player.
- * Every bloom color is strictly one of the 16 Base16 Isotope Dark hexes and alpha values stay
- * gentle (0.08–0.30) so pools look warm and luminous without causing glare or eye fatigue.
- */
-function applyLightBlooms(
-  out: OutCell[][],
-  tags: (CellTag | null)[][],
-  v: RenderCtx['view'],
-  W: number,
-  H: number,
-  ctx: RenderCtx,
-  sky: Sky,
-  F: Frame,
-  boxes: Screen['boxes'],
-  beacon: [number, number] | null,
-  t: number,
-) {
-  const inBox = (x: number, y: number) => inAnyBox(boxes, x, y);
-  const h = (((ctx.minutes / 60) % 24) + 24) % 24;
-  const fair = ctx.weather !== 'Rain' && ctx.weather !== 'Typhoon' && ctx.weather !== 'Blizzard';
-  const goldenHour = fair && ((h >= 6 && h < 8) || (h >= 16.5 && h < 18.75));
-  const daytime = h >= 6 && h < 18.5;
-  const isMine = ctx.mapName === 'mine';
-  // Quantized ~6Hz phase keeps organic fire/TV flicker smooth without thrashing dirty rects
-  const qT = t > 0 ? Math.floor(t * 6) / 6 : 0;
-  const flick = (x: number, y: number, speed: number, amp: number) =>
-    qT > 0 ? Math.sin(qT * speed + x * 1.3 + y * 2.1) * amp : 0;
-  const setBloom = (x: number, y: number, col: string, r: number, a: number) => {
-    const o = out[y]?.[x];
-    if (!o || o.ui || inBox(x, y)) return;
-    const qa = Math.round(Math.max(0.06, Math.min(0.32, a)) * 100) / 100;
-    const qr = Math.round(Math.max(1.0, Math.min(3.5, r)) * 10) / 10;
-    if (!o.bloom || qa > o.bloom.a) o.bloom = { col, r: qr, a: qa };
-  };
-
-  for (let y = v.y; y < v.y + v.h && y < H; y++) {
-    for (let x = v.x; x < v.x + v.w && x < W; x++) {
-      const tg = tags[y][x];
-      if (!tg || tg.t === 'ui' || inBox(x, y)) continue;
-      const o = out[y][x];
-
-      // ---- Player subtle personal focus / lantern aura & Lantern Wisps
-      if (tg.ent === 'wisp') {
-        const wispCol = toStrictIsotope(o.fg);
-        setBloom(x, y, wispCol, 2.3, 0.22 + flick(x, y, 4.2, 0.03));
-        continue;
-      }
-      if (tg.ent === 'player') {
-        if (isMine || sky.lanterns) {
-          setBloom(x, y, '#ff9900', 3.1, 0.23 + flick(x, y, 5.5, 0.02));
-        } else if (ctx.indoor) {
-          const nightIn = h >= 18.5 || h < 5.5;
-          setBloom(x, y, nightIn ? '#ff9900' : '#ffffff', nightIn ? 2.6 : 2.1, nightIn ? 0.17 : 0.10);
-        } else if (goldenHour) {
-          setBloom(x, y, '#ff9900', 2.4, 0.13);
-        } else {
-          setBloom(x, y, '#ffffff', 2.0, 0.09);
-        }
-        continue;
-      }
-
-      // ---- Indoor fixtures & natural light openings
-      if (ctx.indoor && !isMine) {
-        if (tg.t === 'tv') {
-          setBloom(x, y, '#00ffff', 2.4, 0.21 + flick(x, y, 4.8, 0.03));
-        } else if (tg.t === 'fireplace') {
-          setBloom(x, y, '#ff9900', 3.1, 0.26 + flick(x, y, 6.7, 0.04));
-        } else if (tg.t === 'lamp') {
-          setBloom(x, y, '#ff9900', 2.6, 0.22 + flick(x, y, 4.1, 0.02));
-        } else if (tg.t === 'kitchen') {
-          setBloom(x, y, '#ff9900', 2.0, 0.15 + flick(x, y, 5.2, 0.02));
-        } else if (tg.t === 'record_player') {
-          setBloom(x, y, '#cc00ff', 1.7, 0.14 + flick(x, y, 3.0, 0.02));
-        } else if (tg.t === 'exit' || tg.t === 'door') {
-          if (daytime && fair) {
-            setBloom(x, y, '#ff9900', 2.8, goldenHour ? 0.26 : 0.23);
-          } else {
-            setBloom(x, y, fair ? '#0066ff' : '#00ffff', 2.1, 0.15);
-          }
-        } else if (tg.t === 'iwall' && tg.k === 'deco' && tg.dch === '=') {
-          setBloom(x, y, daytime && fair ? '#00ffff' : '#0066ff', 2.1, daytime && fair ? 0.17 : 0.13);
-        } else if (
-          daytime &&
-          fair &&
-          tg.t === 'iwall' &&
-          tags[y + 1]?.[x]?.t === 'floor' &&
-          (tg.wx ?? x) % 6 === 2
-        ) {
-          // Clerestory daylight shaft spilling downward onto the oak floor
-          setBloom(x, y + 1, '#ff9900', 2.1, goldenHour ? 0.16 : 0.13);
-        } else if (tg.t === 'table' && o.detail?.ch === '✦') {
-          // Soft warm brass-candle bloom on the farmhouse oak table
-          setBloom(x, y, '#ff9900', 1.9, 0.14 + flick(x, y, 4.4, 0.02));
-        } else if (tg.t === 'clock') {
-          setBloom(x, y, '#00ffff', 1.4, 0.09);
-        }
-        continue;
-      }
-
-      // ---- Mine torches, mineral veins, geodes & exits
-      if (isMine) {
-        if (tg.t === 'mwall' && isTorch(F, x, y, tg)) {
-          setBloom(x, y, '#ff9900', 3.1, 0.27 + flick(x, y, 6.9, 0.04));
-        } else if (tg.t === 'pocket_geode') {
-          setBloom(x, y, '#00ffff', 1.8, 0.16 + flick(x, y, 3.2, 0.02));
-        } else if (tg.t === 'pocket_seam') {
-          setBloom(x, y, '#ff9900', 1.8, 0.15 + flick(x, y, 3.8, 0.02));
-        } else if (tg.t === 'up' || tg.t === 'down' || tg.t === 'exit') {
-          setBloom(x, y, '#00ffff', 1.9, 0.15);
-        } else if (tg.t === 'mfloor' && o.ch === '✦') {
-          setBloom(x, y, '#00ffff', 1.3, 0.11);
-        }
-        continue;
-      }
-
-      // ---- Outdoor windows, doors, lanterns, fireplaces, glints, ripe crops & fireflies
-      const pane = tg.t === 'wall' && tg.k === 'deco' && tg.dch === '=';
-      if (pane) {
-        const beaconHere = !!beacon && beacon[0] === x && beacon[1] === y;
-        if (beaconHere) {
-          setBloom(x, y, '#ffffff', 3.4, 0.30);
-        } else if (sky.windowsLit && windowLit(ctx.minutes, tg.wx ?? x, tg.wy ?? y)) {
-          setBloom(x, y, '#ff9900', 2.4, 0.22 + flick(x, y, 3.5, 0.02));
-        } else if (fair && (goldenHour || sky.amb > 0.72)) {
-          setBloom(x, y, goldenHour ? '#ff9900' : '#00ffff', goldenHour ? 1.9 : 1.5, goldenHour ? 0.14 : 0.11);
-        }
-      } else if (tg.t === 'door') {
-        if (sky.windowsLit) {
-          setBloom(x, y, '#ff9900', 2.4, 0.21 + flick(x, y, 3.3, 0.02));
-        } else if (o.ch === '▯') {
-          setBloom(x, y, '#ff9900', 2.2, 0.18);
-        } else if (fair) {
-          setBloom(x, y, '#ff9900', goldenHour ? 2.0 : 1.6, goldenHour ? 0.15 : 0.11);
-        }
-      } else if (tg.t === 'farm_lamp' || tg.t === 'farm_shell_lamp' || tg.t === 'town_lantern') {
-        const gold = tg.t === 'town_lantern' && ctx.townRank === 'S';
-        const shell = tg.t === 'farm_shell_lamp';
-        const col = gold ? '#ffffff' : shell ? '#00ffff' : '#ff9900';
-        if (sky.windowsLit || goldenHour) {
-          setBloom(x, y, col, gold ? 3.2 : 2.8, (sky.windowsLit ? (gold ? 0.26 : 0.22) : 0.15) + flick(x, y, 5.1, 0.02));
-        } else {
-          setBloom(x, y, col, 1.5, 0.10);
-        }
-      } else if (tg.t === 'fireplace') {
-        setBloom(x, y, '#ff9900', 3.0, 0.25 + flick(x, y, 6.7, 0.03));
-      } else if (WATERY.has(tg.t)) {
-        if (o.ch === '✦' || o.ch === '◦') {
-          setBloom(x, y, '#00ffff', o.ch === '✦' ? 1.6 : 1.3, o.ch === '✦' ? 0.14 : 0.09);
-        } else if ((tg.t === 'spring' || tg.t === 'fountain' || tg.t === 'pond') && (tg.wx ?? x) % 3 === 0 && (tg.wy ?? y) % 2 === 0) {
-          setBloom(x, y, '#00ffff', 1.8, 0.09);
-        }
-      } else if ((tg.t === 'grass' || tg.t === 'field') && o.ch === '·' && o.glow === '#ff9900') {
-        // Evening fireflies & warm twilight motes
-        setBloom(x, y, '#ff9900', 1.5, 0.16);
-      } else if ((tg.t === 'grass' || tg.t === 'field') && (o.glow === '#cc00ff' || o.glow === '#00ffff')) {
-        // Cozy twilight / Veil Moon / pond-edge drifting wisps
-        setBloom(x, y, o.glow, 1.5, 0.13);
-      } else if ((tg.k || '').startsWith('crop:ripe') && !tg.ent) {
-        // Dusk Jack-o'-Lantern warm glow on ripe Pumpkins, gentle shimmer on other ripe crops
-        if (tg.cropName === 'Pumpkin' && !ctx.indoor && sky.amb < 0.72) {
-          setBloom(x, y, '#ff9900', 1.7, 0.16 + flick(x, y, 5.0, 0.02));
-        } else {
-          const ripeCol = o.fg === '#ff9900' || o.fg === '#ff0099' ? '#ff9900' : '#33ff00';
-          setBloom(x, y, ripeCol, 1.2, 0.08);
-        }
-      } else if (tg.trap === 'ready') {
-        setBloom(x, y, '#ff9900', 1.6, 0.15);
-      }
-    }
-  }
-}
 
 const MIRROR: Record<string, string> = { '▄': '▀', '▀': '▄', '◢': '◥', '◣': '◤', '▲': '▼' };
 const TALL = new Set(['tree', 'wall', 'roof', 'door', 'cliff']);

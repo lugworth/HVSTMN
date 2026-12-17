@@ -28,11 +28,11 @@ interface CloudSavesModalProps {
 }
 
 const STATUS_BADGE: Record<SlotSyncStatus, { text: string; color: string }> = {
-  empty: { text: 'EMPTY', color: '#808080' },
-  'in-sync': { text: 'IN SYNC', color: '#33ff00' },
-  'local-only': { text: 'LOCAL ONLY', color: '#ff9900' },
+  empty: { text: 'EMPTY', color: '#0000d8' },
+  'in-sync': { text: 'IN SYNC', color: '#00ff00' },
+  'local-only': { text: 'LOCAL ONLY', color: '#ffff00' },
   'cloud-only': { text: 'CLOUD ONLY', color: '#00ffff' },
-  'local-newer': { text: 'LOCAL NEWER', color: '#ff9900' },
+  'local-newer': { text: 'LOCAL NEWER', color: '#ffff00' },
   'cloud-newer': { text: 'CLOUD NEWER', color: '#00ffff' },
 };
 

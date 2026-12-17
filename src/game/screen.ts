@@ -9,13 +9,6 @@ export type HudLabel = { text: string; scale: number; w: number; h: number };
 /** Visual style used by the canvas renderer. 'classic' is kept for tests and development. */
 export type VisualStyle = 'enhanced' | 'classic';
 
-/**
- * World colour treatment: Classic (the launch look, drawn by classic/render), or the enhanced
- * renderer's Contour Mono, Seasonal Duotone or Seasonal Isotope. The HUD, menus and title are
- * the same in every mode.
- */
-export type PaletteMode = 'classic' | 'mono' | 'duotone' | 'isotope';
-
 /** Optional presentation metadata for dialogs and broadcast modals. */
 export type BoxStyle = {
   kind?: 'hud' | 'npc' | 'tv' | 'fest' | 'system';
@@ -125,8 +118,6 @@ export type RenderCtx = {
   wetness?: number;
   /** Colourblind-safe state glyphs (ripe !, wet ≈). */
   cues?: boolean;
-  /** World colour treatment ('mono' default, 'duotone', or 'isotope'). */
-  palette?: PaletteMode;
   /** Active mine floor and shaft type for biome styling. */
   mineFloor?: number;
   mineType?: 'spring' | 'lake';
@@ -183,15 +174,13 @@ export class Screen {
   /** When each panel first appeared, so menus can ease in once. */
   private boxAges = new Map<string, number>();
   style: VisualStyle = 'enhanced';
-  paletteMode: PaletteMode = 'isotope';
   reducedMotion: boolean = false;
   /** Colourblind-safe state cues: ripe/ wet/ ready markers in addition to colour. */
   accessibleCues: boolean = false;
   /** Optional CRT scanline and phosphor bloom pass over the canvas. */
   crt: boolean = false;
-  /** High-contrast readability boost (still snapped to Isotope Dark, task 56 / G17). */
+  /** High-contrast readability boost: the text world, bold, still in Spectrum colours (task 56 / G17). */
   highContrast: boolean = false;
-  onPaletteChange?: (mode: PaletteMode) => void;
   onCrtChange?: (crt: boolean) => void;
   onHighContrastChange?: (highContrast: boolean) => void;
   keyQueue: string[] = [];
@@ -243,12 +232,6 @@ export class Screen {
   /** Choose a renderer programmatically. The UI never exposes a style switch. */
   setStyle(style: VisualStyle) {
     this.style = style;
-  }
-
-  setPaletteMode(mode: PaletteMode) {
-    if (this.paletteMode === mode) return;
-    this.paletteMode = mode;
-    this.onPaletteChange?.(mode);
   }
 
   setCrt(crt: boolean) {

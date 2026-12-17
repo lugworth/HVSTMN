@@ -4,7 +4,7 @@ import { contourPattern } from './contour';
 import { FARM_SYMBOLS, FARM_SYMBOL_FALLBACK } from './farm-symbols';
 import { readFileSync } from 'node:fs';
 import { Screen, RenderCtx } from './screen';
-import { grey, windowLit, blueNoise, toneFor, shakeOffset, TIER_COLOURS, edgeGlyph, resetTrail, computeFrame, drawFrame, frameSignature, frameDirtyRect, skyFor, mix, inAnyBox, hexToRgb, hash, lightning, toIsotope, STRICT_ISOTOPE_HEXES, FARM_CHROME, HUD_PANEL_BG, rgbToHex, neon, hsv, lightReach, cropFamily, themeFor, THEMES, WipeClock, type OutCell } from './enhanced';
+import { grey, windowLit, blueNoise, shakeOffset, TIER_COLOURS, edgeGlyph, resetTrail, computeFrame, drawFrame, frameSignature, frameDirtyRect, skyFor, mix, inAnyBox, hexToRgb, hash, lightning, toIsotope, STRICT_ISOTOPE_HEXES, FARM_CHROME, HUD_PANEL_BG, rgbToHex, neon, hsv, lightReach, cropFamily, themeFor, THEMES, WipeClock, type OutCell } from './enhanced';
 
 const lum = (hex: string) => {
   const [r, g, b] = hexToRgb(hex);
@@ -511,41 +511,6 @@ describe('computeFrame', () => {
     assert.equal(computeFrame(s, 0)[11][10].ch, '░');
   });
 
-  test('monochrome world: plain terrain is pure grey', () => {
-    const isGrey = (h: string) => { const [r, g, b] = hexToRgb(h); return r === g && g === b; };
-    for (const s of [scene({ palette: 'mono' }), scene({ palette: 'mono', season: 2 }), scene({ palette: 'mono', minutes: 13 * 60, weather: 'Rain' })]) {
-      for (const o of computeFrame(s, 0).slice(1, 20).flatMap((r) => r.slice(0, 50))) {
-        if (!o.accent) assert.ok(isGrey(o.fg) && isGrey(o.bg), `${o.ch} ${o.fg}/${o.bg}`);
-      }
-    }
-  });
-
-  test('the grey world leans warm at golden hour and moonlit blue at night, lamplight stays warm', () => {
-    const lean = (over: Partial<RenderCtx>, pick = (o: { bg: string }) => o) => {
-      const cells = computeFrame(scene({ palette: 'mono', ...over }), 0).slice(2, 18).flatMap((r) => r.slice(2, 48)).filter((o) => !o.accent).map(pick);
-      let warm = 0;
-      let cool = 0;
-      for (const o of cells) {
-        const [r, , b] = hexToRgb(o.bg);
-        if (r > b) warm++;
-        else if (b > r) cool++;
-      }
-      return { warm: warm / cells.length, cool: cool / cells.length };
-    };
-    assert.deepEqual(toneFor(12 * 60, 'Sunny', false, 'farm'), { warm: 0, cool: 0 });
-    assert.equal(toneFor(17.6 * 60, 'Sunny', false, 'farm').warm, 1);
-    assert.equal(toneFor(17.6 * 60, 'Rain', false, 'farm').warm, 0, 'no golden hour under cloud');
-    assert.equal(toneFor(23 * 60, 'Sunny', true, 'house').cool, 0, 'rooms are not tinted');
-    assert.ok(lean({ minutes: 17.6 * 60 }).warm > 0.6, 'golden hour');
-    assert.ok(lean({ minutes: 23 * 60 }).cool > 0.6, 'night');
-    // the player's lantern keeps a warm pool in the blue night
-    const s = scene({ palette: 'mono', minutes: 23 * 60 });
-    s.put(25, 10, '@', '0F', '00', true);
-    s.tag(25, 10, { t: 'grass', wx: 25, wy: 10, ent: 'player' });
-    const near = computeFrame(s, 0)[10].slice(22, 29).filter((o) => !o.accent);
-    assert.ok(near.every((o) => { const [r, , b] = hexToRgb(o.bg); return r >= b; }), 'lamplight is warm');
-  });
-
   test('blue noise: every level once per 4 cells of the tile, no clumps', () => {
     const vals: number[] = [];
     for (let y = 0; y < 32; y++) for (let x = 0; x < 32; x++) vals.push(blueNoise(x, y));
@@ -598,26 +563,6 @@ describe('computeFrame', () => {
     assert.ok(out[8].filter((o) => o.ch === '╿').length > 10, 'trunks under the bottom row');
     const avg = (row: typeof out[0]) => { const c = row.slice(0, 50).filter((o) => !o.accent); return c.reduce((a, o) => a + lum(o.fg), 0) / c.length; };
     assert.ok(avg(out[2]) > avg(out[7]), 'crown brighter than underside');
-  });
-
-  test('light pools fade out through an ASCII dither in the strict looks, and a smooth canvas pool in the default look', () => {
-    const ring = (s: Screen) => computeFrame(s, 0).flat().filter((o) => o.ch === '.' || o.ch === ':').length;
-    const night = (palette: 'mono' | 'isotope') => {
-      const s = scene({ minutes: 22 * 60, palette });
-      s.put(25, 10, '@', '07', '00', true);
-      s.tag(25, 10, { t: 'grass', wx: 25, wy: 10, ent: 'player' });
-      return s;
-    };
-    assert.ok(ring(night('mono')) > 5);
-    assert.equal(ring(scene({ palette: 'mono' })), 0);
-    // default look: no dot ring; the lantern is one wide pool and the ground under it keeps one shade
-    const soft = computeFrame(night('isotope'), 0);
-    assert.equal(ring(night('isotope')), 0, 'no stippled rim');
-    assert.ok((soft[10][25].pool?.r ?? 0) >= 8, 'the lantern casts a wide pool');
-    const lit = new Set<string>();
-    for (let y = 7; y <= 13; y++) for (let x = 17; x <= 33; x++) if (x !== 25 || y !== 10) lit.add(soft[y][x].bg);
-    assert.equal(lit.size, 1, `no stepped grey bands under the pool: ${[...lit].join(' ')}`);
-    assert.equal(computeFrame(scene(), 0).flat().filter((o) => o.pool).length, 0, 'no pools at noon');
   });
 
   test('icicles hang from the eaves in winter only', () => {
@@ -717,21 +662,6 @@ describe('computeFrame', () => {
     const dew = (minutes: number) => [0, 0.5, 1, 1.5].reduce((n, tt) => n + computeFrame(scene({ minutes }), tt).flat().filter((o) => o.ch === '✧').length, 0);
     assert.ok(dew(7 * 60) > 0);
     assert.equal(dew(13 * 60), 0);
-  });
-
-  test('meadow shading comes in soft patches rather than per-cell speckle', () => {
-    const iso = computeFrame(scene({ weather: 'Rain' }), 0);
-    assert.ok(iso.slice(2, 19).every((r) => r.slice(0, 40).every((o) => o.bg === '#000000')), 'strict Isotope meadow bg is uniform obsidian');
-    const out = computeFrame(scene({ palette: 'mono', weather: 'Sunny' }), 0);
-    let near = 0;
-    let far = 0;
-    for (let y = 2; y < 19; y++) {
-      for (let x = 0; x < 40; x++) {
-        if (out[y][x].bg !== out[y][x + 1].bg) near++;
-        if (out[y][x].bg !== out[y][x + 7].bg) far++;
-      }
-    }
-    assert.ok(near < far * 0.7, `neighbours mostly match (${near} vs ${far})`);
   });
 
   test('a map narrower than its window fades into the margin instead of a hard cut, and rooms wear an ornate cartouche', () => {
@@ -1270,42 +1200,6 @@ describe('Contour metadata with incremental repainting', () => {
 });
 
 describe('7 graphical upgrades', () => {
-  test('1. Palette modes: Contour Mono, Seasonal Duotone, and Full Isotope stay strictly within the 16 Base16 Isotope Dark colours', () => {
-    const allowed = new Set(STRICT_ISOTOPE_HEXES);
-    const isGrey = (h: string) => { const [r, g, b] = hexToRgb(h); return r === g && g === b; };
-    const monoFrame = computeFrame(scene({ palette: 'mono', season: 0 }), 0);
-    const duoSpringFrame = computeFrame(scene({ palette: 'duotone', season: 0 }), 0);
-    const duoFallFrame = computeFrame(scene({ palette: 'duotone', season: 2 }), 0);
-    const isoFrame = computeFrame(scene({ palette: 'isotope', season: 1 }), 0);
-    assert.ok(isGrey(monoFrame[10][10].bg), 'mono stays grey');
-    assert.ok(!isGrey(duoSpringFrame[10][10].bg), 'duotone tints spring grass');
-    assert.notEqual(duoSpringFrame[10][10].bg, duoFallFrame[10][10].bg, 'seasonal duotone shifts between spring and autumn');
-    const emeraldCell = isoFrame.slice(1, 20).flatMap((r) => r.slice(0, 50)).find((o) => o.ch !== ' ' && o.fg === '#33ff00');
-    assert.ok(emeraldCell, 'full isotope renders emerald green meadow flora on obsidian');
-    for (const f of [monoFrame, duoSpringFrame, duoFallFrame, isoFrame]) {
-      for (const o of f.flat()) assert.ok(allowed.has(o.fg) && allowed.has(o.bg), `${o.fg} / ${o.bg}`);
-    }
-  });
-
-  test('2. Occluded point lighting: walls block lantern light behind them while lighting the exposed front face', () => {
-    const s = scene({ minutes: 22 * 60 });
-    // Build a solid horizontal wall between y=8 and the player lantern at (25, 11)
-    for (let x = 18; x <= 32; x++) {
-      s.put(x, 8, '#', '02', '01');
-      s.tag(x, 8, { t: 'wall', wx: x, wy: 8 });
-    }
-    s.put(25, 11, '@', '07', '00', true);
-    s.tag(25, 11, { t: 'grass', wx: 25, wy: 11, ent: 'player' });
-    assert.equal(lightReach(s.tags, 25, 11, 25, 6), 0, 'blocked behind wall');
-    assert.equal(lightReach(s.tags, 25, 11, 25, 8), 1, 'front face of wall still receives light');
-    assert.equal(lightReach(s.tags, 25, 11, 25, 14), 1, 'unobstructed south of player');
-    const out = computeFrame(s, 0);
-    // (25, 6) is 5 rows north (behind wall); (25, 16) is 5 rows south (unobstructed)
-    assert.ok(shown(out, 25, 14) > shown(out, 25, 6) + 8, 'unobstructed ground is much brighter than shadowed ground behind wall');
-    assert.ok(out[6][25].dark, 'the pool keeps its glow off ground behind the wall');
-    assert.ok(!out[14][25].dark);
-  });
-
   test('3. Connected plot borders & connected AoE reticles form outer perimeters without internal seams', () => {
     const s = scene({ toolTier: 3 });
     for (const y of [8, 9]) {
@@ -1690,7 +1584,7 @@ describe('seasonal Isotope palettes and pure full-size ASCII rendering', () => {
   test('all four seasons produce distinct strict-16 Base16 Isotope Dark signatures for grass, path, water, cliffs, and trees', () => {
     const allowed = new Set(STRICT_ISOTOPE_HEXES);
     const build = (season: number) => {
-      const s = scene({ palette: 'isotope', season, reducedMotion: true });
+      const s = scene({ season, reducedMotion: true });
       for (let x = 2; x < 10; x++) { s.put(x, 3, 'T', '0B', '00', true); s.tag(x, 3, { t: 'tree', wx: x, wy: 3 }); }
       for (let x = 2; x < 10; x++) { s.put(x, 6, '.', '04', '00'); s.tag(x, 6, { t: 'path', wx: x, wy: 6 }); }
       for (let x = 2; x < 15; x++) for (let y = 8; y < 12; y++) { s.put(x, y, '~', '0D', '00'); s.tag(x, y, { t: 'water', wx: x, wy: y }); }
@@ -1710,7 +1604,7 @@ describe('seasonal Isotope palettes and pure full-size ASCII rendering', () => {
 
   test('seasonal tree and landscape glyphs shift across Spring, Summer, Fall, and Winter', () => {
     const forest = (season: number) => {
-      const s = scene({ palette: 'isotope', season, reducedMotion: true });
+      const s = scene({ season, reducedMotion: true });
       for (let y = 2; y < 8; y++) for (let x = 2; x < 48; x++) { s.put(x, y, 'T', '0B', '00', true); s.tag(x, y, { t: 'tree', wx: x, wy: y }); }
       for (let y = 14; y < 18; y++) for (let x = 20; x < 40; x++) { s.put(x, y, '~', '0D', '00'); s.tag(x, y, { t: 'water', wx: x, wy: y }); }
       return computeFrame(s, 0);
@@ -1733,7 +1627,7 @@ describe('seasonal Isotope palettes and pure full-size ASCII rendering', () => {
   });
 
   test('drawFrame renders crisp full-size ASCII for map cells without 2x2/3x3 mini-glyph tiling', () => {
-    const s = scene({ palette: 'isotope', season: 0, reducedMotion: true });
+    const s = scene({ season: 0, reducedMotion: true });
     s.put(10, 5, '/', '08', '00'); s.tag(10, 5, { t: 'roof', wx: 10, wy: 5, dch: '/', dfg: '08' });
     s.put(15, 5, '\\', '08', '00'); s.tag(15, 5, { t: 'roof', wx: 15, wy: 5, dch: '\\', dfg: '08' });
     const frame = computeFrame(s, 0);
@@ -1754,112 +1648,9 @@ describe('seasonal Isotope palettes and pure full-size ASCII rendering', () => {
 
 
 
-describe('terrain reads by value in black and white', () => {
-  /** A strip of each ground, far enough apart that edge blending and shadows stay out of the samples. */
-  const terrain = (over: Partial<RenderCtx> = {}) => {
-    const s = scene(over);
-    const kinds: [string, number][] = [['field', 4], ['sand', 16], ['water', 28]];
-    for (const [t, x0] of kinds) for (let y = 3; y < 18; y++) for (let x = x0; x < x0 + 8; x++) {
-      s.put(x, y, t === 'water' ? '~' : '.', '0B', '00');
-      s.tag(x, y, { t, wx: x, wy: y });
-    }
-    return s;
-  };
-  /** Average background luminance over the middle of a strip (x0 is the strip's first column). */
-  const meanBg = (frame: OutCell[][], x0: number) => {
-    let sum = 0;
-    let n = 0;
-    for (let y = 6; y < 15; y++) for (let x = x0 + 2; x < x0 + 6; x++) {
-      sum += lum(frame[y][x].bg);
-      n++;
-    }
-    return sum / n;
-  };
-  const GRASS = 40;
-
-  test('pale sand, mid-grey meadow, dark field: each ground has its own value', () => {
-    const f = computeFrame(terrain({ palette: 'mono' }), 0);
-    const [field, sand, grass] = [meanBg(f, 4), meanBg(f, 16), meanBg(f, GRASS)];
-    assert.ok(field < grass - 3, `field ${field} is darker than meadow ${grass}`);
-    assert.ok(sand > grass + 20, `sand ${sand} is clearly paler than meadow ${grass}`);
-  });
-
-  test('water is a lighter, cool sheet with bright ripples, not a patch of black', () => {
-    const f = computeFrame(terrain({ palette: 'mono' }), 0);
-    assert.ok(meanBg(f, 28) > meanBg(f, GRASS) + 8, `water ${meanBg(f, 28)} vs meadow ${meanBg(f, GRASS)}`);
-    let ripples = 0;
-    for (let y = 6; y < 15; y++) for (let x = 30; x < 34; x++) {
-      const o = f[y][x];
-      const [r, , b] = hexToRgb(o.bg);
-      assert.ok(b > r, `water bg ${o.bg} leans cool`);
-      if (o.ch !== ' ') {
-        ripples++;
-        assert.ok(lum(o.fg) > lum(o.bg) + 60, `ripple ${o.fg} stands off ${o.bg}`);
-      }
-    }
-    assert.ok(ripples > 0);
-    // the land stays neutral: the cool cast is for water alone
-    const [r, g, b] = hexToRgb(f[10][GRASS + 3].bg);
-    assert.ok(r === g && g === b, 'meadow is a plain grey');
-  });
-
-  test('weeds, stones and branches outshine the field they lie on', () => {
-    const s = terrain({ palette: 'mono' });
-    const objs: [string, string][] = [['obj:weed', 'w'], ['obj:stone', 'o'], ['obj:branch', '/'], ['obj:stump', 'O']];
-    objs.forEach(([k, ch], i) => {
-      s.put(6 + i, 10, ch, '0B', '00');
-      s.tag(6 + i, 10, { t: 'field', wx: 6 + i, wy: 10, k });
-    });
-    const f = computeFrame(s, 0);
-    let ground = 0;
-    for (let x = 6; x < 10; x++) ground = Math.max(ground, lum(f[12][x].fg));
-    objs.forEach(([k], i) => assert.ok(lum(f[10][6 + i].fg) > ground + 50, `${k} ${f[10][6 + i].fg} vs ground texture ${ground}`));
-  });
-
-  test('the full-colour strict Isotope palette keeps royal-indigo water and obsidian/emerald meadow distinct from mono', () => {
-    const f = computeFrame(terrain({ palette: 'isotope' }), 0);
-    const waterBgs = f.slice(6, 15).flatMap((r) => r.slice(28, 36)).map((o) => o.bg);
-    assert.ok(waterBgs.includes('#3300ff'), 'water shallows/mid use strict royal indigo #3300ff');
-    // and its grounds are not regraded to mono's #404040 grey: meadow sits on pure #000000 obsidian with green flora/contours
-    assert.equal(f[10][GRASS + 3].bg, '#000000', 'strict Isotope meadow sits on pure obsidian #000000');
-    const meadowFgs = f.slice(6, 15).flatMap((r) => r.slice(GRASS, GRASS + 8)).filter((o) => o.ch !== ' ').map((o) => o.fg);
-    assert.ok(meadowFgs.includes('#33ff00'), 'strict Isotope meadow carries pure emerald #33ff00 marks');
-  });
-
-  test('globals.css and all OutCell colour fields obey the strict 16-colour Base16 Isotope Dark invariant', () => {
-    const allowed = new Set(STRICT_ISOTOPE_HEXES);
-    const css = readFileSync(new URL('../../app/globals.css', import.meta.url), 'utf8');
-    const cssHexes = [...css.matchAll(/#[0-9a-fA-F]{6}\b/g)].map((m) => m[0].toLowerCase());
-    assert.ok(cssHexes.length >= 16);
-    for (const h of cssHexes) assert.ok(allowed.has(h), `off-palette hex in globals.css: ${h}`);
-
-    for (const palette of ['isotope', 'duotone', 'mono'] as const) {
-      const s = scene({ palette, season: 2, minutes: 22 * 60, weather: 'Rain', toolTier: 4 });
-      s.put(20, 10, '@', '07', '00', true);
-      s.tag(20, 10, { t: 'grass', wx: 20, wy: 10, ent: 'player', face: [1, 0], riding: true });
-      s.put(21, 10, '=', '09', '00');
-      s.tag(21, 10, { t: 'field', wx: 21, wy: 10, k: 'soil:wet', hl: true, companion: true });
-      s.box(4, 4, 24, 6, '0D', '00', 'Almanac', '0C', { kind: 'hud', accent: '0C' });
-      for (const o of computeFrame(s, 0.5).flat()) {
-        for (const h of [o.fg, o.bg, o.glow, o.token, o.rim, o.foamCol, o.plotCol, o.aoeCol, o.detail?.fg, o.subBar?.col, o.subBar?.track]) {
-          if (h) assert.ok(allowed.has(h), `off-palette ${h} in ${palette} mode`);
-        }
-      }
-    }
-  });
-
-  test('snow lies pale over meadow and field alike', () => {
-    const winter = computeFrame(terrain({ palette: 'mono', season: 3 }), 0);
-    const spring = computeFrame(terrain({ palette: 'mono', season: 0 }), 0);
-    assert.ok(meanBg(winter, GRASS) > meanBg(spring, GRASS) + 25, 'snowy meadow');
-    assert.ok(meanBg(winter, 4) > meanBg(spring, 4) + 12, 'snowy field');
-    assert.ok(meanBg(winter, 4) < meanBg(winter, GRASS), 'the field still shows as the darker ground');
-  });
-});
-
 describe('companion planting mark (task 17)', () => {
   test('a tile in a companion pairing under a seed bag gets a small blossom; others do not', () => {
-    const s = scene({ palette: 'mono' });
+    const s = scene();
     for (const [x, comp] of [[10, true], [12, false]] as const) {
       s.put(x, 10, '=', '09', '00');
       s.tag(x, 10, { t: 'field', wx: x, wy: 10, k: 'soil', hlArea: true, ...(comp ? { companion: true } : {}) });
@@ -1956,362 +1747,9 @@ describe('eye-comfort ASCII lighting & contrast (2+3+4)', () => {
     assert.equal(FARM_CHROME.post, '#00ffff', 'jewel clasps stay pinpoint cyan');
   });
 
-  test('focus-pool lighting keeps nearby trees vivid and steps far peripheral trees down to Isotope greys', () => {
-    const s = scene({ mapName: 'farm', weather: 'Sunny', minutes: 12 * 60 });
-    s.put(4, 5, '@', '07', '00', true);
-    s.tag(4, 5, { t: 'grass', ent: 'player', wx: 4, wy: 5 });
-    // Nearby tree inside the focus pool vs distant trees in the far corner
-    for (const [x, y] of [[8, 6], [46, 17], [47, 17], [48, 17], [46, 18], [47, 18]]) {
-      s.put(x, y, 'T', '0B', '00', true);
-      s.tag(x, y, { t: 'tree', wx: x, wy: y });
-    }
-    const out = computeFrame(s, 0);
-    const greys = new Set(['#404040', '#606060', '#808080']);
-    const nearTree = out[6][8];
-    const farTrees = [[46, 17], [47, 17], [48, 17], [46, 18], [47, 18]].map(([x, y]) => out[y][x]);
-    assert.ok(!greys.has(nearTree.fg), `nearby tree keeps vivid Isotope colour (${nearTree.fg})`);
-    assert.ok(farTrees.every((o) => greys.has(o.fg) && !o.bold), 'far peripheral trees step down to calm Isotope greys');
-  });
-
-  test('dark breathing halos keep a #000000 cushion around the player and soften adjacent neon rug cells', () => {
-    const s = scene({ indoor: true, mapName: 'house' });
-    for (let y = 2; y < 14; y++) {
-      for (let x = 10; x < 24; x++) {
-        s.put(x, y, '.', '05', '00');
-        s.tag(x, y, { t: 'floor', wx: x, wy: y });
-      }
-    }
-    s.tag(16, 7, { t: 'table', wx: 16, wy: 7 });
-    // Stand directly beside the rose rug corner at (18, 8)
-    s.put(19, 8, '@', '07', '00', true);
-    s.tag(19, 8, { t: 'floor', ent: 'player', wx: 19, wy: 8 });
-    const out = computeFrame(s, 0);
-    assert.ok(out[8][19].bg === '#000000' || out[8][19].bg === '#404040', 'player sits on a calm neutral cell');
-    assert.equal(out[8][18].fg, '#404040', 'adjacent rose rug corner softens to calm charcoal next to the player');
-    assert.equal(out[8][18].bg, '#000000', 'adjacent tile carries obsidian breathing room');
-  });
-});
-
-describe('atmospheric radial lighting & fixture pools', () => {
-  test('indoor fixtures emit strict-16 Isotope radial blooms and surface spills for TV, doorway, hearth, and sunbeams', () => {
-    const s = scene({ indoor: true, mapName: 'house', minutes: 10 * 60, weather: 'Sunny' });
-    for (let y = 2; y < 14; y++) {
-      for (let x = 10; x < 24; x++) {
-        const wall = y === 2 || y === 13 || x === 10 || x === 23;
-        s.put(x, y, wall ? '#' : '.', '05', '00');
-        s.tag(x, y, { t: wall ? 'iwall' : 'floor', wx: x, wy: y });
-      }
-    }
-    s.put(12, 3, 'T', '0C', '00', true);
-    s.tag(12, 3, { t: 'tv', wx: 12, wy: 3 });
-    s.put(20, 3, '^', '09', '00', true);
-    s.tag(20, 3, { t: 'fireplace', wx: 20, wy: 3 });
-    s.put(16, 13, '>', '09', '00', true);
-    s.tag(16, 13, { t: 'exit', wx: 16, wy: 13 });
-    s.put(15, 7, '@', '07', '00', true);
-    s.tag(15, 7, { t: 'floor', ent: 'player', wx: 15, wy: 7 });
-
-    const out = computeFrame(s, 0);
-    const strict = new Set<string>(STRICT_ISOTOPE_HEXES);
-    assert.equal(out[3][12].bloom?.col, '#00ffff', 'TV emits a cyan phosphor bloom');
-    assert.equal(out[4][12].fg, '#00ffff', 'floor tile below TV catches subtle cyan light spill');
-    assert.equal(out[3][20].bloom?.col, '#ff9900', 'fireplace emits warm amber hearth bloom');
-    assert.equal(out[13][16].bloom?.col, '#ff9900', 'daytime doorway spills warm amber sunlight inward');
-    assert.equal(out[12][16].bg, '#000000', 'threshold floor stays smooth obsidian under the radial doorway bloom');
-    assert.ok(out[7][15].bloom && out[7][15].bloom.a <= 0.12, 'player carries a gentle low-glare focus aura');
-
-    for (const row of out) {
-      for (const cell of row) {
-        if (cell.bloom) {
-          assert.ok(strict.has(cell.bloom.col), `bloom color ${cell.bloom.col} must be strict Base16 Isotope`);
-          assert.ok(cell.bloom.a > 0 && cell.bloom.a <= 0.32, `bloom alpha ${cell.bloom.a} stays restful`);
-        }
-      }
-    }
-  });
-
-  test('outdoor dusk windows, lanterns, ripe crops, and mine torches emit blooms while highContrast and title opt out', () => {
-    const dusk = scene({ mapName: 'farm', minutes: 20 * 60, weather: 'Sunny' });
-    dusk.put(8, 5, '=', '09', '00', true);
-    dusk.tag(8, 5, { t: 'wall', k: 'deco', dch: '=', wx: 8, wy: 5 });
-    dusk.put(12, 8, '†', '09', '00', true);
-    dusk.tag(12, 8, { t: 'farm_lamp', wx: 12, wy: 8 });
-    dusk.put(16, 8, '†', '0C', '00', true);
-    dusk.tag(16, 8, { t: 'farm_shell_lamp', wx: 16, wy: 8 });
-    dusk.put(20, 8, '✿', '0B', '00', true);
-    dusk.tag(20, 8, { t: 'field', k: 'crop:ripe', cropName: 'Turnip', wx: 20, wy: 8 });
-    dusk.put(10, 10, '@', '07', '00', true);
-    dusk.tag(10, 10, { t: 'grass', ent: 'player', wx: 10, wy: 10 });
-
-    const outDusk = computeFrame(dusk, 0);
-    assert.equal(outDusk[8][12].bloom?.col, '#ff9900', 'farm lamp emits warm amber pool at dusk');
-    assert.equal(outDusk[8][16].bloom?.col, '#00ffff', 'shell lamp emits cool cyan pool at dusk');
-    assert.ok(outDusk[8][20].bloom, 'ripe crop gets subtle harvest-ready shimmer');
-    assert.equal(outDusk[10][10].bloom?.col, '#ff9900', 'player lantern glows warm amber at night');
-
-    dusk.highContrast = true;
-    const outHc = computeFrame(dusk, 0);
-    assert.equal(outHc[8][12].bloom, undefined, 'highContrast disables soft blooms for pure crispness');
-    assert.equal(outHc[10][10].bloom, undefined, 'highContrast disables player bloom');
-
-    const title = new Screen(40, 20);
-    title.put(10, 4, 'G', '09', '00', true);
-    title.tag(10, 4, { t: 'ui', k: 'logo' });
-    const outTitle = computeFrame(title, 1.5);
-    assert.ok(outTitle.every((r) => r.every((c) => !c.bloom)), 'opening title page stays 100% untouched without blooms');
-  });
-
-  test('frameDirtyRect expands for changed blooms and drawFrame paints radial gradients cleanly', () => {
-    const base: OutCell[][] = Array.from({ length: 12 }, () =>
-      Array.from({ length: 24 }, () => ({ ch: ' ', fg: '#808080', bg: '#000000', bold: false })),
-    );
-    const next = base.map((row) => row.map((c) => ({ ...c })));
-    next[6][12].bloom = { col: '#00ffff', r: 2.0, a: 0.2 };
-    next[0][0].ui = true;
-    next[0][0].bg = '#000000';
-
-    const dirty = frameDirtyRect(base, next);
-    assert.ok(dirty, 'adding a bloom marks a dirty rectangle');
-    assert.ok(dirty.x0 <= 7 && dirty.x1 >= 17 && dirty.y0 <= 4 && dirty.y1 >= 9, 'dirty rect covers full radial bloom footprint');
-    assert.notEqual(frameSignature(base), frameSignature(next), 'frameSignature tracks bloom changes');
-
-    let gradients = 0;
-    const stops: string[] = [];
-    const compositeModes: string[] = [];
-    let currentComp = 'source-over';
-    const canvas = {
-      save() {},
-      restore() {},
-      beginPath() {},
-      rect() {},
-      clip() {},
-      arc() {},
-      fill() {},
-      fillRect() {},
-      fillText() {},
-      stroke() {},
-      get globalCompositeOperation() { return currentComp; },
-      set globalCompositeOperation(v: string) { currentComp = v; compositeModes.push(v); },
-      createRadialGradient() {
-        gradients++;
-        return {
-          addColorStop(_o: number, col: string) {
-            stops.push(col);
-          },
-        };
-      },
-    } as unknown as CanvasRenderingContext2D;
-
-    drawFrame(canvas, next, { cw: 10, ch: 20, fontPx: 16, font: 'monospace', dpr: 1 });
-    assert.equal(gradients, 1, 'drawFrame creates one radial gradient per bloom emitter');
-    assert.ok(compositeModes.includes('lighter'), 'blooms blend in additive lighter mode');
-    assert.equal(stops[0], 'rgba(0,255,255,0.2)', 'bloom gradient uses exact Base16 Isotope RGB');
-  });
 });
 
 
-
-describe('soft look: smooth light, washed colour', () => {
-  const lakeScene = (over: Partial<RenderCtx> = {}) => {
-    const s = scene(over);
-    for (let y = 2; y < 18; y++) for (let x = 5; x < 40; x++) { s.put(x, y, '~', '0D', '00'); s.tag(x, y, { t: 'water', wx: x, wy: y }); }
-    return s;
-  };
-
-  test('water deepens as one indigo laid thinner toward open water, with no checkerboard', () => {
-    const out = computeFrame(lakeScene(), 0);
-    const washAt = (y: number) => out[y][20].wash ?? 0;
-    for (let y = 3; y < 17; y++) assert.equal(out[y][20].bg, '#3300ff', `row ${y} keeps one indigo`);
-    assert.ok(washAt(2) > washAt(3) && washAt(3) > washAt(10), 'shallows thickest, open water thinnest');
-    const mid = out[3].slice(12, 24).map((o) => o.wash);
-    assert.equal(new Set(mid).size, 1, 'a band of equal depth is one even wash');
-    // the strict looks keep their own banding and no wash
-    const mono = computeFrame(lakeScene({ palette: 'mono' }), 0);
-    assert.ok(mono.flat().every((o) => o.wash === undefined), 'mono draws solid cells');
-  });
-
-  test('at night water dims evenly instead of breaking into black specks', () => {
-    const out = computeFrame(lakeScene({ minutes: 23 * 60 }), 0);
-    const row = out[8].slice(12, 34);
-    assert.ok(row.every((o) => o.bg === '#3300ff'), 'no cells dropped to black');
-    const day = computeFrame(lakeScene(), 0)[8][20].wash ?? 0;
-    assert.ok((out[8][20].wash ?? 0) < day, 'thinner wash at night');
-  });
-
-  test('saturated plaques in the world become a wash; HUD cells and high contrast stay solid', () => {
-    const s = scene();
-    s.put(10, 5, 'H', '07', '0F');
-    s.tag(10, 5, { t: 'wall', k: 'deco', dch: 'H', wx: 10, wy: 5 });
-    s.put(60, 5, 'X', '07', '0F'); // right of the map: a HUD cell, untagged
-    const out = computeFrame(s, 0);
-    assert.equal(out[5][10].bg, '#3300ff');
-    assert.equal(out[5][10].wash, 0.42, 'sign plaque is a wash');
-    assert.equal(out[5][60].wash, undefined, 'HUD keeps solid colour');
-    const hc = computeFrame(Object.assign(scene(), { highContrast: true }), 0);
-    assert.ok(hc.flat().every((o) => o.wash === undefined && o.pool === undefined), 'high contrast opts out');
-  });
-
-  test('a wall shades ground from a lantern pool, and the pool is held steady between frames', () => {
-    const s = scene({ minutes: 22 * 60 });
-    for (let x = 18; x <= 32; x++) { s.put(x, 8, '#', '02', '01'); s.tag(x, 8, { t: 'wall', wx: x, wy: 8 }); }
-    s.put(25, 11, '@', '07', '00', true);
-    s.tag(25, 11, { t: 'grass', wx: 25, wy: 11, ent: 'player' });
-    const a = computeFrame(s, 0);
-    const b = computeFrame(s, 0.37);
-    assert.ok(a[5][25].dark, 'behind the wall');
-    assert.ok(!a[13][25].dark, 'open ground in front');
-    assert.deepEqual(a[11][25].pool, b[11][25].pool, 'the pool does not flicker');
-    const edge = (f: OutCell[][]) => f.slice(2, 19).map((r) => r.slice(10, 40).map((o) => o.bg + o.fg).join()).join('|');
-    assert.equal(edge(a), edge(b), 'the feathered edge does not shimmer');
-  });
-
-  test('map-edge trees, tree undersides and indoor wall trim use greys, not a second blue', () => {
-    const s = scene();
-    for (let x = 0; x < 50; x++) for (const y of [4, 5]) { s.put(x, y, 'T', '0B', '00', true); s.tag(x, y, { t: 'tree', wx: x, wy: y }); }
-    const out = computeFrame(s, 0);
-    assert.ok(out[5].slice(0, 50).every((o) => o.fg !== '#0066ff'), 'no blue undersides');
-    assert.ok(out.slice(6, 12).flat().every((o) => o.fg !== '#3300ff'), 'shade under the trees is charcoal, not indigo');
-    const lone = scene();
-    lone.put(30, 15, 'T', '0B', '00', true);
-    lone.tag(30, 15, { t: 'tree', k: 'tree:edge', wx: 0, wy: 15 });
-    assert.equal(computeFrame(lone, 0)[15][30].fg, '#404040', 'edge tree is a charcoal silhouette');
-    const room = scene({ indoor: true, mapName: 'house' });
-    for (let y = 2; y < 10; y++) for (let x = 4; x < 14; x++) {
-      const wall = y === 2 || y === 9 || x === 4 || x === 13;
-      room.tag(x, y, { t: wall ? 'iwall' : 'floor', wx: x, wy: y });
-    }
-    const r = computeFrame(room, 0);
-    assert.notEqual(r[5][4].fg, '#3300ff', 'wall trim is not an indigo dither');
-  });
-
-  test('drawFrame lays a wash thin over black, paints pools under blooms, and repaints shaded cells', () => {
-    const frame: OutCell[][] = Array.from({ length: 12 }, () =>
-      Array.from({ length: 30 }, () => ({ ch: ' ', fg: '#808080', bg: '#000000', bold: false })),
-    );
-    frame[2][3] = { ...frame[2][3], bg: '#3300ff', wash: 0.3 };
-    frame[6][15].pool = { col: '#ff9900', r: 4, a: 0.2 };
-    frame[6][15].bloom = { col: '#ff9900', r: 2, a: 0.25 };
-    frame[3][15].dark = true;
-    const calls: string[] = [];
-    let alpha = 1;
-    let fill = '';
-    const canvas = {
-      save() {}, restore() {}, beginPath() {}, rect() {}, clip() {}, arc() {}, fill() { calls.push(`fill:${fill}`); }, stroke() {}, fillText() {},
-      fillRect(x: number, y: number) { calls.push(`rect:${x},${y}:${fill}@${alpha}`); },
-      set fillStyle(v: string) { fill = typeof v === 'string' ? v : 'gradient'; }, get fillStyle() { return fill; },
-      set globalAlpha(v: number) { alpha = v; }, get globalAlpha() { return alpha; },
-      globalCompositeOperation: 'source-over',
-      createRadialGradient() { return { addColorStop() {} }; },
-    } as unknown as CanvasRenderingContext2D;
-    drawFrame(canvas, frame, { cw: 10, ch: 20, fontPx: 16, font: 'monospace', dpr: 1 });
-    assert.ok(calls.includes('rect:30,40:#3300ff@0.3'), 'the wash is painted at its opacity');
-    const lightFills = calls.filter((c) => c === 'fill:gradient').length;
-    assert.equal(lightFills, 2, 'one pool and one bloom');
-    const lastLight = calls.lastIndexOf('fill:gradient');
-    assert.ok(calls.slice(lastLight).some((c) => c.startsWith('rect:150,60:#000000')), 'the shaded cell is repainted after the light');
-
-    const before = frame.map((row) => row.map((c) => ({ ...c })));
-    frame[6][15].pool = { col: '#ff9900', r: 8, a: 0.2 };
-    const dirty = frameDirtyRect(before, frame)!;
-    assert.ok(dirty.y0 <= 0 && dirty.x0 <= 0 && dirty.x1 >= 30, 'a wider pool repaints its whole footprint');
-    assert.notEqual(frameSignature(before), frameSignature(frame));
-  });
-
-  test('the shore laps as one translucent white line, not a ring of solid colour bands', () => {
-    const lake = () => {
-      const s = scene();
-      for (let y = 6; y < 12; y++) for (let x = 15; x < 30; x++) { s.put(x, y, '~', '0D', '00'); s.tag(x, y, { t: 'water', wx: x, wy: y }); }
-      return s;
-    };
-    const shoreAt = (f: OutCell[][]) => f.flat().filter((o) => o.foam && o.bg === '#3300ff');
-    const soft = [0, 0.4, 0.9, 1.7].flatMap((t) => shoreAt(computeFrame(lake(), t)));
-    assert.ok(soft.length > 0, 'the shore still has foam');
-    assert.ok(soft.every((o) => o.foamCol === '#ffffff'), 'one colour: no cyan or blue bands');
-    assert.ok(soft.every((o) => o.foamA! > 0.1 && o.foamA! < 0.6), 'drawn translucent, never a solid outline');
-    assert.ok(new Set(soft.map((o) => o.foamA)).size > 2, 'its strength follows the lap');
-    // the strict looks keep their solid stepped foam
-    const monoLake = lake();
-    monoLake.ctx = { ...monoLake.ctx!, palette: 'mono' };
-    const mono = computeFrame(monoLake, 0).flat().filter((o) => o.foam);
-    assert.ok(mono.length > 0 && mono.every((o) => o.foamA === undefined), 'mono foam stays solid');
-    const hc = computeFrame(Object.assign(lake(), { highContrast: true }), 0).flat().filter((o) => o.foam);
-    assert.ok(hc.every((o) => o.foamA === undefined), 'high contrast foam stays solid');
-  });
-
-  test('water running off the map edge keeps its wash in the margin and thins out', () => {
-    const edge = (palette?: 'mono') => {
-      const s = new Screen(80, 24);
-      s.ctx = {
-        mapName: 'town', indoor: false, minutes: 12 * 60, season: 0, weather: 'Sunny', zoom: 1,
-        view: { x: 12, y: 3, w: 30, h: 14 }, divX: 50, divY: 20, icons: [], ...(palette ? { palette } : {}),
-      };
-      for (let y = 3; y < 17; y++) for (let x = 12; x < 42; x++) {
-        const wet = y >= 9 && y <= 10;
-        s.put(x, y, wet ? '~' : ' ', wet ? '0D' : '0B', '00');
-        s.tag(x, y, { t: wet ? 'water' : 'grass', wx: x, wy: y });
-      }
-      return s;
-    };
-    const out = computeFrame(edge(), 0);
-    // the margin borrows from a jittered neighbour row, so compare against the river's thickest edge cell
-    const riverMax = Math.max(...[8, 9, 10, 11].flatMap((y) => [12, 13].map((x) => (out[y][x].bg === '#3300ff' ? out[y][x].wash ?? 1 : 0))));
-    const band = (x0: number, x1: number) => [9, 10].flatMap((y) => out[y].slice(x0, x1)).filter((o) => o.bg === '#3300ff');
-    const margin = band(0, 12);
-    assert.ok(margin.length > 0, 'the river carries on past the edge');
-    assert.ok(margin.every((o) => o.wash !== undefined && o.wash < riverMax), 'never solid blue, never thicker than the river itself');
-    const mean = (cells: OutCell[]) => cells.reduce((a, o) => a + (o.wash ?? 0), 0) / Math.max(1, cells.length);
-    assert.ok(mean(band(10, 12)) > mean(band(0, 10)), 'it thins with distance from the map');
-    // negative case: the strict looks keep their solid margin
-    const mono = computeFrame(edge('mono'), 0);
-    assert.ok(mono.flat().every((o) => o.wash === undefined), 'mono margin has no wash');
-  });
-
-  test('dusk, rain and the night vignette dim water evenly, with no dither between cells', () => {
-    const lake = (over: Partial<RenderCtx>) => {
-      const s = scene(over);
-      for (let y = 4; y < 16; y++) for (let x = 4; x < 46; x++) { s.put(x, y, '~', '0D', '00'); s.tag(x, y, { t: 'water', wx: x, wy: y }); }
-      s.put(25, 17, '@', '07', '00', true);
-      s.tag(25, 17, { t: 'grass', wx: 25, wy: 17, ent: 'player' });
-      return s;
-    };
-    for (const [name, over] of [
-      ['dusk', { minutes: 18 * 60 + 40 }],
-      ['rain', { weather: 'Rain' }],
-      ['night', { minutes: 22 * 60 }],
-    ] as [string, Partial<RenderCtx>][]) {
-      const out = computeFrame(lake(over), 0);
-      const row = out[10].slice(8, 42);
-      assert.ok(row.every((o) => o.bg === '#3300ff' && o.wash !== undefined), `${name}: still one washed surface`);
-      const jumps = row.slice(1).map((o, i) => Math.abs(o.wash! - row[i].wash!));
-      assert.ok(Math.max(...jumps) <= 0.04, `${name}: neighbours differ by at most a step of the gradient (${Math.max(...jumps)})`);
-    }
-    // negative case: the strict look keeps its dithered banding
-    const mono = computeFrame(lake({ minutes: 18 * 60 + 40, palette: 'mono' }), 0);
-    assert.ok(mono[10].every((o) => o.wash === undefined), 'mono has no wash to smooth');
-  });
-
-  test('drawFrame paints soft foam at its opacity and restores full alpha after', () => {
-    const frame: OutCell[][] = Array.from({ length: 4 }, () =>
-      Array.from({ length: 6 }, () => ({ ch: ' ', fg: '#808080', bg: '#000000', bold: false })),
-    );
-    frame[1][2] = { ...frame[1][2], bg: '#3300ff', wash: 0.4, foam: 1, foamCol: '#ffffff', foamA: 0.3 };
-    frame[2][2] = { ...frame[2][2], foam: 1, foamCol: '#808080' };
-    const calls: string[] = [];
-    let alpha = 1;
-    let fill = '';
-    const canvas = {
-      save() {}, restore() {}, beginPath() {}, rect() {}, clip() {}, arc() {}, fill() {}, stroke() {}, fillText() {},
-      fillRect(x: number, y: number) { calls.push(`rect:${x},${y}:${fill}@${alpha}`); },
-      set fillStyle(v: string) { fill = typeof v === 'string' ? v : 'gradient'; }, get fillStyle() { return fill; },
-      set globalAlpha(v: number) { alpha = v; }, get globalAlpha() { return alpha; },
-      globalCompositeOperation: 'source-over',
-      createRadialGradient() { return { addColorStop() {} }; },
-    } as unknown as CanvasRenderingContext2D;
-    drawFrame(canvas, frame, { cw: 10, ch: 20, fontPx: 16, font: 'monospace', dpr: 1 });
-    assert.ok(calls.includes('rect:20,20:#ffffff@0.3'), 'soft foam drawn translucent');
-    assert.ok(calls.includes('rect:20,40:#808080@1'), 'a path kerb after it is solid again');
-  });
-});
 
 describe('the map-change iris plays on the display clock', () => {
   test('a wipe the engine stamped once keeps opening between engine draws, then lets go', () => {
