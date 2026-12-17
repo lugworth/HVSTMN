@@ -1,5 +1,25 @@
 # Handoff: GLADE
 
+## ZX lighting and textures, 2026-12-17
+
+- `src/game/pixel/light.ts` (pure, tested in light.test.ts): light sets `day`/`dusk`/`night`/`warm`,
+  `lightLadder` (night → warm then day; dusk → day; the mine is night-based with warm then day),
+  glow sources (`GLOW_TILES`, `windowGlow`, `doorGlow`, `lanternGlow`), `lightLevels` (per art
+  pixel, stepped flicker, 4×4 Bayer anchored to world art pixels), `windowLit`, `sunShadow` /
+  `shadowMask`, and the motes (fireflies, butterflies, leaves, chimney smoke).
+- `drawPixelWorld` paints the scene once in the base light, then for each ladder step paints each
+  pool on its own small canvas, cuts it with the step's mask (`destination-in`) and lays it over.
+  Copying a full-size canvas costs its whole size in software rendering, so the work follows the
+  lit tiles. Headless at dpr 2: day ~57 ms, night ~75 ms, mine ~29 ms (old renderer 75/57/24).
+- `litColour(hex, light, land, odd, glow)`: night dithers dark fills with black on a checkerboard;
+  only world_props keep yellow at night (sand and trims went blue); `interiors` count as land.
+  Lit windows come from `litWindows` (window panes turned yellow in each light's sheet).
+- The whole pane is filled black before the base paint: a small map (mine, rooms) sits in the
+  middle and its margins used to keep the previous map. GameScreen also blacks out cells the pixel
+  mask released since the last frame.
+- `zx_tune.py`: `tune_cobbles` (mortar on black) and `tune_roofs` (shingle lines, BRIGHT ridge).
+- Before/after: docs/zx-lighting-before-after.png.
+
 ## ZX Spectrum is the only look, 2026-12-17
 
 - The ZX Spectrum 8x8 pixel world from PR #50 is back and is the only look: no World art switch, no

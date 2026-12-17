@@ -69,8 +69,22 @@ It follows how Spectrum games were drawn:
   ([attribute clash](https://en.wikipedia.org/wiki/Attribute_clash)). `scripts/zx_tune.py` turns
   the grass fill black with green (autumn red, winter white) tufts, gives indoor floors black paper,
   and drops BRIGHT from big fills (walls, roofs), so BRIGHT marks details and sprites stand out.
-- **Light steps, never blends**: day, dusk (BRIGHT off) and night (the land in blue ink, lit
-  windows and lamps still yellow), like changing attributes (`lightAt` / `litColour`).
+- **Light steps, never blends**: day, dusk (BRIGHT off) and night (the land in blue ink, its big
+  dark fills dithered with black, lamps still yellow), like changing attributes (`lightAt` /
+  `litColour`). Each sheet is recoloured once at load, so a light costs nothing per frame.
+- **Pools of light, dithered by hand**: lamps, lit windows and doors, fireplaces, the TV, market
+  stalls, the mine's shaft and the lantern you carry after dark each throw a pool. Inside it the
+  scene is painted again in a brighter set (warm lamplight that turns the land red and yellow,
+  then full daylight at the core) and cut through a world-anchored 4×4 Bayer mask at art-pixel
+  size, so the edge is a Spectrum-style dither that doesn't crawl when you walk. Fires and TVs
+  flicker in steps (`src/game/pixel/light.ts`). Windows light at 5:30 PM and go dark one by one
+  as the night gets late. The mine is dark except for your torch and the shaft's daylight.
+- **Life in the scene**: sun shadows (a checkerboard that moves west to east through the day),
+  single-pixel ripples, glints and rain rings on water, frost glints, fireflies on warm nights,
+  butterflies over flowers, falling leaves in autumn, smoke from the chimneys of homes and shops,
+  fountain spray and a lightning flash in a typhoon. All of it is drawn in palette colours.
+- **Textures**: `zx_tune.py` also turns the white cobbles into mortar lines on black paper and
+  gives flat roofs shingle courses with a BRIGHT ridge.
 - **The HUD, menus, dialogs, title and page chrome** are painted through `spectrumContext`
   (`src/game/zx-canvas.ts`), so every fill, stroke and gradient lands on a Spectrum colour and
   text has no glow; `app/globals.css` uses the same colours.

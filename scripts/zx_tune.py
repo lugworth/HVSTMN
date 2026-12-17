@@ -15,6 +15,11 @@ things that matter, and used BRIGHT for highlights rather than for big fills. So
    their hue at normal brightness; indoor wall tiles lose BRIGHT.
 3. Big BRIGHT fills: in buildings, interiors and the world sheets, a BRIGHT colour covering
    most of an 8x8 tile drops to its normal level; small BRIGHT details stay.
+4. Cobbles: the town's paved paths were solid white bricks, the loudest thing on screen. Each
+   brick's face turns black and only its top edge keeps the light, so the paving reads as
+   stone flags drawn in line, like the ground around it.
+5. Roofs: a roof drawn as one flat colour gets courses of shingles (a black line every third
+   row, staggered joints) and its ridge a BRIGHT highlight, like the roofs that had them.
 
 Sprites (characters, creatures, items, tools, effects) are untouched, so they stand out.
 Every output pixel is still one of the 15 Spectrum colours. Needs Pillow.
@@ -117,6 +122,70 @@ def tune_floors(out, atlas):
     im.save(path)
 
 
+WHITE = {(N, N, N), (F, F, F)}
+
+
+def tune_cobbles(out, atlas, cell=8):
+    """Paved path tiles: brick faces go black, a brick's top row (under the mortar) stays lit."""
+    spring = Image.open(os.path.join(out, 'glade_world_8x8.png')).convert('RGBA')
+    tiles = {tuple(t) for t in atlas['blobs'].get('path_grass', {}).values()}
+    grass = grass_mask(spring, tiles)
+    for season in SEASON_INK:
+        path = os.path.join(out, 'glade_world_8x8' + season + '.png')
+        im = Image.open(path).convert('RGBA')
+        src = im.copy().load()
+        px = im.load()
+        for tx, ty in tiles:
+            for y in range(ty * cell, ty * cell + cell):
+                for x in range(tx * cell, tx * cell + cell):
+                    if (x, y) in grass or not src[x, y][3] or rgb(src[x, y]) not in WHITE:
+                        continue
+                    above = src[x, y - 1] if y > ty * cell else None
+                    lit = above is not None and above[3] and rgb(above) not in WHITE and (x, y - 1) not in grass
+                    px[x, y] = (*((N, N, N) if lit else BLACK), 255)
+        im.save(path)
+
+
+# shingle courses on an 8x8 roof tile: (row, columns of the joints)
+SHINGLE_LINES = (0, 3, 6)
+SHINGLE_JOINTS = {1: (2, 6), 4: (0, 4), 7: (2, 6)}
+BRIGHT_OF = {v: k for k, v in NORMAL.items()}
+
+
+def tune_roofs(out, atlas, flat=0.85):
+    path = os.path.join(out, 'building_pieces.png')
+    im = Image.open(path).convert('RGBA')
+    px = im.load()
+    for pieces in atlas['buildings'].values():
+        for piece in ('roof', 'roofLeft', 'roofRight', 'roofTop'):
+            r = pieces.get(piece)
+            if not r:
+                continue
+            x0, y0, w, h = r
+            counts = {}
+            for y in range(y0, y0 + h):
+                for x in range(x0, x0 + w):
+                    if px[x, y][3]:
+                        counts[rgb(px[x, y])] = counts.get(rgb(px[x, y]), 0) + 1
+            if not counts:
+                continue
+            fill = max(counts, key=counts.get)
+            if fill == BLACK or counts[fill] < w * h * flat * (7 / 8 if piece == 'roofTop' else 1):
+                continue
+            for y in range(y0, y0 + h):
+                row = y - y0
+                for x in range(x0, x0 + w):
+                    if rgb(px[x, y]) != fill:
+                        continue
+                    col = x - x0
+                    if piece == 'roofTop' and row == 1:
+                        px[x, y] = (*BRIGHT_OF.get(fill, fill), 255)
+                    elif row in SHINGLE_LINES or col in SHINGLE_JOINTS.get(row, ()):
+                        if not (piece == 'roofTop' and row == 0):
+                            px[x, y] = (*BLACK, 255)
+    im.save(path)
+
+
 def calm_bright_fills(path, share=0.4, cell=8):
     """A BRIGHT colour covering more than `share` of an 8x8 tile drops to normal in that tile."""
     im = Image.open(path).convert('RGBA')
@@ -156,6 +225,8 @@ def tune(out, atlas):
     for base in ['glade_world_8x8', 'glade_tileset_8x8']:
         for season in SEASON_INK:
             calm_bright_fills(os.path.join(out, base + season + '.png'))
+    tune_cobbles(out, atlas)
+    tune_roofs(out, atlas)
     check(out)
 
 

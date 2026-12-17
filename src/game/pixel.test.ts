@@ -167,17 +167,42 @@ describe('pixel look: objects and creatures', () => {
     assert.equal(litColour('00ff00', 'dusk', true), '00d800');
     assert.equal(litColour('00ff00', 'night', true), '0000ff');
     assert.equal(litColour('d80000', 'night', true), '0000d8');
-    assert.equal(litColour('ffff00', 'night', true), 'ffff00');
+    // a lamp post keeps its glow; yellow land (sand, a roof's trim) does not
+    assert.equal(litColour('ffff00', 'night', true, false, true), 'ffff00');
+    assert.equal(litColour('d8d800', 'night', true), '0000d8');
     assert.equal(litColour('d8d8d8', 'night', true), '0000ff');
     assert.equal(litColour('ffffff', 'night', true), '00d8d8');
     assert.equal(litColour('ff0000', 'night', false), 'd80000');
     assert.equal(litColour('000000', 'night', true), '000000');
     for (const c of ZX_COLOURS) {
-      for (const l of ['day', 'dusk', 'night'] as const) {
-        assert.ok(ZX_COLOURS.includes(litColour(c, l, true)), `${c} ${l}`);
-        assert.ok(ZX_COLOURS.includes(litColour(c, l, false)), `${c} ${l}`);
+      for (const l of ['day', 'dusk', 'night', 'warm'] as const) {
+        for (const odd of [false, true]) {
+          assert.ok(ZX_COLOURS.includes(litColour(c, l, true, odd)), `${c} ${l}`);
+          assert.ok(ZX_COLOURS.includes(litColour(c, l, false, odd)), `${c} ${l}`);
+        }
       }
     }
+  });
+
+  test('night dithers big dark fills with black so shapes keep their weight', () => {
+    // blue water, red walls and magenta roofs: a blue-and-black checkerboard
+    for (const c of ['0000d8', 'd80000', 'd800d8']) {
+      assert.equal(litColour(c, 'night', true, false), '0000d8');
+      assert.equal(litColour(c, 'night', true, true), '000000');
+    }
+    // white walls and paving: the two blues
+    assert.equal(litColour('d8d8d8', 'night', true, true), '0000d8');
+    // sprites are never dithered
+    assert.equal(litColour('d80000', 'night', false, true), 'd80000');
+  });
+
+  test('lamplight repaints land warm: light colours yellow, dark ones red', () => {
+    assert.equal(litColour('ffffff', 'warm', true), 'ffff00');
+    assert.equal(litColour('d8d8d8', 'warm', true), 'ffff00');
+    assert.equal(litColour('00d800', 'warm', true), 'd80000');
+    assert.equal(litColour('00ff00', 'warm', true), 'd8d800');
+    assert.equal(litColour('0000d8', 'warm', true, true), '000000');
+    assert.equal(litColour('ff00ff', 'warm', false), 'd800d8');
   });
 
   test('glyph colours snap to the 15 Spectrum colours', () => {

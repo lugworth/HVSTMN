@@ -914,6 +914,8 @@ export default function GameScreen() {
     const layerCtx = layer.getContext('2d', { alpha: false });
     // the render-mode prefix (crt/contrast/pixel) of the last painted frame; '' forces a full repaint
     let lastMode = '';
+    // the cells the pixel layer covered last frame
+    let lastMask: Uint8Array | null = null;
 
     let shaking = false;
     let stepFrame = 0;
@@ -960,10 +962,31 @@ export default function GameScreen() {
       const mode = `${screen.crt ? 'c' : ''}:${screen.highContrast ? 'hc' : ''}:${pview ? 'px' : ''}`;
       const modeChanged = mode !== lastMode;
       const full = { x0: 0, y0: 0, x1: screen.w, y1: screen.h };
-      const fresh = modeChanged || !prevFrame;
+      // a cell the pixel world gave back (a smaller map, a pane that moved) must be repainted as
+      // text, or the last world drawn there would stay on screen
+      const pmask = pview ? pixelMask(screen, frame) : null;
+      const gone = lastMask;
+      const released = !!gone && (!pmask || gone.length !== pmask.length || gone.some((m, i) => m && !pmask[i]));
+      lastMask = pmask;
+      const fresh = modeChanged || !prevFrame || released;
       const dirty = fresh ? full : frameDirtyRect(prevFrame, frame);
       if (!dirty && !pview) return;
       lastMode = mode;
+      if (released && gone && (!pmask || pmask.length === gone.length)) {
+        // the text frame leaves some cells unpainted (a clear background): black them first
+        ctx.save();
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.fillStyle = '#000000';
+        for (let i = 0; i < gone.length; i++) {
+          if (!gone[i] || pmask?.[i]) continue;
+          const x = i % screen.w;
+          const y = (i - x) / screen.w;
+          const x0 = Math.floor(x * cw * dpr);
+          const y0 = Math.floor(y * ch * dpr);
+          ctx.fillRect(x0, y0, Math.ceil((x + 1) * cw * dpr) - x0, Math.ceil((y + 1) * ch * dpr) - y0);
+        }
+        ctx.restore();
+      }
       if (dirty) {
         drawFrame(ctx, frame, {
           cw, ch, fontPx, font: FONT, displayFont: DISPLAY_FONT, dpr,
@@ -987,7 +1010,7 @@ export default function GameScreen() {
           cacheKey: m,
         };
         drawPixelWorld(layerCtx, screen, world, atlas, pview, { dpr, t: screen.reducedMotion ? 0 : now, font: FONT });
-        blitLayer(ctx, layer, pixelMask(screen, frame), screen.w, full, cw, ch, dpr);
+        blitLayer(ctx, layer, pmask ?? pixelMask(screen, frame), screen.w, full, cw, ch, dpr);
       }
       prevFrame = frame;
     };
