@@ -17,7 +17,7 @@ import {
 } from './light';
 import {
   type AtlasData, type PixelWorld, type SheetName, type SpriteRef,
-  buildingOf, buildingPiece, cellHash, entitySprite, groundLayers, objectSprite,
+  buildingOf, buildingPiece, cellHash, entitySprite, facadeRect, FOREGROUND_SPRITES, groundLayers, LIGHTHOUSE, objectSprite, VALLEY_SPRITES,
 } from './sprites';
 
 export const PIXEL_ASSET_ROOT = '/assets/glade8';
@@ -26,7 +26,7 @@ type Img = CanvasImageSource & { width: number; height: number };
 
 export type PixelAtlas = {
   data: AtlasData;
-  /** Sheet images; world/farmtiles hold the three seasons. */
+  /** Sheet images; world/valley hold the three seasons. */
   images: Partial<Record<string, Img>>;
   /** The same sheets recoloured for dusk and night (see lightAt), when a canvas could make them. */
   lit?: Partial<Record<Exclude<Light, 'day'>, Partial<Record<string, Img>>>>;
@@ -39,12 +39,13 @@ export type PixelAtlas = {
 export { lightAt, type Light } from './light';
 
 /** Sheets that are land, buildings and rooms (night turns them blue); the rest are sprites. */
-const LAND_SHEETS = new Set(['world', 'world_autumn', 'world_winter', 'farmtiles', 'farmtiles_autumn', 'farmtiles_winter',
-  'world_props', 'building_pieces', 'farm', 'interiors']);
+const LAND_SHEETS = new Set(['world', 'world_autumn', 'world_winter', 'valley', 'valley_autumn', 'valley_winter',
+  'routes', 'world_props', 'building_pieces', 'farm', 'interiors']);
 
 /** Dark fills (blue water, red walls, magenta roofs) are dithered with black at night and in lamplight;
  * white walls and paving dither between the two blues. */
 const DARK_NORMALS = new Set(['0000d8', 'd80000', 'd800d8']);
+
 
 /**
  * A Spectrum colour ('rrggbb') under a light. Sprites only lose BRIGHT (under lamplight too);
@@ -58,6 +59,7 @@ export function litColour(hex: string, light: Light, land: boolean, odd = false,
   const normal = bright > 0 ? ZX_NORMAL[bright] : hex;
   if (light === 'day') return hex;
   if (hex === '000000') return hex;
+
   if (light === 'warm') {
     if (!land) return normal;
     if (hex === 'ffffff' || hex === 'ffff00' || hex === '00ffff' || hex === 'd8d8d8') return 'ffff00';
@@ -67,7 +69,7 @@ export function litColour(hex: string, light: Light, land: boolean, odd = false,
   if (light === 'dusk' || !land) return normal;
   // lamps keep their glow; BRIGHT white catches the moon; the rest is blue ink
   if (glow && normal === 'd8d800') return 'ffff00';
-  if (hex === 'ffffff') return '00d8d8';
+  if (hex === 'ffffff' || hex === '00ffff' || hex === 'ffff00') return '00d8d8';
   if (hex === 'd8d8d8') return odd ? '0000d8' : '0000ff';
   if (bright > 0) return '0000ff';
   return DARK_NORMALS.has(hex) && odd ? '000000' : '0000d8';
@@ -106,9 +108,9 @@ function litSheet(img: Img, light: Exclude<Light, 'day'>, land: boolean, glow: b
 const SHEET_FILES: Record<string, string> = {
   farm: 'farm', characters: 'characters', creatures: 'creatures', items: 'items', tools: 'tools',
   world_props: 'world_props', interiors: 'interiors', effects: 'effects', portraits: 'portraits',
-  building_pieces: 'building_pieces',
+  building_pieces: 'tiles/fronts', foreground: 'tiles/foreground', routes: 'tiles/routes',
   world: 'glade_world_8x8', world_autumn: 'glade_world_8x8_autumn', world_winter: 'glade_world_8x8_winter',
-  farmtiles: 'glade_tileset_8x8', farmtiles_autumn: 'glade_tileset_8x8_autumn', farmtiles_winter: 'glade_tileset_8x8_winter',
+  valley: 'tiles/valley', valley_autumn: 'tiles/valley_autumn', valley_winter: 'tiles/valley_winter',
 };
 
 /** Fetch the atlas map and every ZX Spectrum sheet (browser only). */
@@ -164,8 +166,10 @@ function litWindows(src: Img, day: Img, data: AtlasData): Img | undefined {
   dg.drawImage(day, 0, 0);
   const out = g.getImageData(0, 0, c.width, c.height);
   const ref = dg.getImageData(0, 0, dc.width, dc.height).data;
-  for (const pieces of Object.values(data.buildings)) {
-    const r = pieces.window;
+  const panes = Object.values(data.buildings).map(pieces => pieces.window);
+  // Only glass uses Spectrum blues on the tower. Light its lantern room as one continuous pane.
+  panes.push([LIGHTHOUSE.column * data.cell, 0, LIGHTHOUSE.width * data.cell, LIGHTHOUSE.height * data.cell]);
+  for (const r of panes) {
     if (!r) continue;
     for (let y = r[1] + 1; y < r[1] + r[3] - 1; y++) {
       for (let x = r[0] + 1; x < r[0] + r[2] - 1; x++) {
@@ -190,9 +194,10 @@ export function spriteRect(data: AtlasData, ref: SpriteRef | { sheet: SheetName;
     const r = data.named[ref.name];
     return r ? [r[0] * c, r[1] * c, r[2] * c, r[3] * c] : null;
   }
-  if (ref.sheet === 'farmtiles') {
-    const r = data.props[ref.name];
-    return r ? [r[0] * c, r[1] * c, r[2] * c, r[3] * c] : null;
+  if (ref.sheet === 'valley' || ref.sheet === 'foreground') {
+    const grid = ref.sheet === 'valley' ? VALLEY_SPRITES : FOREGROUND_SPRITES;
+    const r = grid[ref.name];
+    return r ? [r[0] * c, r[1] * c, c, c] : null;
   }
   return data.sheets[ref.sheet]?.[ref.name] ?? null;
 }
@@ -269,13 +274,15 @@ export function pixelView(
   const shownW = maxX - minX + 1;
   if (shownW * tile <= pw) {
     wx0 = minX;
-    ox = Math.floor((pw - shownW * tile) / 2);
+    ox = (pw - shownW * tile) / 2;
   } else {
     const centre = (cx + 0.5 + (player && shift ? shift[0] : 0)) * tile;
     const left = Math.max(minX * tile, Math.min((maxX + 1) * tile - pw, centre - pw / 2));
     wx0 = Math.floor(left / tile);
-    ox = Math.round(wx0 * tile - left);
+    ox = wx0 * tile - left;
   }
+  // The camera and tap targets share the same whole art-pixel offset.
+  ox = Math.round(ox * ART / tile) * tile / ART;
   // Rows match the engine's rows one for one: the first tagged row is the top world row.
   let firstRow = top;
   for (let y = top; y < bottom; y++) {
@@ -359,6 +366,27 @@ function scratchCanvas(key: string, w: number, h: number): HTMLCanvasElement | n
   return c;
 }
 
+// Rare symbols without a sprite still use the game's font. Cache their 8×8 masks so
+// antialiasing cannot introduce intermediate colours, even under lamplight.
+const glyphCache = new Map<string, number[]>();
+function glyphPixels(ch: string, font: string): number[] {
+  const key = `${font}:${ch}`;
+  const cached = glyphCache.get(key);
+  if (cached) return cached;
+  const g = scratchCanvas('glyph', ART, ART)?.getContext('2d', { willReadFrequently: true });
+  if (!g) return [];
+  g.clearRect(0, 0, ART, ART);
+  g.font = `bold ${ART}px ${font}`;
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.fillText(ch, ART / 2, ART / 2, ART);
+  const pixels: number[] = [];
+  const data = g.getImageData(0, 0, ART, ART).data;
+  for (let i = 0; i < ART * ART; i++) if (data[i * 4 + 3] >= 80) pixels.push(i);
+  glyphCache.set(key, pixels);
+  return pixels;
+}
+
 /** Bitmaps kept from frame to frame while what they depend on holds still. */
 const cached: {
   shadeKey: string; shade: HTMLCanvasElement | null;
@@ -434,16 +462,34 @@ type Survey = {
 
 /** Paint the map pane onto `g` (a layer the size of the visible canvas). */
 export function drawPixelWorld(
-  g: CanvasRenderingContext2D,
+  target: CanvasRenderingContext2D,
   scr: Pick<Screen, 'tags' | 'buf' | 'ctx' | 'w' | 'h'>,
-  world: PixelWorld,
+  map: PixelWorld,
   atlas: PixelAtlas,
   v: PixelView,
   o: PixelPaintOpts,
 ): void {
   const ctx = scr.ctx as RenderCtx;
   const { data, images } = atlas;
-  const dpr = o.dpr;
+  // Neighbour checks and lighting passes share tile reads. Drop them after this frame
+  // so placing a path or repairing a bridge updates the adjoining cells immediately.
+  const tiles = new Array<string>(map.w * map.h);
+  const world: PixelWorld = {
+    ...map,
+    cacheKey: map.cacheKey ?? map,
+    tile(x, y) {
+      if (x < 0 || y < 0 || x >= map.w || y >= map.h) return map.tile(x, y);
+      return tiles[y * map.w + x] ??= map.tile(x, y);
+    },
+  };
+  // Compose everything at eight art pixels per cell. Enlarge the finished pane once, so
+  // lighting, animations, signs and the targeting brackets share the same pixel grid.
+  const units = ART / v.tile;
+  const width = v.pw * units;
+  const height = v.ph * units;
+  const grid = scratchCanvas('world', Math.ceil(width), Math.ceil(height));
+  const g = grid?.getContext('2d');
+  if (!grid || !g) return;
   const season = SEASON_SUFFIX[ctx.season] ?? '';
   const mine = world.name === 'mine';
   const sky = lightAt(ctx.minutes);
@@ -453,14 +499,14 @@ export function drawPixelWorld(
   const flash = !world.indoor && ctx.weather === 'Typhoon' && !!o.t && cellHash(Math.floor(o.t * 3), 5, 77) < 0.035;
   const base: Light = mine ? 'night' : flash ? 'day' : sky;
   const lampsOn = mine || sky !== 'day';
+  const beaconOn = lampsOn || ctx.weather === 'Typhoon' || ctx.weather === 'Blizzard';
   const outdoor = !world.indoor;
   const night = ctx.minutes >= 19 * 60 || ctx.minutes < 5 * 60;
 
-  const pane = [Math.round(v.px * dpr), Math.round(v.py * dpr), Math.round((v.px + v.pw) * dpr), Math.round((v.py + v.ph) * dpr)];
-  // Device-pixel edges of each tile column/row, so tiles meet without seams.
-  const colEdge = (i: number) => Math.round((v.px + v.ox + i * v.tile) * dpr);
-  const rowEdge = (j: number) => Math.round((v.py + v.oy + j * v.tile) * dpr);
-  const scale = (v.tile * dpr) / data.cell;
+  const ox = Math.round(v.ox * units);
+  const oy = Math.round(v.oy * units);
+  const colEdge = (i: number) => ox + Math.round(i * ART);
+  const rowEdge = (j: number) => oy + Math.round(j * ART);
   const cols = Math.ceil((v.pw - v.ox) / v.tile) + 1;
   const rows = Math.ceil((v.ph - v.oy) / v.tile) + 1;
   const tagAt = (wx: number, wy: number): [CellTag, Cell] | null => {
@@ -471,16 +517,9 @@ export function drawPixelWorld(
   };
   const inWorld = (wx: number, wy: number) => wx >= 0 && wy >= 0 && wx < world.w && wy < world.h;
   const step = stepOffset(ctx.step, o.t);
-  /** An art pixel of the view (0, 0 = the top-left tile's corner) as a device rect. */
-  const artRect = (ax: number, ay: number): [number, number, number, number] => {
-    const x0 = Math.round(colEdge(0) + ax * scale);
-    const y0 = Math.round(rowEdge(0) + ay * scale);
-    return [x0, y0, Math.round(colEdge(0) + (ax + 1) * scale) - x0, Math.round(rowEdge(0) + (ay + 1) * scale) - y0];
-  };
   const dot = (gg: CanvasRenderingContext2D, ax: number, ay: number, hex: string) => {
-    const [x, y, w, h] = artRect(ax, ay);
     gg.fillStyle = `#${hex}`;
-    gg.fillRect(x, y, w, h);
+    gg.fillRect(ox + Math.round(ax), oy + Math.round(ay), 1, 1);
   };
 
   // ---- survey: lights, shadow casters, chimneys and homes for ambient life
@@ -497,6 +536,12 @@ export function drawPixelWorld(
       const piece = buildingPiece(world, wx, wy);
       if (piece) {
         sv.casters.push([i, j]);
+        if (piece.building === 'Lighthouse') {
+          if (beaconOn && wx === LIGHTHOUSE.x + 1 && wy === LIGHTHOUSE.y + 1) {
+            sv.glows.push({ x: wx + 1, y: wy + 1, r: 2.5, flicker: 0 });
+          }
+          continue;
+        }
         if (outdoor && lampsOn && piece.piece === 'window' && windowLit(wx, wy, ctx.minutes)) sv.glows.push(windowGlow(wx, wy));
         if (outdoor && lampsOn && piece.piece === 'door' && windowLit(wx, wy, ctx.minutes)) sv.glows.push(doorGlow(wx, wy));
         if (outdoor && piece.piece === 'roofTop' && world.tile(wx + 1, wy) === 'roof' && world.tile(wx + 2, wy) !== 'roof'
@@ -565,14 +610,14 @@ export function drawPixelWorld(
   // ---- paint the scene under one light (called once per light step that shows)
   type Box = TileBox;
   const all: Box = { i0: 0, i1: cols, j0: 0, j1: rows };
-  /** The device rect of a box of tiles, inside the pane. */
+  /** The art-pixel rect of a box of tiles, inside the pane. */
   const boxRect = (b: Box): [number, number, number, number] => {
-    const x0 = Math.max(pane[0], colEdge(b.i0));
-    const y0 = Math.max(pane[1], rowEdge(b.j0));
-    return [x0, y0, Math.min(pane[2], colEdge(b.i1)) - x0, Math.min(pane[3], rowEdge(b.j1)) - y0];
+    const x0 = Math.max(0, colEdge(b.i0));
+    const y0 = Math.max(0, rowEdge(b.j0));
+    return [x0, y0, Math.min(grid.width, colEdge(b.i1)) - x0, Math.min(grid.height, rowEdge(b.j1)) - y0];
   };
   const paintScene = (gg: CanvasRenderingContext2D, light: Light, box: Box = all, only?: Uint8Array, origin: [number, number] = [0, 0]) => {
-    // tall sprites stand on the row below and spill up and sideways: paint a tile's margin too
+    // Include the neighbouring cells for moving sprites, chimney smoke and fountain spray.
     const ri0 = Math.max(0, box.i0 - 1);
     const ri1 = Math.min(cols, box.i1 + 1);
     const rj0 = box.j0;
@@ -582,7 +627,7 @@ export function drawPixelWorld(
     const set = (light !== 'day' && atlas.lit?.[light]) || images;
     const pick = (k: string) => set[k] ?? images[k];
     const sheetImg = (sheet: string): Img | undefined =>
-      sheet === 'world' || sheet === 'farmtiles' ? pick(sheet + season) ?? pick(sheet) : pick(sheet);
+      sheet === 'world' || sheet === 'valley' ? pick(sheet + season) ?? pick(sheet) : pick(sheet);
     const ink = (hex: string) => litColour(hex, light, true);
 
     gg.save();
@@ -605,46 +650,18 @@ export function drawPixelWorld(
     gg.rect(bx, by, bw, bh);
     gg.clip();
 
-    const blit = (img: Img | undefined, r: [number, number, number, number] | null, i: number, j: number, anchor: 'cell' | 'foot' = 'cell', half?: 'top' | 'bottom') => {
+    const blit = (img: Img | undefined, r: [number, number, number, number] | null, i: number, j: number) => {
       if (!img || !r) return false;
-      let [sx, sy, sw, sh] = r;
-      if (half) {
-        sh = sh / 2;
-        if (half === 'bottom') sy += sh;
-      }
-      const x0 = colEdge(i);
-      const y0 = rowEdge(j);
-      const x1 = colEdge(i + 1);
-      const y1 = rowEdge(j + 1);
-      if (anchor === 'cell' || (sw <= data.cell && sh <= data.cell)) {
-        gg.drawImage(img, sx, sy, sw, sh, x0, y0, x1 - x0, y1 - y0);
-        return true;
-      }
-      // larger sprites stand on the cell: bottom-centred, spilling up and sideways
-      const w = Math.round(sw * scale);
-      const h = Math.round(sh * scale);
-      const cx = (x0 + x1) / 2;
-      gg.drawImage(img, sx, sy, sw, sh, Math.round(cx - w / 2), y1 - h, w, h);
+      gg.drawImage(img, ...r, colEdge(i), rowEdge(j), ART, ART);
       return true;
     };
 
     const glyphFallback = (cell: Cell | undefined, i: number, j: number) => {
       if (!cell || cell[0] === ' ') return;
-      const x0 = colEdge(i);
-      const y0 = rowEdge(j);
-      const s = rowEdge(j + 1) - y0;
-      gg.font = `bold ${Math.round(s * 0.8)}px ${o.font}`;
-      gg.textAlign = 'center';
-      gg.textBaseline = 'middle';
-      gg.fillStyle = `#${litColour(toZx(PALETTE[cell[1]] ?? 'ffffff'), light, false)}`;
-      gg.fillText(cell[0], x0 + (colEdge(i + 1) - x0) / 2, y0 + s / 2 + 1);
-    };
-
-    const span = (img: Img | undefined, r: [number, number, number, number] | null, i: number, j: number, n: number) => {
-      if (!img || !r) return;
-      const x0 = colEdge(i - (n - 1) / 2);
-      const y0 = rowEdge(j - (n - 1) / 2);
-      gg.drawImage(img, r[0], r[1], r[2], r[3], x0, y0, colEdge(i + (n + 1) / 2) - x0, rowEdge(j + (n + 1) / 2) - y0);
+      const colour = litColour(toZx(PALETTE[cell[1]] ?? 'ffffff'), light, false);
+      gg.fillStyle = `#${colour}`;
+      const x = colEdge(i), y = rowEdge(j);
+      for (const p of glyphPixels(cell[0], o.font)) gg.fillRect(x + p % ART, y + Math.floor(p / ART), 1, 1);
     };
 
     // 1. ground, buildings and water
@@ -656,16 +673,15 @@ export function drawPixelWorld(
         const wx = v.wx0 + i;
         const wy = v.wy0 + j;
         if (!inWorld(wx, wy) || !v.cells.has(wkey(wx, wy))) continue;
-        for (const layer of groundLayers(world, data, wx, wy)) {
+        for (const layer of groundLayers(world, data, wx, wy, o.t)) {
           const r = layer.tile ? spriteRect(data, { sheet: layer.sheet, tile: layer.tile }) : spriteRect(data, { sheet: layer.sheet, name: layer.name! });
-          blit(sheetImg(layer.sheet), r, i, j, 'cell', layer.half);
+          blit(sheetImg(layer.sheet), r, i, j);
         }
         const b = buildingPiece(world, wx, wy, night);
         if (b) {
-          const pieces = data.buildings[b.building] ?? {};
-          const r = pieces[b.piece] ?? data.buildings['Farmhouse']?.[b.piece] ?? pieces.wall ?? null;
-          const lit = lampsLit && b.piece === 'window' && windowLit(wx, wy, ctx.minutes);
-          blit((lit && atlas.windows?.[light]) || pick('building_pieces'), r ?? null, i, j);
+          const r = facadeRect(world, data, wx, wy, b);
+          const lit = b.building === 'Lighthouse' ? beaconOn : lampsLit && b.piece === 'window' && windowLit(wx, wy, ctx.minutes);
+          blit((lit && atlas.windows?.[light]) || pick('building_pieces'), r, i, j);
         }
         // lamplight on black ground: a sparse ordered dither of warm pixels, so a pool reads as
         // light even where the ground has nothing to light (the layer's mask keeps it in the pool)
@@ -690,22 +706,25 @@ export function drawPixelWorld(
         if (!hit) continue;
         const [tag, cell] = hit;
         if (buildingPiece(world, wx, wy)) {
-          // shop names on the wall stay readable as letters
-          const d = world.deco[wkey(wx, wy)];
-          if (d && /[A-Z]/.test(d[0]) && world.tile(wx, wy) === 'wall') glyphFallback([d[0], '07', '00', true], i, j);
+          // Hand-drawn 5×6 letters inside each 8×8 sign cell, including its margins.
+          const letter = world.deco[wkey(wx, wy)]?.[0];
+          if (letter && /^[A-Z]$/.test(letter) && world.tile(wx, wy) === 'wall') {
+            const n = letter.charCodeAt(0) - 65;
+            blit(pick('foreground'), spriteRect(data, { sheet: 'foreground', tile: [n % 16, Math.floor(n / 16)] }), i, j);
+          }
           continue;
         }
         if (world.tile(wx, wy) === 'fountain') {
-          // the plaza fountain: one sprite over its 3×3 basin, drawn from the middle cell
-          const f = (dx: number, dy: number) => world.tile(wx + dx, wy + dy) === 'fountain';
-          if (f(-1, 0) && f(1, 0) && f(0, -1) && f(0, 1)) {
-            span(pick('world_props'), spriteRect(data, { sheet: 'world_props', name: Math.floor(o.t * 2) % 2 ? 'fountain B' : 'fountain A' }), i, j, 3);
-            if (o.t) {
-              // spray catching the light
-              for (let k = 0; k < 3; k++) {
-                const s = cellHash(wx, wy, Math.floor(o.t * 5) + k * 31);
-                dot(gg, i * ART + 1 + Math.floor(s * 7), j * ART - 3 + Math.floor(cellHash(k, wy, Math.floor(o.t * 5)) * 8), ink('ffffff'));
-              }
+          // The nine fountain cells line up with the map, even at the edge of the camera.
+          const part = (dx: number, dy: number) => world.tile(wx - dx, wy - dy) !== 'fountain' ? 0
+            : world.tile(wx + dx, wy + dy) !== 'fountain' ? 2 : 1;
+          const x = part(1, 0), y = part(0, 1);
+          const frame = Math.floor(o.t * 2) % 2;
+          blit(sheetImg('valley'), spriteRect(data, { sheet: 'valley', tile: [10 + frame * 3 + x, 24 + y] }), i, j);
+          if (o.t && x === 1 && y === 1) {
+            for (let k = 0; k < 3; k++) {
+              const s = cellHash(wx, wy, Math.floor(o.t * 5) + k * 31);
+              dot(gg, i * ART + 1 + Math.floor(s * 7), j * ART - 3 + Math.floor(cellHash(k, wy, Math.floor(o.t * 5)) * 8), ink('ffffff'));
             }
           }
           if (!tag.ent) continue;
@@ -716,7 +735,7 @@ export function drawPixelWorld(
         if (objs) {
           for (const ref of objs) {
             const r = spriteRect(data, ref);
-            if (blit(sheetImg(ref.sheet), r, i, j, 'foot')) drewObject = true;
+            if (blit(sheetImg(ref.sheet), r, i, j)) drewObject = true;
           }
         }
         if (!drewObject && !tag.ent && needsGlyph(tag)) glyphFallback(cell, i, j);
@@ -731,11 +750,13 @@ export function drawPixelWorld(
             di = i + step[0];
             dj = j + step[1];
           }
-          // a soft shadow under everyone who stands on the ground
-          const shadow = spriteRect(data, { sheet: 'creatures', name: 'shadow small' });
-          if (tag.ent !== 'wisp') blit(pick('creatures'), shadow, i, j);
-          if (tag.ent === 'player' && tag.riding) blit(pick('creatures'), spriteRect(data, { sheet: 'creatures', name: 'horse right idle' }), di, dj, 'foot');
-          if (!(ref && r && blit(sheetImg(ref.sheet), r, di, dj, 'foot'))) glyphFallback(cell, i, j);
+          // The original villagers have no black edge and can disappear on pale floors.
+          if (ref?.sheet === 'characters') {
+            blit(pick('foreground'), spriteRect(data, { sheet: 'foreground', name: 'villager outline' }), di, dj);
+          } else if (tag.ent !== 'wisp') {
+            blit(pick('creatures'), spriteRect(data, { sheet: 'creatures', name: 'shadow small' }), di, dj);
+          }
+          if (!(ref && r && blit(sheetImg(ref.sheet), r, di, dj))) glyphFallback(cell, i, j);
         }
       }
     }
@@ -796,7 +817,7 @@ export function drawPixelWorld(
   g.save();
   g.setTransform(1, 0, 0, 1, 0, 0);
   g.fillStyle = '#000000';
-  g.fillRect(pane[0], pane[1], pane[2] - pane[0], pane[3] - pane[1]);
+  g.fillRect(0, 0, grid.width, grid.height);
   g.restore();
   paintScene(g, base);
   const ladder = lightLadder(base, mine);
@@ -857,7 +878,7 @@ export function drawPixelWorld(
   g.setTransform(1, 0, 0, 1, 0, 0);
   g.imageSmoothingEnabled = false;
   g.beginPath();
-  g.rect(pane[0], pane[1], pane[2] - pane[0], pane[3] - pane[1]);
+  g.rect(0, 0, grid.width, grid.height);
   g.clip();
   if (outdoor && o.t) {
     const weather = ctx.weather;
@@ -900,7 +921,7 @@ export function drawPixelWorld(
   for (let j = 0; j < rows; j++) {
     for (let i = 0; i < cols; i++) {
       const hit = tagAt(v.wx0 + i, v.wy0 + j);
-      if (hit && (hit[0].hl || hit[0].actionTarget)) outline(g, colEdge(i), rowEdge(j), colEdge(i + 1), rowEdge(j + 1), dpr, hit[0].hlArea ? 0.45 : 0.95);
+      if (hit && (hit[0].hl || hit[0].actionTarget)) outline(g, colEdge(i), rowEdge(j), !!hit[0].hlArea);
     }
   }
   g.restore();
@@ -910,6 +931,16 @@ export function drawPixelWorld(
     roomFrame(g, colEdge, rowEdge, world, v);
     g.restore();
   }
+
+  const left = Math.round(v.px * o.dpr);
+  const top = Math.round(v.py * o.dpr);
+  const right = Math.round((v.px + v.pw) * o.dpr);
+  const bottom = Math.round((v.py + v.ph) * o.dpr);
+  target.save();
+  target.setTransform(1, 0, 0, 1, 0, 0);
+  target.imageSmoothingEnabled = false;
+  target.drawImage(grid, 0, 0, width, height, left, top, right - left, bottom - top);
+  target.restore();
 }
 
 /** The tag with its standing creature removed: what lies under it. */
@@ -959,25 +990,22 @@ function roomFrame(
   const x1 = colEdge(i1);
   const y0 = rowEdge(j0);
   const y1 = rowEdge(j1);
-  const unit = Math.max(1, Math.round((x1 - x0) / ((i1 - i0) * 8)));
-  const gap = unit * 3;
-  for (const [k, col] of [[gap + unit * 2, '#0000ff'], [gap, '#0000d8']] as const) {
+  for (const [k, col] of [[5, '#0000ff'], [3, '#0000d8']] as const) {
     g.fillStyle = col;
-    g.fillRect(x0 - k, y0 - k, x1 - x0 + 2 * k, unit);
-    g.fillRect(x0 - k, y1 + k - unit, x1 - x0 + 2 * k, unit);
-    g.fillRect(x0 - k, y0 - k, unit, y1 - y0 + 2 * k);
-    g.fillRect(x1 + k - unit, y0 - k, unit, y1 - y0 + 2 * k);
+    g.fillRect(x0 - k, y0 - k, x1 - x0 + 2 * k, 1);
+    g.fillRect(x0 - k, y1 + k - 1, x1 - x0 + 2 * k, 1);
+    g.fillRect(x0 - k, y0 - k, 1, y1 - y0 + 2 * k);
+    g.fillRect(x1 + k - 1, y0 - k, 1, y1 - y0 + 2 * k);
   }
 }
 
-function outline(g: CanvasRenderingContext2D, x0: number, y0: number, x1: number, y1: number, dpr: number, a: number) {
-  const w = Math.max(1, Math.round(dpr));
-  // solid Spectrum ink, no blending: BRIGHT white for the target, normal cyan for an area
-  g.fillStyle = a > 0.5 ? '#ffffff' : '#00d8d8';
-  const len = Math.max(w * 2, Math.round((x1 - x0) / 3));
-  // corner brackets, like a cursor
-  for (const [cx, cy, sx, sy] of [[x0, y0, 1, 1], [x1, y0, -1, 1], [x0, y1, 1, -1], [x1, y1, -1, -1]] as const) {
-    g.fillRect(sx > 0 ? cx : cx - len, sy > 0 ? cy : cy - w, len, w);
-    g.fillRect(sx > 0 ? cx : cx - w, sy > 0 ? cy : cy - len, w, len);
+/** Two-pixel corner brackets leave the target legible even on a single tile. */
+function outline(g: CanvasRenderingContext2D, x: number, y: number, area: boolean) {
+  g.fillStyle = area ? '#00d8d8' : '#ffffff';
+  for (const dx of [0, ART - 1]) {
+    for (const dy of [0, ART - 1]) {
+      g.fillRect(x + (dx ? dx - 1 : 0), y + dy, 2, 1);
+      g.fillRect(x + dx, y + (dy ? dy - 1 : 0), 1, 2);
+    }
   }
 }

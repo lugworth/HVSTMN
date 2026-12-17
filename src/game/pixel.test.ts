@@ -5,13 +5,15 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { Screen } from './screen';
 import { Game } from './engine';
-import { build_valley, build_house, type GameMap } from './map';
-import { NPCS } from './constants';
+import { build_valley, build_house, build_house_upgraded, type GameMap } from './map';
+import { CROPS, NPCS } from './constants';
 import {
   type AtlasData, type PixelWorld,
-  blobKey, blobTile, buildingOf, buildingPiece, entitySprite, groundLayers, groundOf, objectSprite, npcName, facingOf,
+  blobKey, blobTile, buildingOf, buildingPiece, entitySprite, facadeRect, groundLayers, groundOf,
+  FOREGROUND_SPRITES, LIGHTHOUSE, objectSprite, npcName, facingOf, VALLEY_SPRITES,
 } from './pixel/sprites';
 import { pixelPick, pixelView, spriteRect, lightAt, litColour } from './pixel/render';
+import { ART } from './pixel/light';
 import { toZx, ZX_COLOURS } from './zx';
 
 const atlas: AtlasData = JSON.parse(readFileSync(join(process.cwd(), 'public/assets/glade8/atlas.json'), 'utf8'));
@@ -36,9 +38,57 @@ function worldOf(m: GameMap, name = m.name, forage: Record<string, string> = {})
 describe('pixel look: pack files', () => {
   test('the ZX Spectrum pack ships every sheet the painter loads', () => {
     const files = ['farm', 'characters', 'creatures', 'items', 'tools', 'world_props', 'interiors', 'effects', 'portraits',
-      'building_pieces', 'glade_world_8x8', 'glade_world_8x8_autumn', 'glade_world_8x8_winter',
-      'glade_tileset_8x8', 'glade_tileset_8x8_autumn', 'glade_tileset_8x8_winter'];
+      'tiles/fronts', 'tiles/foreground', 'glade_world_8x8', 'glade_world_8x8_autumn', 'glade_world_8x8_winter',
+      'tiles/valley', 'tiles/valley_autumn', 'tiles/valley_winter', 'tiles/routes'];
     for (const f of files) assert.ok(readFileSync(join(process.cwd(), `public/assets/glade8/${f}.png`)).length > 0, f);
+  });
+
+  test('every custom sheet uses an 8×8 grid, Spectrum inks and binary transparency', () => {
+    assert.equal(ART, 8);
+    assert.equal(atlas.cell, ART);
+    for (const name of ['fronts', 'foreground', 'valley', 'valley_autumn', 'valley_winter', 'routes']) {
+      const png = readFileSync(join(process.cwd(), `public/assets/glade8/tiles/${name}.png`));
+      assert.equal(png.readUInt32BE(16) % ART, 0, name);
+      assert.equal(png.readUInt32BE(20) % ART, 0, name);
+      assert.equal(png[25], 3, `${name} must be an indexed PNG`);
+      // Check the file's palette, including unused slots. No image decoder needed.
+      const inks = new Set<string>();
+      for (let offset = 8; offset + 12 <= png.length;) {
+        const length = png.readUInt32BE(offset);
+        const type = png.toString('ascii', offset + 4, offset + 8);
+        const chunk = png.subarray(offset + 8, offset + 8 + length);
+        if (type === 'PLTE') {
+          for (let i = 0; i < length; i += 3) inks.add(chunk.toString('hex', i, i + 3));
+        }
+        if (type === 'tRNS') assert.ok(chunk.every(a => a === 0 || a === 255), name);
+        offset += length + 12;
+      }
+      assert.deepEqual(inks, new Set(ZX_COLOURS), name);
+    }
+  });
+
+  test('foreground sprites each occupy one cell within the sheet', () => {
+    const png = readFileSync(join(process.cwd(), 'public/assets/glade8/tiles/foreground.png'));
+    for (const name of Object.keys(FOREGROUND_SPRITES)) {
+      const [x, y, w, h] = spriteRect(atlas, { sheet: 'foreground', name })!;
+      assert.deepEqual([w, h], [ART, ART], name);
+      assert.ok(x + w <= png.readUInt32BE(16) && y + h <= png.readUInt32BE(20), name);
+    }
+  });
+
+  test('all seasonal sheets fit the same props and the four terrain blocks', () => {
+    for (const season of ['', '_autumn', '_winter']) {
+      const png = readFileSync(join(process.cwd(), `public/assets/glade8/tiles/valley${season}.png`));
+      const cols = png.readUInt32BE(16) / atlas.cell;
+      const rows = png.readUInt32BE(20) / atlas.cell;
+      assert.deepEqual([cols, rows], [16, 36]);
+      for (const [name, [x, y]] of Object.entries(VALLEY_SPRITES)) {
+        assert.ok(x < cols && y < rows, name);
+      }
+      for (const [x, y] of Object.values(atlas.blobs.farm_grass)) {
+        assert.ok(x < 8 && y < 6 && x + 8 < cols && y + 6 < rows);
+      }
+    }
   });
 
   test('every blob set has its full tile and its 47 shapes', () => {
@@ -67,8 +117,62 @@ describe('pixel look: terrain', () => {
     assert.equal(groundOf('iwall', { name: 'house', indoor: true }), 'iwall');
   });
 
+  test('all four surfaces follow the 47 edge shapes and fit their eight variations', () => {
+    const png = readFileSync(join(process.cwd(), 'public/assets/glade8/tiles/routes.png'));
+    assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [64 * ART, 24 * ART]);
+    const w = worldOf(build_valley().farm);
+    const neighbour = [[7, 0, 1], [6, -1, 2], [5, 4, 3]];
+    for (const [surface, name] of ['town', 'woods', 'ridge', 'beach'].entries()) {
+      w.name = name;
+      for (const [mask, [col, row]] of Object.entries(atlas.blobs.farm_grass)) {
+        w.tile = (x, y) => x === 1 && y === 1 || mask[neighbour[y][x]] === '1' ? 'path' : 'grass';
+        const path = groundLayers(w, atlas, 1, 1).at(-1)!;
+        assert.equal(path.sheet, 'routes');
+        const [x, y] = path.tile!;
+        assert.deepEqual([x % 8, y], [col, row + surface * 6], name + ' ' + mask);
+        assert.ok(x >= 0 && x < 64 && y >= 0 && y < 24);
+      }
+    }
+  });
+
+  test('a cart track varies along its length, connects to bridges and responds to new paving', () => {
+    const w = worldOf(build_valley().farm);
+    let next = 'grass';
+    w.tile = (x, y) => y !== 7 ? 'grass' : x < 32 ? 'path' : next;
+    const pathAt = (x: number) => groundLayers(w, atlas, x, 7).at(-1)!.tile!;
+    const track = Array.from({ length: 30 }, (_, i) => pathAt(i + 1));
+    assert.equal(new Set(track.map(([x]) => Math.floor(x / 8))).size, 8);
+    const end = pathAt(31);
+    next = 'bridge';
+    const joined = pathAt(31);
+    assert.notDeepEqual(end, joined);
+    next = 'farm_path';
+    assert.deepEqual(pathAt(31), joined);
+    assert.equal(Math.floor(pathAt(32)[1] / 6), 0);
+    next = 'farm_glass_path';
+    assert.equal(Math.floor(pathAt(32)[1] / 6), 3);
+    next = 'grass';
+    assert.deepEqual(pathAt(31), end);
+  });
+
+  test('sheltered grass thickens and a breeze only changes its pose', () => {
+    const w = worldOf(build_valley().woods);
+    const grass = (t = 0) => groundLayers(w, atlas, 10, 10, t)[0].tile!;
+    let border = 'path';
+    w.tile = (x, y) => x === 10 && y === 10 ? 'grass' : border;
+    assert.equal(grass()[1], 12);
+    border = 'tree';
+    const still = grass();
+    assert.equal(still[1], 31);
+    const frames = Array.from({ length: 24 }, (_, i) => grass(i / 6));
+    assert.ok(frames.every(([x]) => x === still[0]));
+    assert.deepEqual(new Set(frames.map(([, y]) => y)), new Set([31, 32]));
+    assert.deepEqual(grass(0), still);
+  });
+
   test('every cell of every map has ground art, and every object it names is in the pack', () => {
     const maps: Record<string, GameMap> = { ...build_valley(), house: build_house() };
+    const fronts = readFileSync(join(process.cwd(), 'public/assets/glade8/tiles/fronts.png'));
     for (const [name, m] of Object.entries(maps)) {
       const w = worldOf(m, name);
       for (let y = 0; y < m.h; y++) {
@@ -80,7 +184,14 @@ describe('pixel look: terrain', () => {
             assert.ok(r, `${name} ${x},${y}: ${l.sheet} ${l.name}`);
           }
           const objs = objectSprite(w, { t: m.tile(x, y), wx: x, wy: y }, '') ?? [];
-          for (const ref of objs) assert.ok(spriteRect(atlas, ref), `${name} ${x},${y}: ${ref.sheet} ${ref.name}`);
+          for (const ref of objs) {
+            assert.deepEqual(spriteRect(atlas, ref)?.slice(2), [ART, ART], `${name} ${x},${y}: ${ref.sheet} ${ref.name}`);
+          }
+          const front = buildingPiece(w, x, y);
+          if (front) {
+            const [sx, sy, sw, sh] = facadeRect(w, atlas, x, y, front);
+            assert.ok(sx + sw <= fronts.readUInt32BE(16) && sy + sh <= fronts.readUInt32BE(20), front.building);
+          }
         }
       }
     }
@@ -98,6 +209,8 @@ describe('pixel look: buildings', () => {
     assert.equal(buildingPiece(w, 8, 1)?.piece, 'roofTop');
     assert.equal(buildingPiece(w, 8, 5, true)?.building, 'Farmhouse night');
     assert.equal(buildingPiece(w, 2, 9), null);
+    assert.deepEqual(facadeRect(w, atlas, 8, 5, buildingPiece(w, 8, 5)!), atlas.buildings.Farmhouse.door);
+    assert.deepEqual(facadeRect(w, atlas, 6, 5, buildingPiece(w, 6, 5)!), atlas.buildings.Farmhouse.window);
   });
 
   test('town buildings map to the pack, and every piece exists', () => {
@@ -109,13 +222,28 @@ describe('pixel look: buildings', () => {
       for (const p of ['roofTop', 'roof', 'roofLeft', 'roofRight', 'wall'] as const) assert.ok(pieces[p], `${name} ${p}`);
     }
   });
+
+  test('the closed lighthouse uses a continuous tower without changing the carrier house', () => {
+    const w = worldOf(build_valley().point);
+    assert.equal(buildingOf(w, 23, 9), 'Inn');
+    for (let y = 0; y < LIGHTHOUSE.height; y++) {
+      for (let x = 0; x < LIGHTHOUSE.width; x++) {
+        const wx = x + LIGHTHOUSE.x, wy = y + LIGHTHOUSE.y;
+        const part = buildingPiece(w, wx, wy);
+        assert.ok(part && part.building === 'Lighthouse');
+        assert.deepEqual(facadeRect(w, atlas, wx, wy, part),
+          [(LIGHTHOUSE.column + x) * atlas.cell, y * atlas.cell, atlas.cell, atlas.cell]);
+      }
+    }
+  });
 });
 
 describe('pixel look: objects and creatures', () => {
   const w = worldOf(build_valley().farm, 'farm', { '5,5': 'Wild Grape' });
 
   test('soil and crops by stage', () => {
-    assert.deepEqual(objectSprite(w, { t: 'field', k: 'soil:wet', wx: 3, wy: 9 }, '.'), [{ sheet: 'farm', name: 'soil watered' }]);
+    assert.deepEqual(objectSprite(w, { t: 'field', k: 'soil:wet', wx: 3, wy: 9 }, '.'), [{ sheet: 'valley', name: 'soil watered' }]);
+    assert.equal(objectSprite(w, { t: 'field', k: 'soil:wet', compost: true }, '.')?.[0].name, 'soil fertilised wet');
     const ripe = objectSprite(w, { t: 'field', k: 'crop:ripe', cropName: 'Turnip', wx: 3, wy: 9 }, '');
     assert.deepEqual(ripe?.map((r) => r.name), ['soil dry', 'Turnip mature']);
     const sprout = objectSprite(w, { t: 'field', k: 'crop:sprout:wet', cropName: 'Corn', wx: 3, wy: 9 }, '');
@@ -123,8 +251,28 @@ describe('pixel look: objects and creatures', () => {
     for (const ref of [...ripe!, ...sprout!]) assert.ok(spriteRect(atlas, ref), ref.name);
   });
 
+  test('every ripe crop, including hybrids and flowers, has artwork above the soil', () => {
+    for (const cropName of Object.keys(CROPS)) {
+      const refs = objectSprite(w, { t: 'field', k: 'crop:ripe:wet', cropName }, '');
+      assert.ok(refs && refs.length === 2, cropName);
+      assert.equal(refs[0].name, 'soil watered');
+      assert.ok(spriteRect(atlas, refs[1]), cropName);
+    }
+  });
+
+  test('the upgraded bed joins at the centre and bridges have rails on the outside', () => {
+    const house = worldOf(build_house_upgraded(['Big Bed']));
+    const { beach } = build_valley();
+    const pier = worldOf(beach);
+    const row = (m: PixelWorld, x: number, y: number) => [x, x + 1, x + 2].map(wx =>
+      objectSprite(m, { t: m.tile(wx, y), wx, wy: y }, '')?.[0].name);
+    assert.deepEqual(row(house, 1, 1), ['bed left', 'bed centre', 'bed right']);
+    assert.deepEqual(row(pier, 31, 8), ['bridge west', 'bridge vertical', 'bridge east']);
+  });
+
   test('field clutter and forage', () => {
-    for (const k of ['obj:weed', 'obj:stone', 'obj:branch', 'obj:stump', 'obj:boulder', 'obj:dig', 'obj:starrock']) {
+    assert.notDeepEqual(objectSprite(w, { t: 'field', k: 'obj:fossil' }, ''), objectSprite(w, { t: 'field', k: 'obj:stone' }, ''));
+    for (const k of ['obj:weed', 'obj:stone', 'obj:fossil', 'obj:branch', 'obj:stump', 'obj:boulder', 'obj:dig', 'obj:starrock']) {
       const refs = objectSprite(w, { t: 'field', k, wx: 4, wy: 12 }, '');
       assert.ok(refs && spriteRect(atlas, refs[0]), k);
     }
@@ -141,10 +289,11 @@ describe('pixel look: objects and creatures', () => {
     assert.equal(npcName('O'), 'Odessa');
     const npc = entitySprite({ t: 'grass', ent: 'npc' }, 'O', { sheets: atlas.sheets });
     assert.equal(npc?.name, 'Odessa down idle');
-    assert.equal(entitySprite({ t: 'grass', ent: 'npc' }, 'Ω', { sheets: atlas.sheets }), null, 'no sprite: the glyph stays');
+    assert.equal(entitySprite({ t: 'grass', ent: 'npc' }, 'Ω')?.name, 'Curator');
+    assert.equal(entitySprite({ t: 'grass', ent: 'npc' }, '?', { sheets: atlas.sheets }), null, 'no sprite: the glyph stays');
     for (const [ent, g] of [['animal', 'c'], ['animal', 'C'], ['animal', 'S'], ['animal', 's'], ['pet', 'd'], ['pet', 'f'], ['pet', 'H'], ['wisp', '✦']]) {
       const ref = entitySprite({ t: 'grass', ent, wx: 1, wy: 1 }, g);
-      assert.ok(ref && spriteRect(atlas, ref), `${ent} ${g}`);
+      assert.deepEqual(ref && spriteRect(atlas, ref)?.slice(2), [ART, ART], `${ent} ${g}`);
     }
     // every villager drawn in the pack is one the game knows, and is found again by its glyph
     for (const n of Object.keys(atlas.sheets.characters).filter((k) => k.endsWith(' down idle') && !k.startsWith('Player'))) {

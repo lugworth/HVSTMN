@@ -10,9 +10,69 @@ import { NPCS } from '../constants';
 /** Where a sprite lives: a named sheet (pixel rects) or a tileset (tile-grid rects). */
 export type SheetName =
   | 'farm' | 'characters' | 'creatures' | 'items' | 'tools' | 'world_props' | 'buildings' | 'interiors'
-  | 'effects' | 'portraits' | 'world' | 'farmtiles' | 'building_pieces';
+  | 'effects' | 'portraits' | 'world' | 'valley' | 'routes' | 'foreground' | 'building_pieces';
 
 export type SpriteRef = { sheet: SheetName; name: string };
+
+/** Each entry is a single 8×8 tile, addressed by column and row in all three seasons. */
+export const VALLEY_SPRITES: Record<string, [number, number]> = {
+  oak: [0, 16], birch: [1, 16], cedar: [2, 16], fir: [3, 16], orchard: [4, 16], blossom: [5, 16],
+  boulder: [6, 16], 'star rock': [7, 16], sapling: [8, 16], pine: [9, 16],
+  weed: [10, 16], 'weed tall': [11, 16], stone: [12, 16],
+  stump: [13, 16], branch: [14, 16], fossil: [15, 16],
+  hedge: [0, 17], 'shipping bin': [1, 17], bench: [2, 17], 'market stall': [3, 17], 'sign post': [4, 17],
+  'lamp post': [5, 17], 'lamp post unlit': [6, 17], 'request board': [7, 17], 'mine entrance': [8, 17],
+  'canopy left': [9, 17], 'canopy right': [12, 17], 'canopy west': [13, 17], 'canopy east': [14, 17],
+  bed: [0, 18], table: [1, 18], counter: [2, 18], bookcase: [3, 18], 'shop shelf': [4, 18], stove: [5, 18],
+  'wall shelf': [6, 18], bath: [7, 18], 'grandfather clock': [8, 18], mirror: [9, 18], fridge: [10, 18],
+  cabinet: [11, 18], rug: [12, 18], lamp: [13, 18], 'plant pot': [14, 18], 'cask rack': [15, 18],
+  'soil dry': [0, 19], 'soil watered': [1, 19], 'soil fertilised': [2, 19],
+  dig: [3, 19], 'bridge vertical': [4, 19], 'bridge middle': [5, 19],
+  'soil fertilised wet': [6, 19], 'bridge north': [7, 19], 'bridge south': [8, 19],
+  'bridge west': [9, 19], 'bridge east': [10, 19],
+  daisies: [1, 20], buttercups: [2, 20], poppies: [3, 20], violets: [4, 20],
+  ice: [9, 20], barrel: [1, 21], doghouse: [3, 21],
+  'bed left': [0, 23], 'bed right': [1, 23], 'bed centre': [9, 24],
+  tv: [2, 23], calendar: [3, 23], vase: [4, 23], 'stamp bench': [5, 23],
+  'table left': [6, 23], 'table centre': [7, 23], 'table right': [8, 23],
+  'table foot left': [6, 24], 'table foot centre': [7, 24], 'table foot right': [8, 24],
+  'door mat': [15, 22], 'fireplace A': [14, 23], 'fireplace B': [15, 23], 'small crate': [2, 26],
+  'Grass mature': [0, 27], 'Duskbell Flower mature': [1, 27],
+  'Pinwheel Daisy mature': [2, 27], 'Rosecap Flower mature': [3, 27],
+  'Emberbloom Flower mature': [4, 27], 'Rose Turnip mature': [5, 27],
+  'Sunstripe mature': [6, 27], 'Amber Root mature': [7, 27], 'Snowheart mature': [8, 27],
+  sprinkler: [9, 27], 'quality sprinkler': [10, 27], 'starsteel sprinkler': [11, 27],
+  hive: [12, 27], honey: [13, 27], log: [14, 27], mushrooms: [15, 27],
+  greenhouse: [0, 28], feeder: [1, 28], hay: [2, 28], mill: [4, 28],
+  fingerpost: [7, 28], reeds: [13, 28], lilies: [14, 28], lotus: [15, 28],
+  'stone flat': [0, 35], 'stone round': [1, 35], 'stone pair': [2, 35],
+  'branch fork': [3, 35], 'branch split': [4, 35], 'branch low': [5, 35],
+  'weed broad': [6, 35], 'weed bent': [7, 35],
+};
+
+// The northern half of a stand is all leaves. Trunks show along its exposed southern edge.
+for (let i = 0; i < 8; i++) {
+  VALLEY_SPRITES[`treeline ${i}`] = [i, 34];
+  VALLEY_SPRITES[`crown ${i}`] = [8 + i, 34];
+}
+
+/** The first 26 cells are sign letters. Foreground sprites retain their hue under local lighting. */
+export const FOREGROUND_SPRITES: Record<string, [number, number]> = {
+  eddy: [10, 1], surf: [11, 1], 'trap up': [12, 1], 'trap set': [13, 1], 'trap ready': [14, 1],
+  'cow right idle': [0, 2], 'cow left idle': [1, 2], 'cow right eat': [2, 2], 'cow left eat': [3, 2],
+  'sheep right idle': [4, 2], 'sheep left idle': [5, 2], 'sheep right sheared': [6, 2], 'sheep left sheared': [7, 2],
+  'horse right idle': [8, 2], 'horse left idle': [9, 2], 'rider right': [10, 2], 'rider left': [11, 2],
+  'chicken left idle': [12, 2], 'chicken right idle': [13, 2], 'chicken left peck': [14, 2], 'chicken right peck': [15, 2],
+  'dog right idle': [0, 3], 'dog sit': [1, 3], 'cat left idle': [2, 3],
+  'Player down idle': [3, 3], 'Player down walkA': [4, 3], 'Player down walkB': [5, 3],
+  'Player up idle': [6, 3], 'Player up walkA': [7, 3], 'Player up walkB': [8, 3],
+  'Player right idle': [9, 3], 'Player right walkA': [10, 3], 'Player right walkB': [11, 3],
+  'Player left idle': [12, 3], 'Player left walkA': [13, 3], 'Player left walkB': [14, 3],
+  'villager outline': [15, 3],
+  Wellkeeper: [0, 4], 'Reed Heron': [1, 4], Ferreira: [2, 4], Nico: [3, 4], Corin: [4, 4],
+  Elspeth: [5, 4], Otto: [6, 4], Wes: [7, 4], Curator: [8, 4],
+  '❖': [9, 4], '¤': [10, 4], '‡': [11, 4], '♦': [12, 4], '✦': [13, 4], '♣': [14, 4], '♪': [15, 4],
+};
 
 /** The atlas map written by scripts/build-pixel-assets.py (public/assets/glade8/atlas.json). */
 export type AtlasData = {
@@ -24,7 +84,7 @@ export type AtlasData = {
   props: Record<string, [number, number, number, number]>;
   /** World tileset named tiles, in tiles: [x, y, w, h]. */
   named: Record<string, [number, number, number, number]>;
-  /** Building pieces on building_pieces.png, in pixels. */
+  /** Original piece coordinates in pixels. Fronts retain the same rows, windows and doors. */
   buildings: Record<string, Partial<Record<BuildingPiece, [number, number, number, number]>>>;
 };
 
@@ -73,7 +133,7 @@ export function groundOf(tile: string, w: Pick<PixelWorld, 'name' | 'indoor'>): 
   if (tile === 'bridge') return 'water';
   if (PATH_TILES.has(tile)) return 'path';
   if (tile === 'sand') return 'sand';
-  if (tile === 'field') return 'dirt';
+  if (tile === 'field' || tile === 'plotsign' || tile === 'orchard_tree' || tile.startsWith('farm_')) return 'dirt';
   if (tile === 'cliff') return 'cliff';
   if (MINE_FLOOR.has(tile)) return 'floor';
   return SAND_MAPS.has(w.name) ? 'sand' : 'grass';
@@ -99,69 +159,119 @@ export function blobTile(set: Record<string, [number, number]> | undefined, k: s
   return set[noCorners] ?? set['11111111'] ?? null;
 }
 
-/**
- * Ground tiles for a cell, bottom first: a tileset name plus a tile position or named sprite.
- * The world tileset holds grass-over-sand, sea-in-sand, path-in-grass and mine walls; the farm
- * tileset holds grass-over-dirt and water-in-grass.
- */
-export type GroundLayer = { sheet: 'world' | 'farmtiles' | 'interiors'; tile?: [number, number]; name?: string; half?: 'top' | 'bottom' };
+// Interpolate between widely spaced seeds so a patch can cross a tile boundary in any direction.
+function patchNoise(x: number, y: number, size: number, seed: number): number {
+  const i = Math.floor(x / size), j = Math.floor(y / size);
+  const u = x / size - i, v = y / size - j;
+  const top = cellHash(i, j, seed) * (1 - u) + cellHash(i + 1, j, seed) * u;
+  const bottom = cellHash(i, j + 1, seed) * (1 - u) + cellHash(i + 1, j + 1, seed) * u;
+  return top * (1 - v) + bottom * v;
+}
 
-export function groundLayers(world: PixelWorld, atlas: Pick<AtlasData, 'blobs'>, x: number, y: number): GroundLayer[] {
+// Each surface is a strip of eight 8×6 blocks in the atlas's farm_grass order.
+function pathSurface(map: string, tile: string): number {
+  if (tile === 'farm_glass_path') return 3;
+  if (tile === 'farm_path') return 0;
+  switch (map) {
+    case 'farm': case 'river': case 'woods': return 1; // cart track
+    case 'mountain': case 'ridge': case 'grove': return 2; // slate
+    case 'beach': case 'point': return 3; // seaglass
+    default: return 0; // town cobbles
+  }
+}
+
+/** Ground layers, bottom first. Variations are anchored to the map, even when the camera moves. */
+export type GroundLayer = { sheet: 'world' | 'valley' | 'routes'; tile?: [number, number]; name?: string };
+
+export function groundLayers(world: PixelWorld, atlas: Pick<AtlasData, 'blobs'>, x: number, y: number, t = 0): GroundLayer[] {
   const tileAt = (tx: number, ty: number) => (tx < 0 || ty < 0 || tx >= world.w || ty >= world.h ? null : world.tile(tx, ty));
   const groundAt = (tx: number, ty: number) => {
     const t = tileAt(tx, ty);
     return t === null ? null : groundOf(t, world);
   };
-  const g = groundAt(x, y);
+  const tile = tileAt(x, y);
+  if (tile === null) return [];
+  const g = groundOf(tile, world);
   const is = (...kinds: Ground[]) => (tx: number, ty: number) => {
     const n = groundAt(tx, ty);
     return n === null || kinds.includes(n);
   };
   const out: GroundLayer[] = [];
-  const blob = (sheet: 'world' | 'farmtiles', set: string, same: (tx: number, ty: number) => boolean) => {
-    const t = blobTile(atlas.blobs[set], blobKey(same, x, y));
-    if (t) out.push({ sheet, tile: t });
+  const variant = (row: number, count = 16, start = 0) => {
+    out.push({ sheet: 'valley', tile: [start + Math.floor(cellHash(x, y, row) * count), row] });
   };
   const sandMap = SAND_MAPS.has(world.name);
   switch (g) {
     case 'grass': {
-      const nearDirt = SIDES.some(([dx, dy]) => groundAt(x + dx, y + dy) === 'dirt');
-      const nearSand = SIDES.some(([dx, dy]) => groundAt(x + dx, y + dy) === 'sand');
-      if (nearSand) {
-        out.push({ sheet: 'world', name: 'sand' });
-        blob('world', 'grass_sand', (tx, ty) => groundAt(tx, ty) !== 'sand');
-      } else if (nearDirt) {
-        out.push({ sheet: 'farmtiles', name: 'dirt' });
-        blob('farmtiles', 'farm_grass', (tx, ty) => groundAt(tx, ty) !== 'dirt');
-      } else {
-        blob('farmtiles', 'farm_grass', () => true);
+      // Keep props clear. Tufts collect in sheltered ground and thin out at the roadside.
+      if (tile !== 'grass') {
+        variant(12);
+        break;
+      }
+      let cover = 0.65 * patchNoise(x, y, 6, 37) + 0.35 * patchNoise(x, y, 2, 41);
+      for (let i = 0; i < SIDES.length; i += 2) {
+        const [dx, dy] = SIDES[i];
+        const n = tileAt(x + dx, y + dy);
+        if (n === 'tree' || n === 'shade_tree' || n === 'water' || n === 'pond') cover += 0.14;
+        else if (n === 'door' || n === 'wall') cover -= 0.3;
+        else if (n && PATH_TILES.has(n)) cover -= 0.12;
+      }
+      if (cover > 0.79) {
+        // A passing breeze moves only the blade tips. Reduced motion holds the upright pose.
+        const bent = t > 0 && Math.sin(t * 2.2 - x * 0.48 - y * 0.27) > 0.68;
+        out.push({ sheet: 'valley', tile: [Math.floor(cellHash(x, y, 31) * 16), bent ? 32 : 31] });
+      } else variant(cover > 0.57 ? 30 : 12);
+      break;
+    }
+    case 'sand': {
+      if (tileAt(x, y + 1) === 'water') variant(29, 8, 8);
+      else if (patchNoise(x, y * 2, 5, 38) > 0.68) variant(29, 8);
+      else variant(14);
+      break;
+    }
+    case 'path': {
+      // Let the surface run right up to a doorstep or bridge, even on a one-cell lane.
+      const k = blobKey((tx, ty) => {
+        const n = tileAt(tx, ty);
+        return n === null || n === 'door' || n === 'bridge' || PATH_TILES.has(n);
+      }, x, y);
+      const pos = blobTile(atlas.blobs.farm_grass, k);
+      if (k !== '11111111' || !pos) {
+        if (world.name === 'farm' && tile.startsWith('farm_')) variant(13);
+        else if (sandMap) variant(14);
+        else variant(28, 4, 9);
+      }
+      if (pos) {
+        const block = Math.floor(cellHash(x, y, 42) * 8);
+        out.push({ sheet: 'routes', tile: [pos[0] + block * 8, pos[1] + pathSurface(world.name, tile) * 6] });
       }
       break;
     }
     case 'dirt':
-      out.push({ sheet: 'farmtiles', name: cellHash(x, y, 3) < 0.15 ? 'dirt-var1' : 'dirt' });
-      break;
-    case 'sand': {
-      const r = cellHash(x, y, 5);
-      out.push({ sheet: 'world', name: r < 0.06 ? 'sand-shell' : r < 0.16 ? 'sand-pebble' : 'sand' });
-      break;
-    }
-    case 'path':
-      blob('world', 'path_grass', is('path'));
-      break;
-    case 'water':
-      if (sandMap) {
-        out.push({ sheet: 'world', name: 'sand' });
-        blob('world', 'sea_sand', is('water'));
+    case 'water': {
+      const k = blobKey(is(g), x, y);
+      // The breaking wave is part of the sand tile on a straight south-facing beach.
+      if (g === 'water' && sandMap && k === '00111110' && groundAt(x, y - 1) === 'sand') {
+        variant(15);
+      } else if (k === '11111111') {
+        if (g === 'water') variant(15);
+        else variant(patchNoise(x, y, 4, 39) > 0.64 ? 33 : 13);
       } else {
-        blob('farmtiles', 'farm_water', is('water'));
+        const pos = blobTile(atlas.blobs.farm_grass, k);
+        if (g === 'water') variant(sandMap ? 14 : 12);
+        if (pos) {
+          // Top pair of blocks: field margins and sea foam. Bottom pair: inland banks.
+          const inland = g === 'water' && !sandMap;
+          const col = g === 'water' && (sandMap || cellHash(x, y, 43) >= 0.5) ? 8 : 0;
+          const row = inland ? 6 : 0;
+          out.push({ sheet: 'valley', tile: [col + pos[0], row + pos[1]] });
+        }
       }
       break;
+    }
     case 'cliff': {
-      out.push({ sheet: 'world', name: 'floor' });
-      const l = groundAt(x - 1, y) === 'cliff';
-      const r = groundAt(x + 1, y) === 'cliff';
-      out.push({ sheet: 'world', name: l && r ? 'cliff face' : !l && r ? 'cliff face left' : l && !r ? 'cliff face right' : 'cliff face' });
+      if (groundAt(x, y - 1) === 'cliff') variant(22, 4, 4);
+      else variant(35, 8, 8);
       break;
     }
     case 'floor':
@@ -169,16 +279,25 @@ export function groundLayers(world: PixelWorld, atlas: Pick<AtlasData, 'blobs'>,
       break;
     case 'mwall': {
       out.push({ sheet: 'world', name: 'floor' });
-      blob('world', 'wall_floor', is('mwall', 'void'));
+      const wall = blobTile(atlas.blobs.wall_floor, blobKey(is('mwall', 'void'), x, y));
+      if (wall) out.push({ sheet: 'world', tile: wall });
       if (groundAt(x, y + 1) === 'floor') out.push({ sheet: 'world', name: 'mine wall face' });
       break;
     }
-    case 'ifloor':
-      out.push({ sheet: 'interiors', name: interiorFloor(world.name) });
+    case 'ifloor': {
+      const floor = INTERIOR_FLOORS[world.name.replace(/^in_/, '')];
+      if (floor === undefined) variant(22, 4, 8); // golden planks
+      else variant(21, 2, floor);
       break;
+    }
     case 'iwall': {
-      const below = groundAt(x, y + 1);
-      out.push({ sheet: 'interiors', name: interiorWall(world.name), half: below === 'iwall' ? 'top' : 'bottom' });
+      const wall = INTERIOR_WALLS[world.name.replace(/^in_/, '')];
+      const side = x === 0 || x === world.w - 1 || (y > 0 && groundAt(x, y + 1) === 'iwall');
+      const panel = side ? 0 : y === 0 ? 1 : 2;
+      const window = !side && y === 0 && x % 6 === 4;
+      if (window) out.push({ sheet: 'valley', tile: [9, 23] });
+      else if (wall === undefined) out.push({ sheet: 'valley', tile: [12 + panel, 22] });
+      else out.push({ sheet: 'valley', tile: [3 + panel, wall] });
       break;
     }
     default:
@@ -187,20 +306,19 @@ export function groundLayers(world: PixelWorld, atlas: Pick<AtlasData, 'blobs'>,
   return out;
 }
 
-function interiorFloor(map: string): string {
-  if (['supermarket', 'clinic', 'library', 'museum'].includes(map)) return 'floor tile';
-  if (['church', 'blacksmith', 'carpenter'].includes(map)) return 'floor stone';
-  if (['inn', 'mayor'].includes(map)) return 'floor carpet';
-  if (['barn', 'coop', 'poultry', 'yodel', 'winery'].includes(map)) return 'floor wood dark';
-  return 'floor wood';
-}
-
-function interiorWall(map: string): string {
-  if (['church', 'blacksmith', 'museum'].includes(map)) return 'wall stone';
-  if (['supermarket', 'clinic', 'library'].includes(map)) return 'wall plaster';
-  if (['inn', 'mayor'].includes(map)) return 'wall paper';
-  return 'wall wood';
-}
+// The first column of each pair of floors in row 21, and rows of matching wall panels.
+// Other rooms use the timber in row 22.
+const INTERIOR_FLOORS: Record<string, number> = {
+  supermarket: 6, clinic: 6, library: 6, museum: 6, // pale tile
+  church: 8, blacksmith: 8, carpenter: 8, // slate
+  inn: 10, mayor: 10, // carpet
+  barn: 12, coop: 12, poultry: 12, yodel: 12, winery: 12, // dark timber
+};
+const INTERIOR_WALLS: Record<string, number> = {
+  supermarket: 24, clinic: 24, library: 24, // plaster
+  inn: 25, mayor: 25, // wallpaper
+  church: 26, blacksmith: 26, museum: 26, // stone
+};
 
 // ------------------------------------------------------------------------- buildings
 
@@ -228,6 +346,9 @@ export const DOOR_BUILDING: Record<string, string> = {
 
 const BUILDING_TILES = new Set(['roof', 'wall', 'door']);
 const buildingCache = new WeakMap<object, Map<string, string>>();
+
+/** The closed tower at Lighthouse Point has no door id. Its footprint matches build_point(). */
+export const LIGHTHOUSE = { x: 46, y: 3, column: 24, width: 4, height: 8 };
 
 /** Which building front each roof/wall/door cell of a map belongs to (flood fill from its door). */
 export function buildingOf(world: PixelWorld, x: number, y: number, cacheKey: object = world.cacheKey ?? world): string {
@@ -257,7 +378,8 @@ export function buildingOf(world: PixelWorld, x: number, y: number, cacheKey: ob
             stack.push([nx, ny]);
           }
         }
-        const name = (door && DOOR_BUILDING[door]) || 'Tool shed';
+        const tower = world.name === 'point' && sx === LIGHTHOUSE.x && sy === LIGHTHOUSE.y;
+        const name = tower ? 'Lighthouse' : (door && DOOR_BUILDING[door]) || 'Tool shed';
         for (const c of cells) map.set(c, name);
       }
     }
@@ -266,8 +388,10 @@ export function buildingOf(world: PixelWorld, x: number, y: number, cacheKey: ob
   return map.get(key(x, y)) ?? 'Tool shed';
 }
 
+type BuildingPart = { building: string; piece: BuildingPiece };
+
 /** The building piece for a roof, wall or door cell. */
-export function buildingPiece(world: PixelWorld, x: number, y: number, night = false): { building: string; piece: BuildingPiece } | null {
+export function buildingPiece(world: PixelWorld, x: number, y: number, night = false): BuildingPart | null {
   const t = world.tile(x, y);
   if (!BUILDING_TILES.has(t)) return null;
   let building = buildingOf(world, x, y);
@@ -284,74 +408,133 @@ export function buildingPiece(world: PixelWorld, x: number, y: number, night = f
   return { building, piece: 'roof' };
 }
 
+/** Additional columns of tiles/fronts.png, in the building order of the original atlas. */
+const FRONT = {
+  ridge: 0, shingles: 1, eaveLeft: 2, eaveRight: 3, siding: 4, window: 5, door: 6,
+  rakeLeft: 7, rakeRight: 8, sign: 9, railLeft: 10, railRight: 11, braceLeft: 12,
+  braceRight: 13, foundation: 14, postLeft: 15, postRight: 16, transom: 17, lintel: 18,
+  dormerPeak: 19, dormer: 20, panel: 21, plinth: 22, straightEave: 23,
+};
+
+/** Fit the artwork to the actual walls, keeping the engine's doors, signs and lit windows aligned. */
+export function facadeRect(
+  world: PixelWorld, atlas: AtlasData, x: number, y: number, { building, piece }: BuildingPart,
+): [number, number, number, number] {
+  if (building === 'Lighthouse') {
+    const { cell } = atlas;
+    return [(LIGHTHOUSE.column + x - LIGHTHOUSE.x) * cell, (y - LIGHTHOUSE.y) * cell, cell, cell];
+  }
+  const row = atlas.buildings[building]?.wall?.[1] ?? 0;
+  const left = world.tile(x - 1, y);
+  const right = world.tile(x + 1, y);
+  const above = world.tile(x, y - 1);
+  const below = world.tile(x, y + 1);
+  const letter = (wx: number) => /[A-Z]/.test(world.deco[key(wx, y)]?.[0] ?? '');
+  let col: number;
+  if (piece.startsWith('roof')) {
+    const ridge = piece === 'roofTop';
+    const lowerRoof = ridge ? y + 1 : y;
+    const overDoor = world.tile(x, lowerRoof + 2) === 'door' || world.tile(x, lowerRoof + 3) === 'door';
+    if (ridge && left !== 'roof') col = FRONT.rakeLeft;
+    else if (ridge && right !== 'roof') col = FRONT.rakeRight;
+    else if (piece === 'roofLeft') col = above === 'roof' ? FRONT.straightEave : FRONT.eaveLeft;
+    else if (piece === 'roofRight') col = above === 'roof' ? FRONT.straightEave : FRONT.eaveRight;
+    else if (overDoor) col = ridge ? FRONT.dormerPeak : FRONT.dormer;
+    else col = ridge ? FRONT.ridge : FRONT.shingles;
+  } else if (piece === 'door') col = FRONT.door;
+  else if (piece === 'window') col = FRONT.window;
+  else if (letter(x) || (letter(x - 1) && letter(x + 1))) col = FRONT.sign;
+  else if (above === 'roof') {
+    if (letter(x + 1)) col = FRONT.railLeft;
+    else if (letter(x - 1)) col = FRONT.railRight;
+    else col = FRONT.panel;
+  } else if (below === 'door') col = FRONT.transom;
+  else if (world.deco[key(x, y + 1)]?.[0] === '=') col = FRONT.lintel;
+  else if (!BUILDING_TILES.has(below)) {
+    if (!BUILDING_TILES.has(left)) col = FRONT.postLeft;
+    else if (!BUILDING_TILES.has(right)) col = FRONT.postRight;
+    else col = (x + y) % 3 === 0 ? FRONT.plinth : FRONT.foundation;
+  } else if (!BUILDING_TILES.has(left)) col = FRONT.braceLeft;
+  else if (!BUILDING_TILES.has(right)) col = FRONT.braceRight;
+  else col = FRONT.siding;
+  return [col * atlas.cell, row, atlas.cell, atlas.cell];
+}
+
 // ------------------------------------------------------------------------- objects
 
 const FLOWERS = ['daisies', 'buttercups', 'poppies', 'violets'];
 
-const OBJ_SPRITES: Record<string, string> = {
-  weed: 'weed',
-  stone: 'small stone',
-  rock: 'small stone',
-  fossil: 'small stone',
-  branch: 'branch',
-  stump: 'stump small',
-  boulder: 'boulder',
-  starrock: 'star rock',
-  dig: 'soil dig spot wriggle',
+const CLUTTER = new Set(['stump', 'boulder', 'fossil', 'dig']);
+const FIELD_VARIANTS: Record<string, string[]> = {
+  weed: ['weed', 'weed tall', 'weed broad', 'weed bent'],
+  stone: ['stone', 'stone flat', 'stone round', 'stone pair'],
+  branch: ['branch', 'branch fork', 'branch split', 'branch low'],
 };
 
 const PROP_TILES: Record<string, SpriteRef> = {
-  bin: { sheet: 'farm', name: 'shipping bin' },
-  bench: { sheet: 'world_props', name: 'bench' },
-  farm_bench: { sheet: 'world_props', name: 'bench' },
-  farm_drift_bench: { sheet: 'world_props', name: 'bench' },
-  stall: { sheet: 'world_props', name: 'market stall' },
+  bin: { sheet: 'valley', name: 'shipping bin' },
+  bench: { sheet: 'valley', name: 'bench' },
+  farm_bench: { sheet: 'valley', name: 'bench' },
+  farm_drift_bench: { sheet: 'valley', name: 'bench' },
+  stall: { sheet: 'valley', name: 'market stall' },
   trash: { sheet: 'world_props', name: 'barrel' },
   pantry: { sheet: 'world_props', name: 'crate' },
-  mill: { sheet: 'world_props', name: 'haystack' },
-  stable: { sheet: 'world_props', name: 'haystack' },
-  doghouse: { sheet: 'world_props', name: 'crate' },
-  cave: { sheet: 'world_props', name: 'mine entrance' },
+  mill: { sheet: 'valley', name: 'mill' },
+  stable: { sheet: 'valley', name: 'hay' },
+  doghouse: { sheet: 'valley', name: 'doghouse' },
+  cave: { sheet: 'valley', name: 'mine entrance' },
   up: { sheet: 'world_props', name: 'ladder up' },
   down: { sheet: 'world_props', name: 'ladder down' },
   farm_scarecrow: { sheet: 'farm', name: 'scarecrow' },
   plotsign: { sheet: 'farm', name: 'plot sign' },
-  farm_harbor_post: { sheet: 'world_props', name: 'sign post' },
-  farm_cask: { sheet: 'interiors', name: 'cask rack' },
-  farm_cask_work: { sheet: 'interiors', name: 'cask rack' },
-  farm_cask_ready: { sheet: 'interiors', name: 'cask rack' },
-  rain_barrel: { sheet: 'world_props', name: 'barrel' },
+  farm_harbor_post: { sheet: 'valley', name: 'sign post' },
+  farm_cask: { sheet: 'valley', name: 'cask rack' },
+  farm_cask_work: { sheet: 'valley', name: 'cask rack' },
+  farm_cask_ready: { sheet: 'valley', name: 'cask rack' },
+  rain_barrel: { sheet: 'valley', name: 'barrel' },
+  greenhouse_frame: { sheet: 'valley', name: 'greenhouse' },
+  farm_sprinkler: { sheet: 'valley', name: 'sprinkler' },
+  farm_qsprinkler: { sheet: 'valley', name: 'quality sprinkler' },
+  farm_msprinkler: { sheet: 'valley', name: 'starsteel sprinkler' },
+  farm_bee: { sheet: 'valley', name: 'hive' },
+  farm_bee_ready: { sheet: 'valley', name: 'honey' },
+  farm_mlog: { sheet: 'valley', name: 'log' },
+  farm_mlog_ready: { sheet: 'valley', name: 'mushrooms' },
+  farm_feeder: { sheet: 'valley', name: 'feeder' },
   // indoors
-  bed: { sheet: 'interiors', name: 'bed' },
-  table: { sheet: 'interiors', name: 'table' },
-  tv: { sheet: 'interiors', name: 'tv' },
-  cal: { sheet: 'interiors', name: 'calendar' },
-  counter: { sheet: 'interiors', name: 'counter' },
-  bookcase: { sheet: 'interiors', name: 'bookcase' },
-  kitchen: { sheet: 'interiors', name: 'stove' },
-  shelf: { sheet: 'interiors', name: 'shop shelf' },
-  mantel: { sheet: 'interiors', name: 'wall shelf' },
-  bath: { sheet: 'interiors', name: 'bath' },
-  clock: { sheet: 'interiors', name: 'grandfather clock' },
-  mirror: { sheet: 'interiors', name: 'mirror' },
-  fridge: { sheet: 'interiors', name: 'fridge' },
-  cabinet: { sheet: 'interiors', name: 'cabinet' },
-  rug: { sheet: 'interiors', name: 'rug' },
+  bed: { sheet: 'valley', name: 'bed' },
+  table: { sheet: 'valley', name: 'table' },
+  tv: { sheet: 'valley', name: 'tv' },
+  cal: { sheet: 'valley', name: 'calendar' },
+  stamp_bench: { sheet: 'valley', name: 'stamp bench' },
+  counter: { sheet: 'valley', name: 'counter' },
+  bookcase: { sheet: 'valley', name: 'bookcase' },
+  kitchen: { sheet: 'valley', name: 'stove' },
+  shelf: { sheet: 'valley', name: 'shop shelf' },
+  mantel: { sheet: 'valley', name: 'wall shelf' },
+  bath: { sheet: 'valley', name: 'bath' },
+  clock: { sheet: 'valley', name: 'grandfather clock' },
+  mirror: { sheet: 'valley', name: 'mirror' },
+  fridge: { sheet: 'valley', name: 'fridge' },
+  cabinet: { sheet: 'valley', name: 'cabinet' },
+  rug: { sheet: 'valley', name: 'rug' },
   record_player: { sheet: 'interiors', name: 'record player' },
-  vase: { sheet: 'interiors', name: 'plant pot' },
-  exit: { sheet: 'interiors', name: 'door mat' },
+  vase: { sheet: 'valley', name: 'vase' },
+  exit: { sheet: 'valley', name: 'door mat' },
 };
+
+const TABLE_TOPS = new Set(['table', 'vase', 'record_player']);
 
 /** Furniture letters from interior layouts ('furn' tiles) by their glyph. */
 const FURN_GLYPH: Record<string, SpriteRef> = {
-  H: { sheet: 'interiors', name: 'shop shelf' },
-  '=': { sheet: 'interiors', name: 'counter' },
-  '&': { sheet: 'interiors', name: 'stove' },
+  H: { sheet: 'valley', name: 'shop shelf' },
+  '=': { sheet: 'valley', name: 'counter' },
+  '&': { sheet: 'valley', name: 'stove' },
   h: { sheet: 'interiors', name: 'chair' },
   o: { sheet: 'interiors', name: 'stool' },
-  '*': { sheet: 'interiors', name: 'plant pot' },
-  n: { sheet: 'interiors', name: 'table' },
-  '|': { sheet: 'interiors', name: 'bookcase' },
+  '*': { sheet: 'valley', name: 'plant pot' },
+  n: { sheet: 'valley', name: 'table' },
+  '|': { sheet: 'valley', name: 'bookcase' },
 };
 
 /**
@@ -370,17 +553,20 @@ export function objectSprite(
   const k = tag.k ?? '';
   if (k.startsWith('obj:')) {
     const obj = k.slice(4);
-    if (obj === 'weed') return [{ sheet: 'farm', name: cellHash(x, y, 9) < 0.4 ? 'weed tall' : 'weed' }];
-    const name = OBJ_SPRITES[obj];
-    return name ? [{ sheet: 'farm', name }] : null;
+    if (obj === 'starrock') return [{ sheet: 'valley', name: 'star rock' }];
+    if (obj === 'rock') return [{ sheet: 'world_props', name: 'ore rock plain' }];
+    const variants = FIELD_VARIANTS[obj];
+    if (variants) return [{ sheet: 'valley', name: variants[Math.floor(cellHash(x, y, 9) * variants.length)] }];
+    return CLUTTER.has(obj) ? [{ sheet: 'valley', name: obj }] : null;
   }
   if (k === 'forage') {
     const item = world.forageAt(x, y);
     return item ? [{ sheet: 'items', name: item }] : null;
   }
   if (k === 'soil' || k === 'soil:wet' || k.startsWith('crop:')) {
-    const wet = k.endsWith(':wet') || k === 'soil:wet';
-    const soil: SpriteRef = { sheet: 'farm', name: tag.compost ? 'soil fertilised' : wet ? 'soil watered' : 'soil dry' };
+    const wet = k.endsWith(':wet');
+    const soilName = tag.compost ? (wet ? 'soil fertilised wet' : 'soil fertilised') : (wet ? 'soil watered' : 'soil dry');
+    const soil: SpriteRef = { sheet: 'valley', name: soilName };
     if (!k.startsWith('crop:')) return [soil];
     const stage = k.split(':')[1];
     const crop =
@@ -388,34 +574,91 @@ export function objectSprite(
         : stage === 'sprout' ? 'crop sprout'
           : stage === 'young' ? 'crop young'
             : `${tag.cropName} mature`;
-    return [soil, { sheet: 'farm', name: crop }];
+    return [soil, { sheet: VALLEY_SPRITES[crop] ? 'valley' : 'farm', name: crop }];
+  }
+  if (t === 'bed' && (world.name === 'house' || world.name === 'in_cottage')) {
+    const side = world.tile(x - 1, y) !== 'bed' ? 'left' : world.tile(x + 1, y) === 'bed' ? 'centre' : 'right';
+    return [{ sheet: 'valley', name: 'bed ' + side }];
+  }
+  if (world.name === 'house') {
+    if (t === 'bin') return [{ sheet: 'valley', name: 'small crate' }];
+    if (TABLE_TOPS.has(t)) {
+      const left = TABLE_TOPS.has(world.tile(x - 1, y));
+      const right = TABLE_TOPS.has(world.tile(x + 1, y));
+      const side = !left ? 'left' : !right ? 'right' : 'centre';
+      const bottom = TABLE_TOPS.has(world.tile(x, y - 1));
+      const table: SpriteRef = { sheet: 'valley', name: (bottom ? 'table foot ' : 'table ') + side };
+      return t === 'table' ? [table] : [table, PROP_TILES[t]];
+    }
   }
   switch (t) {
     case 'tree':
     case 'orchard_tree':
-    case 'shade_tree':
-      return [{ sheet: 'farmtiles', name: t === 'orchard_tree' ? 'berry bush' : cellHash(x, y, 11) < 0.7 ? 'tree' : 'small tree' }];
+    case 'shade_tree': {
+      if (t === 'orchard_tree') {
+        const ripe = tag.fixture?.fg === '09';
+        return [{ sheet: 'valley', name: glyph === '!' ? 'sapling' : ripe ? 'orchard' : 'oak' }];
+      }
+      if (BUILDING_TILES.has(world.tile(x, y - 1))) return [{ sheet: 'valley', name: 'hedge' }];
+      // A continuous crown on a row of trees. Every sprite stays inside its own collision cell.
+      const west = world.tile(x - 1, y) === 'tree';
+      const east = world.tile(x + 1, y) === 'tree';
+      const north = world.tile(x, y - 1) === 'tree';
+      const south = world.tile(x, y + 1) === 'tree';
+      if (west && east) {
+        const crown = south ? 'crown' : 'treeline';
+        return [{ sheet: 'valley', name: `${crown} ${Math.floor(cellHash(x, y, 11) * 8)}` }];
+      }
+      if (west || east) return [{ sheet: 'valley', name: west ? 'canopy right' : 'canopy left' }];
+      if (north && south) return [{ sheet: 'valley', name: x < world.w / 2 ? 'canopy west' : 'canopy east' }];
+      const conifer = cellHash(x, y, 11) < (world.name === 'ridge' ? 0.8 : 0.3);
+      const small = cellHash(x, y, 12) < 0.24;
+      if (conifer) return [{ sheet: 'valley', name: small ? 'pine' : cellHash(x, y, 13) < 0.5 ? 'cedar' : 'fir' }];
+      if (small) return [{ sheet: 'valley', name: 'sapling' }];
+      const leaf = cellHash(x, y, 13);
+      return [{ sheet: 'valley', name: leaf < 0.18 ? 'blossom' : leaf < 0.5 ? 'birch' : 'oak' }];
+    }
     case 'flower':
-      return [{ sheet: 'farmtiles', name: FLOWERS[Math.floor(cellHash(x, y, 13) * FLOWERS.length)] }];
+      return [{ sheet: 'valley', name: FLOWERS[Math.floor(cellHash(x, y, 13) * FLOWERS.length)] }];
+    case 'ice':
+      return [{ sheet: 'valley', name: 'ice' }];
+    case 'water':
+    case 'pond': {
+      if (tag.fishPocket) return [{ sheet: 'foreground', name: tag.fishPocket === '◎' ? 'eddy' : 'surf' }];
+      if (tag.trap) return [{ sheet: 'foreground', name: 'trap ' + tag.trap }];
+      if (tag.k === 'deco' || SAND_MAPS.has(world.name)) return null;
+      const chance = cellHash(x, y, 35);
+      if (chance < 0.18 && world.tile(x, y - 1) === 'grass') return [{ sheet: 'valley', name: 'reeds' }];
+      if (chance < 0.035 && world.tile(x, y + 1) === 'grass') {
+        return [{ sheet: 'valley', name: chance < 0.01 ? 'lotus' : 'lilies' }];
+      }
+      return null;
+    }
     case 'sign': {
       const sign = world.signs[key(x, y)];
-      if (sign === 'request_board') return [{ sheet: 'world_props', name: 'request board' }];
-      if (sign && sign.startsWith('Fingerpost')) return [{ sheet: 'world_props', name: 'fingerpost' }];
-      return [{ sheet: 'world_props', name: 'sign post' }];
+      if (sign === 'request_board') return [{ sheet: 'valley', name: 'request board' }];
+      if (sign && sign.startsWith('Fingerpost')) return [{ sheet: 'valley', name: 'fingerpost' }];
+      return [{ sheet: 'valley', name: 'sign post' }];
     }
     case 'lamp':
     case 'farm_lamp':
     case 'farm_shell_lamp':
     case 'town_lantern': {
-      if (world.indoor) return [{ sheet: 'interiors', name: 'lamp' }];
+      if (world.indoor) return [{ sheet: 'valley', name: 'lamp' }];
       const lit = minutes >= 17 * 60 || minutes < 6 * 60;
-      return [{ sheet: 'world_props', name: lit ? 'lamp post' : 'lamp post unlit' }];
+      return [{ sheet: 'valley', name: lit ? 'lamp post' : 'lamp post unlit' }];
     }
     case 'fireplace':
-      return [{ sheet: 'interiors', name: Math.floor(minutes) % 2 ? 'fireplace B' : 'fireplace A' }];
+      return [{ sheet: 'valley', name: Math.floor(minutes) % 2 ? 'fireplace B' : 'fireplace A' }];
     case 'bridge': {
-      const v = ['bridge', 'path'].includes(world.tile(x, y - 1)) || ['bridge', 'path'].includes(world.tile(x, y + 1));
-      return [{ sheet: 'world_props', name: v ? 'bridge vertical' : 'bridge middle' }];
+      // Both Willow Bend spans run east–west. The pier and the two southern crossings run north–south.
+      const horizontal = world.name === 'river';
+      const before = horizontal ? world.tile(x, y - 1) : world.tile(x - 1, y);
+      const after = horizontal ? world.tile(x, y + 1) : world.tile(x + 1, y);
+      let name = horizontal ? 'bridge middle' : 'bridge vertical';
+      if (before !== 'bridge' && before !== 'path' && after === 'bridge') name = horizontal ? 'bridge north' : 'bridge west';
+      if (after !== 'bridge' && after !== 'path' && before === 'bridge') name = horizontal ? 'bridge south' : 'bridge east';
+      return [{ sheet: 'valley', name }];
     }
     case 'farm_fence':
       return [{ sheet: 'world', name: fenceName(world, x, y) }];
@@ -457,7 +700,7 @@ export function facingOf(face?: [number, number]): Facing {
 
 /**
  * The sprite for whoever stands on a cell. `walking` picks a walk frame; `t` animates idles.
- * Returns null for creatures the pack has no sprite for (insects, festival guests, etc.).
+ * Returns null for creatures the pack has no sprite for, such as festival guests.
  */
 export function entitySprite(
   tag: CellTag,
@@ -472,27 +715,30 @@ export function entitySprite(
   switch (tag.ent) {
     case 'player': {
       const dir = facingOf(tag.face);
+      if (tag.riding) return { sheet: 'foreground', name: dir === 'left' ? 'rider left' : 'rider right' };
       const frame = opts.walking ? (beat ? 'walkA' : 'walkB') : 'idle';
-      return { sheet: 'characters', name: `Player ${dir} ${frame}` };
+      return { sheet: 'foreground', name: `Player ${dir} ${frame}` };
     }
     case 'npc': {
       const n = npcName(glyph);
       if (!n) return null;
+      if (FOREGROUND_SPRITES[n]) return { sheet: 'foreground', name: n };
       const name = `${n} down idle`;
       return has('characters', name) ? { sheet: 'characters', name } : null;
     }
     case 'animal': {
+      if (tag.t !== 'iwall' && FOREGROUND_SPRITES[glyph]) return { sheet: 'foreground', name: glyph };
       const side = cellHash(x, y, Math.floor(t / 3)) < 0.5 ? 'right' : 'left';
-      if (glyph === 'c') return { sheet: 'creatures', name: `chicken ${side} ${beat ? 'idle' : 'peck'}` };
-      if (glyph === 'C') return { sheet: 'creatures', name: `cow ${side} ${beat ? 'idle' : 'eat'}` };
-      if (glyph === 'S') return { sheet: 'creatures', name: `sheep ${side} idle` };
-      if (glyph === 's') return { sheet: 'creatures', name: `sheep ${side} sheared` };
+      if (glyph === 'c') return { sheet: 'foreground', name: `chicken ${side} ${beat ? 'idle' : 'peck'}` };
+      if (glyph === 'C') return { sheet: 'foreground', name: `cow ${side} ${beat ? 'idle' : 'eat'}` };
+      if (glyph === 'S') return { sheet: 'foreground', name: `sheep ${side} idle` };
+      if (glyph === 's') return { sheet: 'foreground', name: `sheep ${side} sheared` };
       return null;
     }
     case 'pet': {
-      if (glyph === 'd') return { sheet: 'creatures', name: beat ? 'dog sit' : 'dog right idle' };
-      if (glyph === 'f') return { sheet: 'creatures', name: 'cat left idle' };
-      if (glyph === 'H') return { sheet: 'creatures', name: 'horse left idle' };
+      if (glyph === 'd') return { sheet: 'foreground', name: beat ? 'dog sit' : 'dog right idle' };
+      if (glyph === 'f') return { sheet: 'foreground', name: 'cat left idle' };
+      if (glyph === 'H') return { sheet: 'foreground', name: 'horse left idle' };
       return null;
     }
     case 'wisp':
