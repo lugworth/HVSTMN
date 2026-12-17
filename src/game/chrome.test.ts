@@ -7,6 +7,7 @@ import { Screen, VisualStyle } from './screen';
 import { Game } from './engine';
 import { computeFrame, drawFrame, STRICT_ISOTOPE_HEXES, FARM_CHROME, type OutCell } from './enhanced';
 import { FENCE_PITCH, SEASON_GLYPHS, fencePost } from './chrome';
+import { zxHex } from './zx';
 
 const store: Record<string, string> = {};
 before(() => {
@@ -366,9 +367,10 @@ describe('chrome colours', () => {
   test('the toolbar CSS variables mirror the colours the canvas draws', () => {
     const css = readFileSync(new URL('../../app/globals.css', import.meta.url), 'utf8');
     const v = (name: string) => new RegExp(`--${name}:\\s*(#[0-9a-f]{6})`).exec(css)?.[1];
-    assert.equal(v('fence-rail'), FARM_CHROME.rail);
-    assert.equal(v('fence-post'), FARM_CHROME.post);
-    assert.equal(v('sign-board'), FARM_CHROME.board);
+    // the canvas paints in Spectrum colours (zx-canvas.ts), so the CSS holds the same Spectrum colours
+    assert.equal(v('fence-rail'), zxHex(FARM_CHROME.rail));
+    assert.equal(v('fence-post'), zxHex(FARM_CHROME.post));
+    assert.equal(v('sign-board'), zxHex(FARM_CHROME.board));
     assert.match(css, /\.game-toolbar \{[^}]*border-top: 1px solid var\(--fence-rail\)/);
     assert.match(css, /\.game-sep::before \{ content: "╪"/);
   });
@@ -376,7 +378,8 @@ describe('chrome colours', () => {
   test('hovers and title bands use the sign-board wash; only primary and selected states are solid', () => {
     const css = readFileSync(new URL('../../app/globals.css', import.meta.url), 'utf8');
     const rule = (sel: string) => new RegExp(`${sel} \\{([^}]*)\\}`).exec(css)?.[1] ?? '';
-    assert.match(css, /--sign-wash: color-mix\(in srgb, var\(--sign-board\) \d+%, var\(--base00\)\)/);
+    // the wash is the sign board's blue without BRIGHT: no blends on a Spectrum
+    assert.match(css, /--sign-wash: #0000d8;/);
     for (const sel of ['\\.game-control:hover', '\\.menu-header', '\\.cloud-header']) {
       assert.match(rule(sel), /background: var\(--sign-wash\)/, sel);
     }

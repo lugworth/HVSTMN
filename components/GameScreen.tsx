@@ -1,12 +1,14 @@
 'use client';
 
 import React, { useEffect, useRef, useState, useCallback } from 'react';
-import { Screen, Cell, type PaletteMode } from '@/src/game/screen';
+import { Screen, Cell } from '@/src/game/screen';
 import { Game } from '@/src/game/engine';
 import { PALETTE, TOOLS, DAY_PACES, type DayPace } from '@/src/game/constants';
 import { computeFrame, drawFrame, shakeOffset, frameDirtyRect, stepOffset, WipeClock, type OutCell } from '@/src/game/enhanced';
-import * as classicRender from '@/src/game/classic/render';
-import { usesClassicWorld, classicMask, unionRect, blitClassic } from '@/src/game/classic/composite';
+import { blitLayer } from '@/src/game/pixel/composite';
+import { spectrumContext } from '@/src/game/zx-canvas';
+import { drawPixelWorld, loadPixelAtlas, pixelMask, pixelPick, pixelView, type PixelAtlas, type PixelView } from '@/src/game/pixel/render';
+import type { PixelWorld } from '@/src/game/pixel/sprites';
 import { HeldDirections, type HeldContext } from '@/src/game/held';
 import { FARM_SYMBOLS } from '@/src/game/farm-symbols';
 import { isCompact } from '@/src/game/compact';
@@ -165,13 +167,13 @@ type PadKey = { key: string; label: string; color: string; title: string; icon: 
 
 // Touch utility buttons (colours from base16 Isotope Dark).
 const UTIL_A: PadKey[] = [
-  { key: 'i', label: 'BAG', color: '#ff9900', title: 'Rucksack (I)', icon: 'bag' },
-  { key: 'y', label: 'TODAY', color: '#ff9900', title: "Today's plan (Y)", icon: 'today' },
+  { key: 'i', label: 'BAG', color: '#ffff00', title: 'Rucksack (I)', icon: 'bag' },
+  { key: 'y', label: 'TODAY', color: '#ffff00', title: "Today's plan (Y)", icon: 'today' },
   { key: 'n', label: 'MAP', color: '#00ffff', title: 'Minimap (N)', icon: 'map' },
-  { key: 'r', label: 'NOTES', color: '#ff0099', title: 'Villager notes (R)', icon: 'notes' },
+  { key: 'r', label: 'NOTES', color: '#ff00ff', title: 'Villager notes (R)', icon: 'notes' },
 ];
-const HORSE: PadKey = { key: 'H', label: 'HORSE', color: '#ff9900', title: 'Whistle for your horse (Shift+H)', icon: 'horse' };
-const INFO: PadKey = { key: 'p', label: 'INFO', color: '#cc00ff', title: 'Show or hide the status panel', icon: 'info' };
+const HORSE: PadKey = { key: 'H', label: 'HORSE', color: '#ffff00', title: 'Whistle for your horse (Shift+H)', icon: 'horse' };
+const INFO: PadKey = { key: 'p', label: 'INFO', color: '#ff00ff', title: 'Show or hide the status panel', icon: 'info' };
 /** Menu entries the touch utility row already has (MAP, HORSE, INFO); the touch menu leaves them out. */
 const ON_PAD = new Set(['map', 'horse', 'panel']);
 
@@ -275,8 +277,10 @@ export default function GameScreen() {
   const reducedMotionRef = useRef(false);
   const [crt, setCrtState] = useState(false);
   const crtRef = useRef(false);
-  const [paletteMode, setPaletteModeState] = useState<PaletteMode>('classic');
-  const paletteModeRef = useRef<PaletteMode>('classic');
+  /** The ZX Spectrum pixel pack, Glade's world art (null while it loads). */
+  const pixelAtlasRef = useRef<PixelAtlas | null>(null);
+  /** Where the pixel world was last drawn, so taps land on the tile under the finger. */
+  const pixelViewRef = useRef<{ view: PixelView; cssW: number; cssH: number } | null>(null);
   const [haptics, setHapticsState] = useState(true);
   const hapticsRef = useRef(true);
   const [canFullscreen, setCanFullscreen] = useState(false);
@@ -507,21 +511,6 @@ export default function GameScreen() {
     screenRef.current?.onRender?.();
   }, []);
 
-  const selectPalette = useCallback((mode: PaletteMode) => {
-    paletteModeRef.current = mode;
-    setPaletteModeState(mode);
-    if (screenRef.current) {
-      screenRef.current.setPaletteMode(mode);
-      gameRef.current?.render();
-      screenRef.current.onRender?.();
-    }
-    try {
-      window.localStorage.setItem('hrvstmn-palette', mode);
-    } catch {
-      // storage unavailable; the choice still applies this session
-    }
-  }, []);
-
   const toggleHaptics = useCallback(() => {
     const next = !hapticsRef.current;
     hapticsRef.current = next;
@@ -721,35 +710,6 @@ export default function GameScreen() {
       {
         title: 'View',
         items: [
-          {
-            id: 'pal-classic',
-            label: 'Palette: Classic',
-            shortcut: 'Shift+V',
-            kind: 'radio',
-            checked: paletteMode === 'classic',
-            run: () => selectPalette('classic'),
-          },
-          {
-            id: 'pal-isotope',
-            label: 'Palette: Seasonal Isotope',
-            kind: 'radio',
-            checked: paletteMode === 'isotope',
-            run: () => selectPalette('isotope'),
-          },
-          {
-            id: 'pal-duotone',
-            label: 'Palette: Seasonal Duotone',
-            kind: 'radio',
-            checked: paletteMode === 'duotone',
-            run: () => selectPalette('duotone'),
-          },
-          {
-            id: 'pal-mono',
-            label: 'Palette: Contour Mono',
-            kind: 'radio',
-            checked: paletteMode === 'mono',
-            run: () => selectPalette('mono'),
-          },
           ...(Object.keys(DAY_PACES) as DayPace[]).map((p) => ({
             id: `pace-${p}`,
             label: `Day pace: ${DAY_PACES[p].label}`,
@@ -812,7 +772,9 @@ export default function GameScreen() {
     const stage = stageRef.current;
     if (!canvas || !stage) return;
 
-    const ctx = canvas.getContext('2d', { alpha: false });
+    // everything on the visible canvas is painted in the 15 ZX Spectrum colours (zx-canvas.ts)
+    const rawCtx = canvas.getContext('2d', { alpha: false });
+    const ctx = rawCtx ? spectrumContext(rawCtx) : null;
     if (!ctx) return;
     let isMounted = true;
     let farmSymbolsReady = false;
@@ -850,29 +812,16 @@ export default function GameScreen() {
         // storage unavailable; the choice still applies this session
       }
     };
-    // v3: the Classic look became the default, so earlier saved choices start over on it
-    let savedPalette: PaletteMode = 'classic';
-    try {
-      const rawPalette = window.localStorage.getItem('hrvstmn-palette-v3');
-      if (rawPalette === 'classic' || rawPalette === 'mono' || rawPalette === 'duotone' || rawPalette === 'isotope') {
-        savedPalette = rawPalette;
-      }
-    } catch {
-      savedPalette = 'classic';
-    }
-    screen.paletteMode = savedPalette;
-    paletteModeRef.current = savedPalette;
-    setPaletteModeState(savedPalette);
-    screen.onPaletteChange = (next) => {
-      paletteModeRef.current = next;
-      setPaletteModeState(next);
-      try {
-        window.localStorage.setItem('hrvstmn-palette-v3', next);
-      } catch {
-        // storage unavailable; the choice still applies this session
-      }
-      screen.onRender?.();
-    };
+    // the world is drawn from the ZX Spectrum 8x8 pack (the text world shows while it loads)
+    loadPixelAtlas()
+      .then((atlas) => {
+        pixelAtlasRef.current = atlas;
+        screen.onRender?.();
+      })
+      .catch(() => {
+        // the pack didn't load: the text world stays as a fallback
+        pixelAtlasRef.current = null;
+      });
     const savedScale = readTextScale(window.localStorage);
     textScaleRef.current = savedScale;
     setTextScaleState(savedScale);
@@ -936,12 +885,11 @@ export default function GameScreen() {
       ctx.textBaseline = 'middle';
       ctx.fillStyle = `#${PALETTE['00']}`;
       ctx.fillRect(0, 0, w * cw, h * ch);
-      // the Classic look paints its map here first, then copies it onto the visible canvas
+      // the pixel world paints the map here first, then is copied onto the visible canvas
       layer.width = canvas.width;
       layer.height = canvas.height;
       layerCtx?.setTransform(dpr, 0, 0, dpr, 0, 0);
       if (layerCtx) layerCtx.textBaseline = 'middle';
-      prevClassic = null;
     }
 
     function drawCell(x: number, y: number, c: string, fg: string, bg: string, bold: boolean) {
@@ -961,12 +909,13 @@ export default function GameScreen() {
 
     let prevBuf: Cell[][] | null = null;
     let prevFrame: OutCell[][] | null = null;
-    // the Classic look's map layer (an offscreen canvas the size of the visible one)
+    // the pixel world's layer (an offscreen canvas the size of the visible one)
     const layer = document.createElement('canvas');
     const layerCtx = layer.getContext('2d', { alpha: false });
-    let prevClassic: classicRender.OutCell[][] | null = null;
-    // the render-mode prefix (palette/crt/contrast) of the last painted frame; '' forces a full repaint
+    // the render-mode prefix (crt/contrast/pixel) of the last painted frame; '' forces a full repaint
     let lastMode = '';
+    // the cells the pixel layer covered last frame
+    let lastMask: Uint8Array | null = null;
 
     let shaking = false;
     let stepFrame = 0;
@@ -1003,32 +952,66 @@ export default function GameScreen() {
           renderEnhanced();
         });
       }
-      // mode changes (palette, CRT, high contrast) force a full repaint
-      const mode = `${screen.paletteMode}:${screen.crt ? 'c' : ''}:${screen.highContrast ? 'hc' : ''}`;
+      // The world is drawn from the ZX Spectrum 8×8 pack on the layer (the text world steps aside)
+      const atlas = pixelAtlasRef.current;
+      const game = gameRef.current;
+      const pixelOn = !!(layerCtx && atlas && game?.started && screen.scene !== 'title' && screen.ctx && !screen.highContrast);
+      const pview = pixelOn ? pixelView(screen, cw, ch, screen.reducedMotion ? null : stepOffset(screen.ctx?.step, now)) : null;
+      pixelViewRef.current = pview ? { view: pview, cssW: screen.w * cw, cssH: screen.h * ch } : null;
+      // mode changes (CRT, high contrast, pixel world on/off) force a full repaint
+      const mode = `${screen.crt ? 'c' : ''}:${screen.highContrast ? 'hc' : ''}:${pview ? 'px' : ''}`;
       const modeChanged = mode !== lastMode;
       const full = { x0: 0, y0: 0, x1: screen.w, y1: screen.h };
-      const fresh = modeChanged || !prevFrame;
+      // a cell the pixel world gave back (a smaller map, a pane that moved) must be repainted as
+      // text, or the last world drawn there would stay on screen
+      const pmask = pview ? pixelMask(screen, frame) : null;
+      const gone = lastMask;
+      const released = !!gone && (!pmask || gone.length !== pmask.length || gone.some((m, i) => m && !pmask[i]));
+      lastMask = pmask;
+      const fresh = modeChanged || !prevFrame || released;
       const dirty = fresh ? full : frameDirtyRect(prevFrame, frame);
-      // Classic look: the map comes from the launch-era renderer, drawn on its own layer
-      const classic = layerCtx && usesClassicWorld(screen) ? classicRender.computeFrame(screen, screen.reducedMotion ? 0 : now) : null;
-      const classicDirty = classic ? (fresh || !prevClassic ? full : classicRender.frameDirtyRect(prevClassic, classic)) : null;
-      if (!dirty && !classicDirty) return;
+      if (!dirty && !pview) return;
       lastMode = mode;
+      if (released && gone && (!pmask || pmask.length === gone.length)) {
+        // the text frame leaves some cells unpainted (a clear background): black them first
+        ctx.save();
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.fillStyle = '#000000';
+        for (let i = 0; i < gone.length; i++) {
+          if (!gone[i] || pmask?.[i]) continue;
+          const x = i % screen.w;
+          const y = (i - x) / screen.w;
+          const x0 = Math.floor(x * cw * dpr);
+          const y0 = Math.floor(y * ch * dpr);
+          ctx.fillRect(x0, y0, Math.ceil((x + 1) * cw * dpr) - x0, Math.ceil((y + 1) * ch * dpr) - y0);
+        }
+        ctx.restore();
+      }
       if (dirty) {
         drawFrame(ctx, frame, {
           cw, ch, fontPx, font: FONT, displayFont: DISPLAY_FONT, dpr,
           crt: screen.crt, farmSymbols: farmSymbolsReady,
         }, dirty);
       }
-      if (classic && layerCtx) {
-        // the classic painter overlaps cell edges, so a change repaints its whole layer (no seams)
-        if (classicDirty) classicRender.drawFrame(layerCtx, classic, { cw, ch, fontPx, font: FONT, dpr, hires: true, crt: screen.crt });
-        // a cell wider: both painters lay backgrounds 1px past their dirty rect
-        const changed = unionRect(dirty, classicDirty);
-        const rect = changed && { x0: changed.x0 - 1, y0: changed.y0 - 1, x1: changed.x1 + 1, y1: changed.y1 + 1 };
-        if (rect) blitClassic(ctx, layer, classicMask(screen, frame), screen.w, rect, cw, ch, dpr);
+      if (pview && layerCtx && atlas && game) {
+        // the pixel world animates on its own (walk cycles, water, weather): repaint it every frame
+        const m = game.map;
+        const forage = game.forage[game.mapname];
+        const world: PixelWorld = {
+          name: game.mapname,
+          w: m.w,
+          h: m.h,
+          indoor: !!m.indoor,
+          tile: (x, y) => m.tile(x, y),
+          doors: m.doors,
+          deco: m.deco,
+          signs: m.signs,
+          forageAt: (x, y) => forage?.[`${x},${y}`],
+          cacheKey: m,
+        };
+        drawPixelWorld(layerCtx, screen, world, atlas, pview, { dpr, t: screen.reducedMotion ? 0 : now, font: FONT });
+        blitLayer(ctx, layer, pmask ?? pixelMask(screen, frame), screen.w, full, cw, ch, dpr);
       }
-      prevClassic = classic;
       prevFrame = frame;
     };
 
@@ -1362,8 +1345,16 @@ export default function GameScreen() {
     const game = gameRef.current;
     if (!canvas || !screen || !game || !game.started) return;
     const r = canvas.getBoundingClientRect();
-    const x = Math.floor(((e.clientX - r.left) / r.width) * screen.w);
-    const y = Math.floor(((e.clientY - r.top) / r.height) * screen.h);
+    let x = Math.floor(((e.clientX - r.left) / r.width) * screen.w);
+    let y = Math.floor(((e.clientY - r.top) / r.height) * screen.h);
+    // the pixel world lays tiles out on its own grid: find the map cell under the finger
+    const pv = pixelViewRef.current;
+    const pane = screen.tags[y]?.[x];
+    if (pv && game.modal_depth === 0 && pane && pane.t !== 'ui') {
+      const at = pixelPick(pv.view, ((e.clientX - r.left) / r.width) * pv.cssW, ((e.clientY - r.top) / r.height) * pv.cssH);
+      if (!at) return;
+      [x, y] = at;
+    }
     const tag = screen.tags[y]?.[x];
     if (game.modal_depth > 0) {
       if (tag?.hit) {
@@ -1379,7 +1370,7 @@ export default function GameScreen() {
     walkTo(tag.wx, tag.wy);
   };
 
-  const rootBase = 'game-root bg-[#000000] text-[#d0d0d0] overflow-hidden select-none';
+  const rootBase = 'game-root bg-[#000000] text-[#d8d8d8] overflow-hidden select-none';
   return (
     <div
       className={isTouch ? `${rootBase} touch-ui` : `${rootBase} flex flex-col`}
@@ -1662,7 +1653,7 @@ export default function GameScreen() {
                   if (e.detail === 0 && game?.started && !game.modal_depth && !game.typing && !menuOpenRef.current) press('c');
                 }}
               >
-                <span className="pad-ico" style={{ color: '#33ff00' }} aria-hidden="true">
+                <span className="pad-ico" style={{ color: '#00ff00' }} aria-hidden="true">
                   <PixelIcon icon="row" className="pad-pixel" />
                 </span>
                 <span className="pad-lbl">ROW</span>
@@ -1747,7 +1738,7 @@ export default function GameScreen() {
               <PadButton
                 label="TOOL"
                 icon="swap"
-                iconColor="#c0c0c0"
+                iconColor="#d8d8d8"
                 title="Next tool (Tab)"
                 className="act-tool"
                 onPress={() => press('tab')}
@@ -1755,7 +1746,7 @@ export default function GameScreen() {
               <PadButton
                 label="USE"
                 icon={hud.tool ? toolIconId(hud.tool) : 'hoe'}
-                iconColor="#ff9900"
+                iconColor="#ffff00"
                 title="Use the equipped tool (Space)"
                 className="act-use"
                 onPress={() => press('space')}
@@ -1763,7 +1754,7 @@ export default function GameScreen() {
               <PadButton
                 label={hud.typing ? 'SKIP' : hud.modal ? 'BACK' : 'DIARY'}
                 icon="diary"
-                iconColor="#e0e0e0"
+                iconColor="#d8d8d8"
                 title={hud.modal ? 'Back / cancel (Esc)' : 'Diary & pause menu (Esc)'}
                 className="act-menu"
                 onPress={() => press('esc')}
@@ -1791,13 +1782,13 @@ export default function GameScreen() {
       {/* Only an engine error ends up here. Nothing was saved by it, so say what is still safe. */}
       {crashed && (
         <div role="alert" className="fixed inset-0 bg-[#000000]/95 flex flex-col items-center justify-center p-6 text-center z-50">
-          <div className="text-[#ff9900] text-xl font-bold mb-4 font-mono">The game hit an error</div>
-          <p className="text-[#c0c0c0] max-w-md mb-6 font-mono text-sm">
+          <div className="text-[#ffff00] text-xl font-bold mb-4 font-mono">The game hit an error</div>
+          <p className="text-[#d8d8d8] max-w-md mb-6 font-mono text-sm">
             Your last save is still in this browser. Reload, then choose Continue to pick up from it.
           </p>
           <button
             onClick={() => window.location.reload()}
-            className="bg-[#404040] hover:bg-[#606060] text-[#d0d0d0] border border-[#606060] px-6 py-2.5 rounded-lg font-mono"
+            className="bg-[#0000d8] hover:bg-[#0000d8] text-[#d8d8d8] border border-[#0000d8] px-6 py-2.5 rounded-lg font-mono"
           >
             Reload
           </button>

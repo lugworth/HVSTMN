@@ -1,6 +1,6 @@
 // GLADE — a farming tale in ASCII: the complete engine
 
-import { Screen, CellTag, FxExtra, FxKind, BoxStyle, EmoteKind, PaletteMode, type RenderCtx } from './screen';
+import { Screen, CellTag, FxExtra, FxKind, BoxStyle, EmoteKind, type RenderCtx } from './screen';
 import { COMPACT_MIN_COLS, MIN_ROWS, isCompact, fitMessages, fitText, reflowPages, wrapLine, wrapLines } from './compact';
 import { fencePost, SEASON_GLYPHS } from './chrome';
 import {
@@ -2330,17 +2330,6 @@ export class Game {
     } else if (k === 'n' || k === 'N') {
       this.show_minimap = !this.show_minimap;
       this.msg(`Minimap ${this.show_minimap ? 'shown' : 'hidden'}.`, '0C');
-    } else if (k === 'V') {
-      const order: PaletteMode[] = ['classic', 'mono', 'duotone', 'isotope'];
-      const labels: Record<PaletteMode, string> = {
-        classic: 'Classic',
-        mono: 'Contour Mono',
-        duotone: 'Seasonal Duotone',
-        isotope: 'Seasonal Isotope',
-      };
-      const next = order[(order.indexOf(this.scr.paletteMode) + 1) % order.length];
-      this.scr.setPaletteMode(next);
-      this.msg(`Palette: ${labels[next]} (Shift+V)`, '0C');
     } else if (k === 'p') {
       // Narrow screens hide the side panel; 'p' (touch INFO) overlays it. Wide screens always show it.
       if (isCompact(this.scr.w)) this.show_panel = !this.show_panel;
@@ -12027,7 +12016,6 @@ export class Game {
       weather: this.map.indoor ? 'Sunny' : this.weather,
       wetness: this.wetness[this.mapname] || 0,
       cues: s.accessibleCues,
-      palette: s.paletteMode,
       mineFloor: this.mapname === 'mine' ? this.mine_floor : undefined,
       mineType: this.mapname === 'mine' ? this.mine_type : undefined,
       townRank: rankGrade,

@@ -1,6 +1,6 @@
 # GLADE
 
-A farming tale set in the valley town of Brackenford, drawn in ASCII, rendered in the base16 Isotope Dark palette and rewritten as a high-performance **Next.js 15+ (App Router)** web application with React 19 and HTML5 Canvas.
+A farming tale set in the valley town of Brackenford, drawn as 8×8 pixel art in the 15 colours of the ZX Spectrum, and rewritten as a high-performance **Next.js 15+ (App Router)** web application with React 19 and HTML5 Canvas.
 
 ## Features
 
@@ -19,7 +19,7 @@ A farming tale set in the valley town of Brackenford, drawn in ASCII, rendered i
   - Seasonal festivals: New Year's Day, Well Dressing Day, Hen Show, Egg Hunt, Fireworks, Harvest Supper, and more.
 - **A wider valley**: nine outdoor areas, with the town kept for services and the crafts and farms out in the countryside. Brackenford has the Supermarket, Inn, Clinic, Mayor, Church, Library and Museum around Market Cross, plus a Town Green with a pond, an orchard and a road east. Around it: Ironwood Grove (old woodland west of the farm, with Hilde's forge, a worked-out quarry and a still pool), Cedar Hollow (woods south of the farm, with a creek, a clearing, fallen branches every morning, and Ranch Lane with the Feathercote, Highmeadow Dairy and Thornvale Vineyard), Skyline Ridge (switchbacks up two cliff bands to a lookout and a tarn, north of the hill), Willow Bend (a river crossing, a fishing dock and the Hearthfolk' hut east of town) and Lighthouse Point (a rocky headland with tide pools and Otto & Ferreira's house, east of the beach). All have forage; the Waystone reaches them, and a fingerpost in Market Cross says what is where.
 - **Enhanced ASCII presentation**: one character per map tile, with textured ground, crafted buildings, shadows under buildings and trees, drifting cloud shadows, seasonal palettes (spring blossom, summer fruit, autumn leaves, winter snow), time-of-day lighting (dawn, dusk, a lantern around the player, lit windows, fireflies, a night vignette), animated rain with puddles, typhoons with lightning and swaying trees, snow and blizzards, chimney smoke, butterflies, falling autumn leaves, water with graded depth, drifting ripple streaks, lapping shoreline foam, surf rolling onto the beach and storm whitecaps, sun glints and star reflections on water, soft meadow mottling, map edges that fade into the surrounding margin instead of a black frame, animals and villagers on round tokens (`♞` horse, `♉` cows, `☁` sheep), dialogs with a raised panel and drop shadow, and a night-sky title screen. Tool use, harvests, fishing and deliveries emit dust, sparkles, splashes and coin effects. Rain leaves puddles that linger into the next fair day, shadows swing with the sun, and water edges carry reeds, lily pads and small wildlife. Doors swing open, glowing warm, when you stand at them, and late at night the town's windows go dark one by one. The grey world takes a time-of-day duotone (sepia at dawn and golden hour, moonlit blue at night, with lamplight keeping a warm pool), and light falloff, the night vignette and the fading map margins are dithered with a blue-noise tile instead of white noise. Tool swings flash a slash in the tool's tier colour; struck rocks and stumps blink, give a short hit-pause and burst into debris, rewards float up off the spot, and heavy blows shake the view (all off with reduced motion). Where two grounds meet, each edge cell picks the block, quadrant or diagonal glyph whose shape best matches where the neighbouring ground lies (after Alex Harri's shape-vector method), and trees are two-tone: a grey canopy with a small colour blossom or fruit.
-  - Enhanced is the only style shown in the game. The original flat base16 **Classic** ASCII renderer remains in the codebase for reference and tests, but there is no in-game or URL switch.
+  - The ZX Spectrum pixel world (below) is the only look. The text world described here is what high-contrast mode shows (and what shows for the moment the pixel pack takes to load); the Classic renderer and the Mono, Duotone and Isotope palette choices are gone.
 - **Controls**:
   - Keyboard: Arrow keys / WASD to move (hold to walk at a steady 10 tiles a second, the same on every keyboard and the D-pad; tap a new direction to turn without stepping; you stop the moment you let go), Space / Z to use tool, X / E / Enter to interact, Tab / Shift+Tab to switch tools (or 1-6 to pick one), I for rucksack, Y for today's plan, R for villager notes, N for the corner minimap, Esc for the diary & pause menu, F10 for the game menu, ? for help. The toolbar under the map has the everyday actions and MENU, which holds saving, tools, view settings and help and pauses the clock while it is open.
   - Touch (phones and tablets, portrait or landscape): a slide-friendly D-pad (tap the way you face for one step or another way to turn, hold to walk, slide your thumb to change direction), a context-sensitive action button that becomes Use, Water, Talk, Enter, Harvest, Ship or Sleep (OK in menus, DONE while typing), plus USE, TOOL and DIARY/BACK. Tap the map to walk to a spot (or up to a crop, door or villager and face it). BAG, TODAY, MAP, NOTES and HORSE sit above the pad; MENU opens the game menu (save, export, pick a tool, Bell, Memo, Detail/Motion/haptics/full screen, Help). Name prompts open the phone keyboard. Portrait puts the controls under the map; short landscape screens put them either side.
@@ -55,6 +55,42 @@ and crops keep their full-size glyphs. Enhanced remains the only visible style.
 
 `npm run dev` also accepts `--host` / `--port` preview flags. `npm test` uses Node's test
 runner with the `tsx` import hook, avoiding the CLI's extra IPC server.
+
+## The ZX Spectrum look
+
+The world is drawn from the Glade 8×8 ZX Spectrum pack (`public/assets/glade8`, built by
+`scripts/build-pixel-assets.py` from `Glade_Assets_ZX_Godot4.zip`; painter in `src/game/pixel/`).
+It follows how Spectrum games were drawn:
+
+- **15 colours only**: eight colours at normal level (`0xD8`) and seven BRIGHT (`0xFF`), from
+  [Lospec's ZX Spectrum palette](https://lospec.com/palette-list/zx-spectrum) (`src/game/zx.ts`).
+- **Black play area, sparse ink**: Spectrum games avoided attribute clash by keeping the play area
+  mostly black and putting colour where it matters
+  ([attribute clash](https://en.wikipedia.org/wiki/Attribute_clash)). `scripts/zx_tune.py` turns
+  the grass fill black with green (autumn red, winter white) tufts, gives indoor floors black paper,
+  and drops BRIGHT from big fills (walls, roofs), so BRIGHT marks details and sprites stand out.
+- **Light steps, never blends**: day, dusk (BRIGHT off) and night (the land in blue ink, its big
+  dark fills dithered with black, lamps still yellow), like changing attributes (`lightAt` /
+  `litColour`). Each sheet is recoloured once at load, so a light costs nothing per frame.
+- **Pools of light, dithered by hand**: lamps, lit windows and doors, fireplaces, the TV, market
+  stalls, the mine's shaft and the lantern you carry after dark each throw a pool. Inside it the
+  scene is painted again in a brighter set (warm lamplight that turns the land red and yellow,
+  then full daylight at the core) and cut through a world-anchored 4×4 Bayer mask at art-pixel
+  size, so the edge is a Spectrum-style dither that doesn't crawl when you walk. Fires and TVs
+  flicker in steps (`src/game/pixel/light.ts`). Windows light at 5:30 PM and go dark one by one
+  as the night gets late. The mine is dark except for your torch and the shaft's daylight.
+- **Life in the scene**: sun shadows (a checkerboard that moves west to east through the day),
+  single-pixel ripples, glints and rain rings on water, frost glints, fireflies on warm nights,
+  butterflies over flowers, falling leaves in autumn, smoke from the chimneys of homes and shops,
+  fountain spray and a lightning flash in a typhoon. All of it is drawn in palette colours.
+- **Textures**: `zx_tune.py` also turns the white cobbles into mortar lines on black paper and
+  gives flat roofs shingle courses with a BRIGHT ridge.
+- **The HUD, menus, dialogs, title and page chrome** are painted through `spectrumContext`
+  (`src/game/zx-canvas.ts`), so every fill, stroke and gradient lands on a Spectrum colour and
+  text has no glow; `app/globals.css` uses the same colours.
+
+The text renderer still works in its 16 logical colours (below); `toZx` decides how each one
+shows: dim greys become blue ink, light greys normal white, orange yellow, pink and violet magenta.
 
 Every colour the Enhanced renderer draws is snapped to ramps built only from the 16 base16
 Isotope Dark colours (`toIsotope` in `src/game/enhanced.ts`). Each hue gets a value ramp with hue
