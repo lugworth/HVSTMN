@@ -12508,7 +12508,7 @@ export class Game {
     ) {
       this.cam_x = targetX;
       this.cam_y = targetY;
-    } else {
+    } else if (this.modal_depth === 0) {
       this.cam_x += (targetX - this.cam_x) * 0.28;
       this.cam_y += (targetY - this.cam_y) * 0.28;
       // land exactly once within half a cell, so the ease ends instead of creeping forever

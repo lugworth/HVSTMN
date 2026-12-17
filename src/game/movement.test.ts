@@ -214,5 +214,8 @@ describe('the camera glides to rest', () => {
     g.render();
     g.modal_depth = 1;
     assert.equal(g.camera_settling(), false, 'a dialog holds the view still');
+    const frozenCam = [g.cam_x, g.cam_y];
+    g.render();
+    assert.deepEqual([g.cam_x, g.cam_y], frozenCam, 'rendering during a dialog does not creep the camera');
   });
 });

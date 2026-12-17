@@ -1112,6 +1112,11 @@ html, body {
   color: var(--base07);
   outline: none;
 }
+.glance-strip:disabled {
+  opacity: 0.45;
+  cursor: default;
+  pointer-events: none;
+}
 .glance-strip[data-accent="0A"] .glance-strip-text { color: var(--base0A); }
 .glance-strip[data-accent="0C"] .glance-strip-text { color: var(--base0C); }
 .glance-strip[data-accent="0D"] .glance-strip-text { color: var(--base0D); }

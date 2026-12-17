@@ -53,11 +53,16 @@ export type OutCell = {
   subBar?: { frac: number; pos: number; len: number; col: string; track: string };
   /** Sub-cell high-resolution architectural & terrain micro-detail (strictly inside the cell). */
   micro?: MicroDetail;
+  /** Entity sprite kind for bespoke avant-garde pixel-art rendering. */
+  entKind?: 'player' | 'npc' | 'animal' | 'pet';
+  /** Underlying engine character for creature silhouette selection. */
+  entChar?: string;
 };
 
 export type MicroKind =
   | 'grass'
   | 'flower'
+  | 'tree'
   | 'field'
   | 'soil'
   | 'soil_wet'
@@ -83,6 +88,9 @@ export type MicroKind =
   | 'fireplace'
   | 'bookcase'
   | 'shelf'
+  | 'tv'
+  | 'cal'
+  | 'kitchen'
   | 'bath'
   | 'dock_step';
 
@@ -259,6 +267,17 @@ export function blueNoise(x: number, y: number): number {
   return BLUE_NOISE[((y & 31) << 5) | (x & 31)] / 256;
 }
 
+// 4x4 ordered Bayer matrix for crisp ZX Spectrum woodcut & chiaroscuro dithering.
+const BAYER4 = [
+  0, 8, 2, 10,
+  12, 4, 14, 6,
+  3, 11, 1, 9,
+  15, 7, 13, 5,
+];
+export function bayer4(x: number, y: number): number {
+  return BAYER4[((y & 3) << 2) | (x & 3)] / 16;
+}
+
 /** How far the black-and-white world leans warm (dawn, golden hour) or cool (night), 0..1. */
 export function toneFor(minutes: number, weather: string, indoor: boolean, mapName: string): { warm: number; cool: number } {
   if (indoor || mapName === 'mine') return { warm: 0, cool: 0 };
@@ -425,35 +444,35 @@ type Theme = {
 
 export const THEMES: Theme[] = [
   {
-    // Spring
-    grassBg: '#0c1f0b', grassBg2: '#11290f', grassDetail: '#2c6e1e', tuft: '#4fc12c',
-    trees: ['#3fe01a', '#2fb814', '#24910f'], treeBg: '#071606', treeGlyphs: ['♣', '♠'],
-    soilBg: '#231910', soilDot: '#4a3826', weed: '#3fa52a',
-    waterBg: '#03204e', waterBg2: '#062c66', waterFg: '#3d8cff',
-    blossom: ['#ffa8d8', '#ffd0ec', '#ff80c0'], wildflowers: ['#ffe27a', '#ff9ad0', '#ffffff', '#b8a0ff'],
+    // Spring — ZX Spectrum Woodcut Chiaroscuro: deep pine paper + phosphor emerald + magenta/cyan sparks
+    grassBg: '#0c2614', grassBg2: '#13361d', grassDetail: '#00c438', tuft: '#38ff48',
+    trees: ['#00c830', '#18e038', '#009c28', '#00b440'], treeBg: '#06160c', treeGlyphs: ['♣', '♠'],
+    soilBg: '#221428', soilDot: '#7e4c7c', weed: '#28f038',
+    waterBg: '#081c62', waterBg2: '#0e2d8a', waterFg: '#00f0ff',
+    blossom: ['#ff20a8', '#ff80d8', '#ffffff'], wildflowers: ['#ffff28', '#ff20a8', '#00f0ff', '#ffffff'],
   },
   {
-    // Summer
-    grassBg: '#0a2408', grassBg2: '#0f300b', grassDetail: '#2f8a1a', tuft: '#62dc2c',
-    trees: ['#2fd010', '#22aa0c', '#188a08'], treeBg: '#041404', treeGlyphs: ['♣', '♠'],
-    soilBg: '#22180e', soilDot: '#55402a', weed: '#48b82a',
-    waterBg: '#022456', waterBg2: '#053272', waterFg: '#45a0ff',
-    fruit: '#ff4a3a', wildflowers: ['#ffe27a', '#ff6a6a', '#ffffff'],
+    // Summer — Electric viridian paper + blazing lime crowns + crimson fruit sparks
+    grassBg: '#0a2a12', grassBg2: '#103c1b', grassDetail: '#00d434', tuft: '#44ff44',
+    trees: ['#00c428', '#1ce030', '#009420', '#00ae38'], treeBg: '#05160a', treeGlyphs: ['♣', '♠'],
+    soilBg: '#261422', soilDot: '#8e546c', weed: '#34ff34',
+    waterBg: '#062072', waterBg2: '#0c349c', waterFg: '#00f4ff',
+    fruit: '#ff2030', wildflowers: ['#ffff20', '#ff2048', '#00f0ff', '#ffffff'],
   },
   {
-    // Fall
-    grassBg: '#1f1a0b', grassBg2: '#272010', grassDetail: '#6e5a22', tuft: '#b0902c',
-    trees: ['#ff9900', '#ff5a1a', '#e8b400', '#c8361a', '#ff7a10'], treeBg: '#170c04', treeGlyphs: ['♣', '♠'],
-    soilBg: '#1f140c', soilDot: '#4a3424', weed: '#a8a030',
-    waterBg: '#0a2040', waterBg2: '#0e2a52', waterFg: '#4a88d8',
-    leaves: ['#ff9900', '#ff5a1a', '#e8b400'],
+    // Fall — Aubergine moor paper + blazing Spectrum amber, crimson & gold woodcut foliage
+    grassBg: '#22141e', grassBg2: '#301b24', grassDetail: '#d47018', tuft: '#ffb018',
+    trees: ['#ff9900', '#ff2830', '#ffff20', '#ff5418', '#ff2098'], treeBg: '#160a14', treeGlyphs: ['♣', '♠'],
+    soilBg: '#201222', soilDot: '#884e58', weed: '#ffb020',
+    waterBg: '#0c1c58', waterBg2: '#142c7c', waterFg: '#00e0ff',
+    leaves: ['#ff9900', '#ff2830', '#ffff20'],
   },
   {
-    // Winter
-    grassBg: '#4a5464', grassBg2: '#566072', grassDetail: '#eef2fa', tuft: '#c4ceda',
-    trees: ['#9ab8c8', '#c8d8e8', '#7a98a8'], treeBg: '#121820', treeGlyphs: ['♠', '♠'],
-    soilBg: '#394049', soilDot: '#a4aebc', weed: '#d0d8e0',
-    waterBg: '#10304e', waterBg2: '#143a5c', waterFg: '#8ac8ff',
+    // Winter — Midnight Spectrum cobalt-slate paper + glacial cyan & crisp chalk white
+    grassBg: '#1d2b4c', grassBg2: '#273a66', grassDetail: '#eef6ff', tuft: '#00f0ff',
+    trees: ['#00dcff', '#a8eeff', '#009ce0'], treeBg: '#0d1834', treeGlyphs: ['♠', '♠'],
+    soilBg: '#1e223c', soilDot: '#7cb0e0', weed: '#dcf4ff',
+    waterBg: '#081e5c', waterBg2: '#103284', waterFg: '#88f4ff',
     snow: true,
   },
 ];
@@ -501,14 +520,14 @@ export type Sky = {
 
 type SkyKey = { h: number; amb: number; tint: string; tintAmt: number };
 const SKY_KEYS: SkyKey[] = [
-  { h: 0, amb: 0.3, tint: '#16204a', tintAmt: 0.5 },
-  { h: 4, amb: 0.3, tint: '#16204a', tintAmt: 0.5 },
-  { h: 5, amb: 0.62, tint: '#5a2a5a', tintAmt: 0.3 },
+  { h: 0, amb: 0.36, tint: '#0c1858', tintAmt: 0.48 },
+  { h: 4, amb: 0.36, tint: '#0c1858', tintAmt: 0.48 },
+  { h: 5, amb: 0.68, tint: '#801868', tintAmt: 0.32 },
   { h: 6, amb: 1, tint: '#000000', tintAmt: 0 },
   { h: 16.5, amb: 1, tint: '#000000', tintAmt: 0 },
-  { h: 18, amb: 0.78, tint: '#ff7a30', tintAmt: 0.22 },
-  { h: 19.5, amb: 0.3, tint: '#16204a', tintAmt: 0.5 },
-  { h: 24, amb: 0.3, tint: '#16204a', tintAmt: 0.5 },
+  { h: 18, amb: 0.8, tint: '#ff4820', tintAmt: 0.24 },
+  { h: 19.5, amb: 0.36, tint: '#0c1858', tintAmt: 0.48 },
+  { h: 24, amb: 0.36, tint: '#0c1858', tintAmt: 0.48 },
 ];
 
 /** Ambient light for a scene, from the in-game clock, location and weather. */
@@ -621,8 +640,8 @@ type Frame = {
 };
 
 const roofShades = (fgCode: string) => {
-  const base = pal(fgCode, '#c02020');
-  return { lit: mix(base, '#ffffff', 0.25), mid: mix(base, '#000000', 0.35), dark: mix(base, '#000000', 0.65) };
+  const base = pal(fgCode, '#e01828');
+  return { lit: mix(base, '#ffffff', 0.32), mid: mix(base, '#0a0414', 0.24), dark: mix(base, '#000000', 0.68) };
 };
 
 /**
@@ -644,18 +663,18 @@ function groundBg(F: Frame, tag: CellTag): string {
   const wy = tag.wy ?? 0;
   switch (tag.t) {
     case 'field':
-      return mix(F.theme.soilBg, '#000000', mottle(wx, wy, 5) * 0.14);
+      return mix(F.theme.soilBg, '#0c0614', mottle(wx, wy, 5) * 0.16);
     case 'path':
-      return mix('#2a2622', '#34302a', hash(wx, wy, 6));
+      return mix('#1c2036', '#272d4a', hash(wx, wy, 6));
     case 'sand':
-      return mix('#3a3020', '#443826', hash(wx, wy, 6));
+      return mix('#382818', '#4a3620', hash(wx, wy, 6));
     case 'floor':
-      return wy % 2 ? '#3a2a1a' : '#36271a';
+      return wy % 2 ? '#2a1622' : '#23121c';
     case 'mfloor':
-      return mix('#1e1a17', '#24201c', hash(wx, wy, 6));
+      return mix('#161626', '#1f2036', hash(wx, wy, 6));
     default:
       if (WATERY.has(tag.t)) return mix(F.theme.waterBg, F.theme.waterBg2, mottle(wx, wy, 7));
-      return F.indoor ? '#2a2018' : grassBg(F, wx, wy);
+      return F.indoor ? '#20121c' : grassBg(F, wx, wy);
   }
 }
 
@@ -810,10 +829,10 @@ export function styleTile(F: Frame, x: number, y: number, tag: CellTag, cell: Ce
   // ---- tilled soil and crops
   if (k.startsWith('soil') || k.startsWith('crop:')) {
     const wet = k.endsWith(':wet');
-    const bg = wet ? mix('#160e08', '#1a1209', hash(wx, wy, 5)) : mix('#2c1c0f', '#321f10', hash(wx, wy, 5));
+    const bg = wet ? mix('#100e24', '#161432', hash(wx, wy, 5)) : mix('#2a1824', '#341e2c', hash(wx, wy, 5));
     if (k.startsWith('soil')) {
-      if (wet && hash(wx * 2, wy, 64) < 0.12) return { ch: '·', fg: '#4a8ad8', bg, bold: true }; // a glint of water
-      return { ch: wy % 2 ? '≡' : '═', fg: wet ? '#4a3424' : '#7a5230', bg, bold: false };
+      if (wet && hash(wx * 2, wy, 64) < 0.14) return { ch: '·', fg: '#00f0ff', bg, bold: true }; // cyan water glint
+      return { ch: wy % 2 ? '≡' : '═', fg: wet ? '#3068b8' : '#b87640', bg, bold: false };
     }
     const fam = cropFamily(tag.cropName);
     const drop = wet ? { ch: '·', fg: '#6ac8ff' } : undefined;
@@ -950,88 +969,88 @@ export function styleTile(F: Frame, x: number, y: number, tag: CellTag, cell: Ce
     }
     case 'wall': {
       if (tag.k === 'deco' && tag.dch === '=') {
-        return { ch: '▦', fg: '#7fe8ff', bg: '#3a2818', bold: true, glow: '#5fd8ff', glowR: 5, accent: true };
+        return { ch: '▦', fg: '#00f0ff', bg: '#161428', bold: true, glow: '#00e8ff', glowR: 4, accent: true };
       }
       if (tag.k === 'deco' && tag.dch !== undefined) {
-        return { ch: tag.dch, fg: '#fff2d0', bg: '#6a4424', bold: true, plain: true }; // sign lettering
+        return { ch: tag.dch, fg: '#ffff48', bg: '#2c1824', bold: true, plain: true }; // sign lettering
       }
       const below = y + 1 < F.tags.length ? F.tags[y + 1][x] : null;
       const base = !below || (below.t !== 'wall' && below.t !== 'door');
       const walled = (n: CellTag | null | undefined) => !!n && (n.t === 'wall' || n.t === 'door');
       const above = y > 0 ? F.tags[y - 1][x] : null;
       let o: OutCell = base
-        ? { ch: '▀', fg: '#6a4a2c', bg: '#2a1c10', bold: false }
-        : { ch: '═', fg: '#7c5634', bg: '#4a321e', bold: false };
+        ? { ch: '▀', fg: '#8894c0', bg: '#181a2c', bold: false }
+        : { ch: '═', fg: '#c88848', bg: '#322026', bold: false };
       // corner posts frame each building; the row under the eaves sits in shadow
-      if (!base && !walled(F.tags[y][x - 1])) o = { ...o, ch: '║', fg: '#2a1a0e' };
-      else if (!base && !walled(F.tags[y][x + 1])) o = { ...o, ch: '║', fg: '#2a1a0e' };
+      if (!base && !walled(F.tags[y][x - 1])) o = { ...o, ch: '║', fg: '#0c0814' };
+      else if (!base && !walled(F.tags[y][x + 1])) o = { ...o, ch: '║', fg: '#0c0814' };
       if (above && above.t === 'roof') {
-        o = { ...o, bg: mix(o.bg, '#000000', 0.38), fg: mix(o.fg, '#000000', 0.3) };
-        if (th.snow && hash(wx * 2, wy, 74) < 0.55) o = { ...o, ch: '╷', fg: '#e8f0ff' }; // icicles on the eaves
+        o = { ...o, bg: mix(o.bg, '#000000', 0.42), fg: mix(o.fg, '#000000', 0.34) };
+        if (th.snow && hash(wx * 2, wy, 74) < 0.55) o = { ...o, ch: '╷', fg: '#00f0ff' }; // icicles on the eaves
       }
       return o;
     }
     case 'door': {
       // the door swings open while the player stands at it, showing the warm room inside
       const open = [[0, 1], [0, -1], [-1, 0], [1, 0]].some(([dx, dy]) => F.tags[y + dy]?.[x + dx]?.ent === 'player');
-      if (open) return { ch: '▯', fg: '#ffb050', bg: '#1a0e06', bold: true, glow: '#ffb050', glowR: 6, accent: true };
-      return { ch: '▮', fg: '#d08a3a', bg: '#3a2818', bold: true, accent: true };
+      if (open) return { ch: '▯', fg: '#ffff38', bg: '#201008', bold: true, glow: '#ffaa20', glowR: 5, accent: true };
+      return { ch: '▮', fg: '#ffaa28', bg: '#281620', bold: true, accent: true };
     }
     case 'iwall': {
       if (tag.k === 'deco' && tag.dch === '=') {
-        return { ch: '▦', fg: '#7fe8ff', bg: '#3a2818', bold: true, glow: '#5fd8ff', glowR: 4, accent: true };
+        return { ch: '▦', fg: '#00f0ff', bg: '#101428', bold: true, glow: '#00e8ff', glowR: 4, accent: true };
       }
       const up = F.tags[y - 1]?.[x];
       const dn = F.tags[y + 1]?.[x];
       const lf = F.tags[y]?.[x - 1];
       const rt = F.tags[y]?.[x + 1];
-      // North wall with timber wainscoting above the floor; corners & side masonry keep warm framing
+      // Royal-indigo Spectrum wainscoting above dark mahogany floor
       if ((!up || up.t !== 'iwall') && dn && dn.t === 'floor') {
-        return { ch: '▄', fg: '#7c5634', bg: '#4e3f30', bold: false };
+        return { ch: '▄', fg: '#5070c8', bg: '#1c2448', bold: false };
       }
       if ((!lf || lf.t !== 'iwall') || (!rt || rt.t !== 'iwall')) {
-        return { ch: '▓', fg: '#745c44', bg: '#3e3022', bold: false };
+        return { ch: '▓', fg: '#4860b0', bg: '#161c3a', bold: false };
       }
-      return { ch: '▒', fg: '#6a5844', bg: '#4a3c2e', bold: false };
+      return { ch: '▒', fg: '#4058a4', bg: '#1a2244', bold: false };
     }
     case 'mwall':
-      if (isTorch(F, x, y, tag)) return { ch: '†', fg: '#ff9900', bg: '#2e2924', bold: true, glow: '#ff9900', glowR: 9, accent: true };
-      return { ch: hs < 0.5 ? '▓' : '▒', fg: '#4a423a', bg: '#2e2924', bold: false };
+      if (isTorch(F, x, y, tag)) return { ch: '†', fg: '#ffff28', bg: '#1a182c', bold: true, glow: '#ff9900', glowR: 8, accent: true };
+      return { ch: hs < 0.5 ? '▓' : '▒', fg: '#485080', bg: '#181a2c', bold: false };
     case 'floor': {
       const nearTable = [[-2, 0], [2, 0], [0, -1], [0, 1], [-2, 1], [2, 1], [-2, -1], [2, -1]].some(([dx, dy]) => F.tags[y + dy]?.[x + dx]?.t === 'table');
-      if (nearTable) return { ch: '░', fg: mix('#ff0099', '#000000', 0.45), bg: mix(groundBg(F, tag), '#ff0099', 0.1), bold: false }; // rug
-      return { ch: hs < 0.08 ? '·' : wy % 2 ? '─' : ' ', fg: '#523b26', bg: groundBg(F, tag), bold: false };
+      if (nearTable) return { ch: '░', fg: '#ff1898', bg: '#380c2c', bold: false }; // ZX geometric tapestry rug
+      return { ch: hs < 0.08 ? '·' : wy % 2 ? '─' : ' ', fg: '#78484c', bg: groundBg(F, tag), bold: false };
     }
     case 'mfloor':
       if (hash(wx * 2, wy, 67) < 0.012) return { ch: '✦', fg: '#00ffff', bg: groundBg(F, tag), bold: false, glow: '#00ffff', glowR: 4, accent: true }; // ore glint
-      return { ch: hs < 0.3 ? '·' : ' ', fg: '#4a4038', bg: groundBg(F, tag), bold: false };
+      return { ch: hs < 0.3 ? '·' : ' ', fg: '#505880', bg: groundBg(F, tag), bold: false };
     case 'fireplace': {
       const flame = F.t > 0 ? pick(['▲', '∧', '^'], hash(Math.floor(F.t * 4), wx, 63)) : '^';
-      return { ch: flame, fg: '#ff8a38', bg: '#3a1a0a', bold: true, glow: '#ff7a30', glowR: 8, accent: true };
+      return { ch: flame, fg: '#ffff28', bg: '#2a0c10', bold: true, glow: '#ff7010', glowR: 7, accent: true };
     }
     // ---- furniture
     case 'bed': {
       const left = F.tags[y][x - 1];
       const head = !left || left.t !== 'bed';
-      if (head) return { ch: '▀', fg: '#f2efe8', bg: '#3a4f9a', bold: false };
-      return { ch: hs < 0.5 ? '░' : '▒', fg: '#6a82d0', bg: '#3a4f9a', bold: false };
+      if (head) return { ch: '▀', fg: '#ffffff', bg: '#0c2888', bold: false };
+      return { ch: hs < 0.5 ? '░' : '▒', fg: '#00e8ff', bg: '#0c2888', bold: false };
     }
     case 'tv':
-      return { ch: '▣', fg: '#6ae0ff', bg: '#161b24', bold: true, glow: '#4ac8ff', glowR: 6, accent: true };
+      return { ch: '▣', fg: '#00f4ff', bg: '#0a0e1e', bold: true, glow: '#00e0ff', glowR: 5, accent: true };
     case 'cal':
-      return { ch: '▤', fg: '#f4ead8', bg: '#3a2818', bold: false, detail: { ch: '▪', fg: '#ff4a6a' }, accent: true };
+      return { ch: '▤', fg: '#ffffff', bg: '#241420', bold: false, detail: { ch: '▪', fg: '#ff2040' }, accent: true };
     case 'table':
-      return { ch: '▀', fg: '#b07840', bg: groundBg(F, { ...tag, t: 'floor' }), bold: false };
+      return { ch: '▀', fg: '#e09838', bg: groundBg(F, { ...tag, t: 'floor' }), bold: false };
     case 'counter':
-      return { ch: '▀', fg: '#d0a070', bg: '#5a3a20', bold: false };
+      return { ch: '▀', fg: '#f0b050', bg: '#38201c', bold: false };
     case 'kitchen':
-      return { ch: '◉', fg: '#ff7040', bg: '#2a2a2e', bold: true, glow: '#ff5020', glowR: 5, accent: true };
+      return { ch: '◉', fg: '#ff4820', bg: '#161c30', bold: true, glow: '#ff5020', glowR: 4, accent: true };
     case 'shelf':
-      return { ch: '▤', fg: '#b07a48', bg: '#3a2414', bold: false };
+      return { ch: '▤', fg: '#d89040', bg: '#24141c', bold: false };
     case 'bookcase':
-      return { ch: hs < 0.5 ? '▌' : '▐', fg: pick(['#c04848', '#4868c8', '#48a868', '#c8a848', '#9858c0'], hash(wx * 2, wy, 60)), bg: '#2a1a0e', bold: false };
+      return { ch: hs < 0.5 ? '▌' : '▐', fg: pick(['#ff2030', '#00f0ff', '#28ff38', '#ffff20', '#ff20a8'], hash(wx * 2, wy, 60)), bg: '#18101c', bold: false };
     case 'bath':
-      return { ch: hs < 0.5 ? '≈' : '∼', fg: '#3a90d8', bg: '#d8e6ee', bold: false };
+      return { ch: hs < 0.5 ? '≈' : '∼', fg: '#00f0ff', bg: '#103868', bold: false };
     case 'up':
     case 'down':
     case 'exit':
@@ -1425,14 +1444,16 @@ export function computeFrame(
             fg: pal(cell[1]),
             bg: under.bg,
             bold: true,
-            glow: isPlayer ? pal(cell[1]) : tag.ent === 'npc' ? mix(pal(cell[1]), '#000000', 0.4) : undefined,
-            glowR: isPlayer ? 5 : tag.ent === 'npc' ? 3 : undefined,
-            token: mix(under.bg, '#000000', 0.45),
-            rim: mix(under.bg, pal(cell[1]), isPlayer ? 0.55 : 0.4),
+            glow: isPlayer ? '#00f0ff' : tag.ent === 'npc' ? mix(pal(cell[1]), '#000000', 0.45) : undefined,
+            glowR: isPlayer ? 4 : tag.ent === 'npc' ? 3 : undefined,
+            token: mix(under.bg, '#000000', 0.55),
+            rim: mix(under.bg, pal(cell[1]), isPlayer ? 0.65 : 0.45),
             face: isPlayer ? tag.face : undefined,
             riding: isPlayer ? tag.riding : undefined,
             detail,
             accent: true,
+            entKind: tag.ent === 'player' || tag.ent === 'npc' || tag.ent === 'animal' || tag.ent === 'pet' ? tag.ent : undefined,
+            entChar: cell[0],
           };
         } else {
           o = contourTile(F, tag, styleTile(F, x, y, tag, cell), palette);
@@ -1504,16 +1525,21 @@ export function computeFrame(
     }
   }
 
-  // ---- Isotope Dark look: black-leaning grounds, neon glyphs (before lighting)
+  // ---- ZX Spectrum Chiaroscuro toning: keep rich dark paper hues while pushing ink accents vivid
   if (ctx) {
     for (let y = 0; y < H; y++) {
       for (let x = 0; x < W; x++) {
         const tag = tags[y][x];
         if (!tag || tag.t === 'ui') continue;
         const o = out[y][x];
-        o.bg = mix(o.bg, '#000000', 0.42);
-        o.fg = neon(o.fg);
-        if (o.token) o.token = mix(o.token, '#000000', 0.42);
+        o.bg = mix(o.bg, '#000000', 0.14);
+        if (o.texture && (tag.t === 'grass' || tag.t === 'field' || tag.t === 'sand' || tag.t === 'path')) {
+          // Keep topographic contour strokes subtle like engraved chiaroscuro hatching
+          o.fg = mix(o.fg, o.bg, 0.42);
+        } else {
+          o.fg = neon(o.fg, tag.t === 'tree' ? 0.34 : 0.56);
+        }
+        if (o.token) o.token = mix(o.token, '#000000', 0.35);
       }
     }
   }
@@ -1813,11 +1839,11 @@ export function computeFrame(
         let lb = LB[li];
         let ls = LS[li];
         // Entities stay a little brighter so the player can always find them.
-        const entBoost = tag.ent ? 0.35 : 0;
-        const bn = blueNoise(tag.wx ?? x, tag.wy ?? y);
+        const entBoost = tag.ent ? 0.38 : 0;
+        // Ordered 4x4 Bayer chiaroscuro dither turns smooth falloff into crisp woodcut light halos
+        const bn = bayer4(tag.wx ?? x, tag.wy ?? y);
         if (ls > 0) {
-          // blue-noise dither on the falloff turns banded rings into an even stipple
-          const f = Math.max(0, 1 + (bn - 0.5) * 0.3);
+          const f = Math.max(0, 1 + (bn - 0.5) * 0.42);
           lr *= f;
           lg *= f;
           lb *= f;
@@ -1825,22 +1851,22 @@ export function computeFrame(
         }
         lightMap[y * W + x] = ls;
         o.bg = shade(o.bg, lr, lg, lb, ls);
-        // the rim of each light pool fades out through ':' and '.' (an ASCII gradient)
-        if (ls > 0.04 && ls < 0.32 && o.ch === ' ' && SHADOW_RECEIVERS.has(tag.t) && !tag.ent && bn < 0.45) {
-          o.ch = ls < 0.14 ? '.' : ':';
-          o.fg = mix(o.bg, '#ffe0a0', 0.22 + ls * 0.6);
+        // ordered woodcut rim stipple along the outer edge of each warm lamp pool
+        if (ls > 0.05 && ls < 0.34 && o.ch === ' ' && SHADOW_RECEIVERS.has(tag.t) && !tag.ent && bn < 0.44) {
+          o.ch = ls < 0.15 ? '.' : ':';
+          o.fg = mix(o.bg, '#ffff50', 0.28 + ls * 0.65);
         }
-        o.fg = entBoost && ls < entBoost ? shade(o.fg, 255 * entBoost, 240 * entBoost, 210 * entBoost, entBoost) : shade(o.fg, lr, lg, lb, ls);
+        o.fg = entBoost && ls < entBoost ? shade(o.fg, 255 * entBoost, 244 * entBoost, 210 * entBoost, entBoost) : shade(o.fg, lr, lg, lb, ls);
         if (o.token) o.token = shade(o.token, lr, lg, lb, ls);
         if (o.rim) o.rim = shade(o.rim, lr, lg, lb, ls);
         if (vignette > 0) {
           const nx = (x - (v.x + v.w / 2)) / (v.w / 2);
           const ny = (y - (v.y + v.h / 2)) / (v.h / 2);
           const d = Math.sqrt(nx * nx + ny * ny) / 1.25;
-          const k = Math.max(0, Math.min(1, (d - 0.5) / 0.5 + (bn - 0.5) * 0.18)) * vignette;
+          const k = Math.max(0, Math.min(1, (d - 0.52) / 0.48 + (bn - 0.5) * 0.22)) * vignette;
           if (k > 0) {
             o.bg = mix(o.bg, '#000000', k);
-            o.fg = mix(o.fg, '#000000', k * 0.8);
+            o.fg = mix(o.fg, '#000000', k * 0.78);
           }
         }
         if (beacon) {
@@ -2790,7 +2816,7 @@ function worldMicroDetail(
   for (let y = v.y; y < v.y + v.h && y < H; y++) {
     for (let x = v.x; x < v.x + v.w && x < W; x++) {
       const tg = tags[y][x];
-      if (!tg || tg.t === 'ui' || tg.t === 'void' || tg.t === 'tree' || inBox(x, y)) continue;
+      if (!tg || tg.t === 'ui' || tg.t === 'void' || inBox(x, y)) continue;
       const o = out[y][x];
       if (o.ui) continue;
       const wx = tg.wx ?? x;
@@ -2807,9 +2833,9 @@ function worldMicroDetail(
           kind: 'dock_step',
           seed,
           mask: 0,
-          hi: mix(o.bg, '#d8d0c4', 0.34 * litBoost + 0.08),
-          lo: mix(o.bg, '#000000', 0.36),
-          acc: mix(o.bg, '#9e9688', 0.28 * litBoost + 0.06),
+          hi: mix(o.bg, '#e0f0ff', 0.45 * litBoost + 0.12),
+          lo: '#000000',
+          acc: mix(o.bg, '#7088c0', 0.4 * litBoost + 0.1),
         };
         continue;
       }
@@ -2824,9 +2850,9 @@ function worldMicroDetail(
           kind: wet ? 'soil_wet' : 'soil',
           seed,
           mask: sideMask(x, y, (n) => !isBed(n)),
-          hi: mix(o.bg, wet ? '#705038' : '#b87e4c', 0.36 * litBoost + 0.12),
-          lo: mix(o.bg, '#000000', wet ? 0.56 : 0.42),
-          acc: wet ? mix(o.bg, '#6ec8ff', 0.38 * litBoost + 0.08) : mix(o.bg, '#9a683a', 0.25),
+          hi: mix(o.bg, wet ? '#3878e0' : '#d89040', 0.46 * litBoost + 0.14),
+          lo: '#000000',
+          acc: wet ? mix(o.bg, '#00f4ff', 0.62 * litBoost + 0.12) : mix(o.bg, '#ffbb40', 0.32 * litBoost),
         };
         continue;
       }
@@ -2842,24 +2868,42 @@ function worldMicroDetail(
           kind: 'crop',
           seed,
           mask: sideMask(x, y, (n) => isBed(n)),
-          hi: mix(o.bg, wet ? '#6a4c36' : '#a87444', 0.3 * litBoost + 0.08),
-          lo: mix(o.bg, '#000000', 0.48),
-          acc: mix(o.bg, o.fg, 0.55),
+          hi: mix(o.bg, wet ? '#3878e0' : '#cc883c', 0.36 * litBoost + 0.1),
+          lo: '#000000',
+          acc: mix(o.bg, o.fg, 0.7),
           v: stage,
         };
         continue;
       }
 
       switch (tg.t) {
+        case 'tree': {
+          const dn = tags[y + 1]?.[x];
+          const conifer = o.ch === '♠';
+          const topCrown = !up || up.t !== 'tree';
+          const botEdge = !dn || dn.t !== 'tree';
+          const accCol = o.detail?.fg
+            ?? (snow && seed < 0.55 ? '#ffffff' : season === 2 && seed < 0.35 ? '#ffff28' : undefined);
+          o.micro = {
+            kind: 'tree',
+            seed,
+            mask: sideMask(x, y, (n) => !!n && n.t === 'tree'),
+            hi: mix(o.fg, '#ffffff', topCrown ? 0.28 : 0.12),
+            lo: '#000000',
+            acc: accCol,
+            v: (conifer ? 1 : 0) | (season << 1) | (topCrown ? 8 : 0) | (botEdge ? 16 : 0),
+          };
+          break;
+        }
         case 'grass': {
           const edgeMask = sideMask(x, y, (n) => !!n && (n.t === 'path' || WATERY.has(n.t) || n.t === 'sand'));
           o.micro = {
             kind: 'grass',
             seed,
             mask: edgeMask,
-            hi: mix(o.bg, snow ? '#eef4fc' : F.theme.tuft, (snow ? 0.34 : 0.24) * litBoost + 0.06),
-            lo: mix(o.bg, '#000000', snow ? 0.22 : 0.32),
-            acc: F.theme.wildflowers && !snow ? mix(o.bg, F.theme.wildflowers[Math.floor(seed * F.theme.wildflowers.length)], 0.35 * litBoost) : undefined,
+            hi: mix(o.bg, snow ? '#ffffff' : F.theme.tuft, (snow ? 0.45 : 0.38) * litBoost + 0.08),
+            lo: '#000000',
+            acc: F.theme.wildflowers && !snow ? F.theme.wildflowers[Math.floor(seed * F.theme.wildflowers.length)] : (snow ? '#00f0ff' : undefined),
             v: season,
           };
           break;
@@ -2868,9 +2912,9 @@ function worldMicroDetail(
           o.micro = {
             kind: 'flower',
             seed,
-            hi: mix(o.bg, snow ? '#eef4fc' : '#58d838', 0.32 * litBoost + 0.08),
-            lo: mix(o.bg, '#0a2008', 0.44),
-            acc: mix(o.bg, o.fg, 0.65),
+            hi: mix(o.bg, snow ? '#ffffff' : '#28ff38', 0.44 * litBoost + 0.1),
+            lo: '#000000',
+            acc: o.fg,
             v: season,
           };
           break;
@@ -2881,9 +2925,9 @@ function worldMicroDetail(
             kind: 'field',
             seed,
             mask: edgeGrass,
-            hi: mix(o.bg, F.theme.soilDot, 0.38 * litBoost + 0.08),
-            lo: mix(o.bg, '#000000', 0.36),
-            acc: edgeGrass ? mix(o.bg, F.theme.tuft, 0.25 * litBoost) : undefined,
+            hi: mix(o.bg, F.theme.soilDot, 0.46 * litBoost + 0.1),
+            lo: '#000000',
+            acc: edgeGrass ? mix(o.bg, F.theme.tuft, 0.38 * litBoost) : undefined,
             v: snow ? 1 : 0,
           };
           break;
@@ -2894,9 +2938,9 @@ function worldMicroDetail(
             kind: 'path',
             seed,
             mask: kerb,
-            hi: mix(o.bg, snow ? '#dde8f8' : '#b8b0a2', 0.16 * litBoost + 0.04),
-            lo: mix(o.bg, '#000000', 0.32),
-            acc: mix(o.bg, snow ? '#ffffff' : '#8a8275', 0.1 * litBoost + 0.03),
+            hi: mix(o.bg, snow ? '#e8f4ff' : '#80a0e0', 0.28 * litBoost + 0.08),
+            lo: '#000000',
+            acc: mix(o.bg, snow ? '#00f0ff' : '#4a609c', 0.24 * litBoost + 0.06),
             v: (wx + wy * 2) & 3,
           };
           break;
@@ -2907,9 +2951,9 @@ function worldMicroDetail(
             kind: 'sand',
             seed,
             mask: damp ? 1 : 0,
-            hi: mix(o.bg, '#f0d8a8', (damp ? 0.16 : 0.28) * litBoost + 0.06),
-            lo: mix(o.bg, '#000000', damp ? 0.38 : 0.26),
-            acc: hash(wx, wy, 223) < 0.14 ? mix(o.bg, '#ffd8d0', 0.4 * litBoost + 0.1) : undefined,
+            hi: mix(o.bg, '#ffe088', (damp ? 0.22 : 0.36) * litBoost + 0.08),
+            lo: '#000000',
+            acc: hash(wx, wy, 223) < 0.16 ? '#ff40a8' : undefined,
             v: damp ? 1 : 0,
           };
           break;
@@ -2920,9 +2964,9 @@ function worldMicroDetail(
             kind: 'bridge',
             seed,
             mask: exposed,
-            hi: mix(o.bg, '#e4aa64', 0.46 * litBoost + 0.1),
-            lo: mix(o.bg, '#000000', 0.56),
-            acc: mix(o.bg, '#f2d8b0', 0.4 * litBoost + 0.1),
+            hi: mix(o.bg, '#ffaa40', 0.56 * litBoost + 0.14),
+            lo: '#000000',
+            acc: mix(o.bg, '#ffff50', 0.5 * litBoost + 0.12),
             v: wx & 1,
           };
           break;
@@ -2938,29 +2982,27 @@ function worldMicroDetail(
             kind: 'water',
             seed,
             mask: shore,
-            hi: mix(o.bg, o.fg, 0.36),
-            lo: mix(o.bg, '#000000', 0.34),
+            hi: mix(o.bg, '#00f0ff', 0.52 * litBoost + 0.14),
+            lo: '#000000',
             acc: lily
-              ? mix(o.bg, '#33b848', 0.55)
+              ? '#00e838'
               : shore
-                ? mix(o.bg, '#b8c4d4', 0.22 * litBoost)
-                : undefined,
+                ? mix(o.bg, '#ffffff', 0.38 * litBoost + 0.1)
+                : '#ffffff',
             v: (Tstep + Math.floor(seed * 8)) & 15,
           };
           break;
         }
         case 'roof': {
           const edge = sideMask(x, y, (n) => !n || n.t !== 'roof');
-          // the roof outline: contourTile has already turned the solid ◢◣▄ eaves into ╱╲─ lines,
-          // and those must stay drawn (they are what makes a building read as a building)
           const sloped = '◢◣▄╱╲─'.includes(o.ch);
           o.micro = {
             kind: sloped ? 'roof_edge' : 'roof',
             seed,
             mask: edge,
-            hi: mix(o.bg, '#ffffff', 0.12 * litBoost + 0.03),
-            lo: mix(o.bg, '#000000', 0.34),
-            acc: snow ? mix(o.bg, '#f0f6ff', 0.55 * litBoost + 0.15) : mix(o.bg, o.fg, 0.2),
+            hi: mix(o.bg, '#ffffff', 0.28 * litBoost + 0.08),
+            lo: '#000000',
+            acc: snow ? '#ffffff' : mix(o.bg, o.fg, 0.45),
             v: (wy & 1) | (snow ? 4 : 0),
           };
           break;
@@ -2970,8 +3012,8 @@ function worldMicroDetail(
             o.micro = {
               kind: 'window',
               seed,
-              hi: mix(o.bg, '#c89050', 0.48 * litBoost + 0.14),
-              lo: mix(o.bg, '#000000', 0.55),
+              hi: mix(o.bg, '#ffaa40', 0.52 * litBoost + 0.14),
+              lo: '#000000',
               acc: o.fg,
               v: o.glow ? 1 : 0,
             };
@@ -2989,9 +3031,9 @@ function worldMicroDetail(
             kind: 'wall',
             seed,
             mask: wmask,
-            hi: mix(o.bg, '#d49a60', 0.2 * litBoost + 0.05),
-            lo: mix(o.bg, '#000000', 0.34),
-            acc: snow && (wmask & 1) ? mix(o.bg, '#e8f2ff', 0.65) : undefined,
+            hi: mix(o.bg, (wmask & 4) ? '#88a8e8' : '#e09848', 0.34 * litBoost + 0.1),
+            lo: '#000000',
+            acc: snow && (wmask & 1) ? '#00f0ff' : mix(o.bg, '#ffbb58', 0.22 * litBoost),
             v: snow ? 1 : 0,
           };
           break;
@@ -3001,9 +3043,9 @@ function worldMicroDetail(
           o.micro = {
             kind: 'door',
             seed,
-            hi: mix(o.bg, open ? '#ffd078' : '#e09a48', 0.55),
-            lo: mix(o.bg, '#000000', 0.55),
-            acc: mix(o.bg, open ? '#fff0c0' : '#f0c850', 0.72),
+            hi: open ? '#ffff48' : '#ffaa30',
+            lo: '#000000',
+            acc: open ? '#ffffff' : '#ffff28',
             v: open ? 1 : 0,
           };
           break;
@@ -3014,9 +3056,9 @@ function worldMicroDetail(
             kind: 'cliff',
             seed,
             mask: exposed,
-            hi: mix(o.bg, snow ? '#eef4fc' : '#d8cbb4', 0.34 * litBoost + 0.08),
-            lo: mix(o.bg, '#000000', 0.52),
-            acc: snow ? mix('#eef4fc', o.bg, 0.25) : mix(o.bg, '#b8aa92', 0.25 * litBoost),
+            hi: mix(o.bg, snow ? '#ffffff' : '#c0c8e8', 0.42 * litBoost + 0.12),
+            lo: '#000000',
+            acc: snow ? '#00f0ff' : mix(o.bg, '#7080b8', 0.34 * litBoost),
             v: snow ? 1 : 0,
           };
           break;
@@ -3027,9 +3069,9 @@ function worldMicroDetail(
             kind: 'mwall',
             seed,
             mask: sideMask(x, y, (n) => !!n && n.t !== 'mwall'),
-            hi: mix(o.bg, '#8a7e70', 0.34 * litBoost + 0.08),
-            lo: mix(o.bg, '#000000', 0.54),
-            acc: hash(wx, wy, 227) < 0.14 ? mix(o.bg, '#70e8ff', 0.32 * litBoost + 0.1) : undefined,
+            hi: mix(o.bg, '#7888c8', 0.42 * litBoost + 0.1),
+            lo: '#000000',
+            acc: hash(wx, wy, 227) < 0.16 ? '#00f4ff' : undefined,
           };
           break;
         }
@@ -3040,16 +3082,17 @@ function worldMicroDetail(
               kind: 'rug',
               seed,
               mask: rugEdge,
-              hi: mix(o.bg, '#ff80c0', 0.34),
-              lo: mix(o.bg, '#000000', 0.38),
-              acc: mix(o.bg, '#ffe0a0', 0.42),
+              hi: '#ff28a8',
+              lo: '#000000',
+              acc: (wx + wy) % 2 === 0 ? '#00f0ff' : '#ffff30',
             };
           } else {
             o.micro = {
               kind: 'floor',
               seed,
-              hi: mix(o.bg, '#a87848', 0.26),
-              lo: mix(o.bg, '#000000', 0.36),
+              hi: mix(o.bg, '#c87050', 0.34),
+              lo: '#000000',
+              acc: mix(o.bg, '#ffaa40', 0.2),
               v: (wx + wy) & 3,
             };
           }
@@ -3059,8 +3102,8 @@ function worldMicroDetail(
           o.micro = {
             kind: 'mfloor',
             seed,
-            hi: mix(o.bg, '#706458', 0.25 * litBoost + 0.06),
-            lo: mix(o.bg, '#000000', 0.42),
+            hi: mix(o.bg, '#6070a8', 0.34 * litBoost + 0.08),
+            lo: '#000000',
             v: (wx + wy) & 3,
           };
           break;
@@ -3070,8 +3113,8 @@ function worldMicroDetail(
             o.micro = {
               kind: 'window',
               seed,
-              hi: mix(o.bg, '#c89050', 0.5),
-              lo: mix(o.bg, '#000000', 0.52),
+              hi: '#00c8ff',
+              lo: '#000000',
               acc: o.fg,
               v: 1,
             };
@@ -3083,8 +3126,9 @@ function worldMicroDetail(
             kind: 'iwall',
             seed,
             mask: wmask,
-            hi: mix(o.bg, '#b0865c', 0.22),
-            lo: mix(o.bg, '#000000', 0.36),
+            hi: '#5878d8',
+            lo: '#000000',
+            acc: '#00e8ff',
           };
           break;
         }
@@ -3095,9 +3139,9 @@ function worldMicroDetail(
             kind: 'bed',
             seed,
             mask: head ? 8 : 0,
-            hi: mix(o.bg, '#90a8f0', 0.38),
-            lo: mix(o.bg, '#000000', 0.45),
-            acc: head ? '#f2efe8' : mix(o.bg, '#d8e4ff', 0.34),
+            hi: '#00e8ff',
+            lo: '#000000',
+            acc: '#ffffff',
           };
           break;
         }
@@ -3106,9 +3150,10 @@ function worldMicroDetail(
           o.micro = {
             kind: tg.t,
             seed,
-            hi: mix(o.bg, tg.t === 'counter' ? '#e8b888' : '#c88c4e', 0.44),
-            lo: mix(o.bg, '#000000', 0.5),
-            acc: mix(o.bg, '#fff0d8', 0.32),
+            hi: tg.t === 'counter' ? '#ffbb48' : '#e09038',
+            lo: '#000000',
+            acc: '#ffff40',
+            v: (Tstep + wx) & 3,
           };
           break;
         }
@@ -3116,9 +3161,10 @@ function worldMicroDetail(
           o.micro = {
             kind: 'fireplace',
             seed,
-            hi: mix(o.bg, '#908074', 0.38),
-            lo: mix(o.bg, '#000000', 0.58),
-            acc: '#ff9900',
+            hi: '#7080b8',
+            lo: '#000000',
+            acc: '#ff3020',
+            v: Tstep & 3,
           };
           break;
         }
@@ -3127,10 +3173,42 @@ function worldMicroDetail(
           o.micro = {
             kind: tg.t,
             seed,
-            hi: mix(o.bg, '#b87c44', 0.32),
-            lo: mix(o.bg, '#000000', 0.44),
-            acc: tg.t === 'bookcase' ? mix(o.bg, o.fg, 0.45) : mix(o.bg, '#80d8ff', 0.35),
+            hi: '#d88838',
+            lo: '#000000',
+            acc: tg.t === 'bookcase' ? o.fg : '#00f0ff',
             v: wx & 3,
+          };
+          break;
+        }
+        case 'tv': {
+          o.micro = {
+            kind: 'tv',
+            seed,
+            hi: '#00f4ff',
+            lo: '#000000',
+            acc: (Tstep & 1) ? '#ff20a8' : '#ffff28',
+            v: Tstep & 3,
+          };
+          break;
+        }
+        case 'cal': {
+          o.micro = {
+            kind: 'cal',
+            seed,
+            hi: '#ffffff',
+            lo: '#000000',
+            acc: '#ff2030',
+          };
+          break;
+        }
+        case 'kitchen': {
+          o.micro = {
+            kind: 'kitchen',
+            seed,
+            hi: '#80a0d8',
+            lo: '#000000',
+            acc: '#ff4020',
+            v: Tstep & 1,
           };
           break;
         }
@@ -3140,8 +3218,8 @@ function worldMicroDetail(
             kind: 'bath',
             seed,
             mask: rim,
-            hi: mix(o.bg, '#60b8ff', 0.42),
-            lo: mix(o.bg, '#406078', 0.35),
+            hi: '#00f0ff',
+            lo: '#000000',
             acc: '#ffffff',
             v: Tstep & 7,
           };
@@ -3321,7 +3399,8 @@ export function frameDirtyRect(prev: OutCell[][] | null, next: OutCell[][]): Dir
         p.subBar?.col !== n.subBar?.col || p.subBar?.track !== n.subBar?.track ||
         p.micro?.kind !== n.micro?.kind || p.micro?.seed !== n.micro?.seed ||
         p.micro?.mask !== n.micro?.mask || p.micro?.v !== n.micro?.v ||
-        p.micro?.hi !== n.micro?.hi || p.micro?.lo !== n.micro?.lo || p.micro?.acc !== n.micro?.acc
+        p.micro?.hi !== n.micro?.hi || p.micro?.lo !== n.micro?.lo || p.micro?.acc !== n.micro?.acc ||
+        p.entKind !== n.entKind || p.entChar !== n.entChar
       ) {
         if (x < minX) minX = x;
         if (x > maxX) maxX = x;
@@ -3518,10 +3597,16 @@ export function drawFrame(g: CanvasRenderingContext2D, frame: OutCell[][], m: Me
       const py = y * ch;
       let skipFillerGlyph = false;
       if (hiresMicro && o.micro && !o.ui) {
+        if (glowOn) { g.shadowBlur = 0; glowOn = false; }
         skipFillerGlyph = paintMicroDetail(g, o, px, py, cw, ch);
       }
-      // two-tone cells: the detail glyph sits small on the upper right, drawn with the batch
-      if (o.detail) mini(px + cw * 0.48, py + ch * 0.3, o.detail.ch, o.detail.fg, 1, true);
+      if (hiresMicro && o.entKind && !o.ui) {
+        if (glowOn) { g.shadowBlur = 0; glowOn = false; }
+        paintEntitySprite(g, o, px, py, cw, ch);
+        continue;
+      }
+      // two-tone cells: skip redundant text mini-glyph when pixel-art tree already renders pixel blossoms/fruit
+      if (o.detail && !(hiresMicro && o.micro?.kind === 'tree')) mini(px + cw * 0.48, py + ch * 0.3, o.detail.ch, o.detail.fg, 1, true);
       if (skipFillerGlyph && !o.plain && !o.token && !o.label) continue;
       if (o.ch === ' ' && !(o.texture && o.ch === o.textureGlyph)) continue;
       if (o.label) {
@@ -3704,6 +3789,10 @@ export function drawFrame(g: CanvasRenderingContext2D, frame: OutCell[][], m: Me
       }
       g.fillStyle = o.fg;
       g.fillText(o.ch, px, py + ch / 2 + 1);
+      if (glowOn) {
+        g.shadowBlur = 0;
+        glowOn = false;
+      }
     }
   }
   // a glyph's glow must not leak into the passes below (small glyphs, overlays, CRT scanlines)
@@ -3808,9 +3897,213 @@ export function drawFrame(g: CanvasRenderingContext2D, frame: OutCell[][], m: Me
   g.restore();
 }
 
+/** Helper to draw a crisp pixel-art bitmap grid strictly inside [px, px+cw] x [py, py+ch]. */
+function drawPixelMap(
+  g: CanvasRenderingContext2D,
+  rows: readonly string[],
+  palMap: Record<string, string>,
+  px: number,
+  py: number,
+  cw: number,
+  ch: number,
+) {
+  const R = rows.length;
+  const C = rows[0]?.length ?? 0;
+  if (!R || !C) return;
+  for (let r = 0; r < R; r++) {
+    const row = rows[r];
+    const y0 = Math.round(py + (r * ch) / R);
+    const y1 = Math.round(py + ((r + 1) * ch) / R);
+    const bh = Math.max(1, y1 - y0);
+    for (let c = 0; c < C; c++) {
+      const key = row[c];
+      if (key === '.') continue;
+      const col = palMap[key];
+      if (!col) continue;
+      const x0 = Math.round(px + (c * cw) / C);
+      const x1 = Math.round(px + ((c + 1) * cw) / C);
+      g.fillStyle = col;
+      g.fillRect(x0, y0, Math.max(1, x1 - x0), bh);
+    }
+  }
+}
+
+const PLAYER_FOOT_BMP = [
+  '..kkk..',
+  '.kWWWk.',
+  'kWCCCWk',
+  '.kWkWk.',
+  '.kYYYk.',
+  'kCCYCCk',
+  'kCCBDDk',
+  '.kCDDk.',
+  '.kB.Bk.',
+  '..k.k..',
+] as const;
+
+const PLAYER_RIDE_BMP = [
+  '..kkk..',
+  '.kWWWk.',
+  'kWCCCWk',
+  '.kWkWk.',
+  '.kCYCk.',
+  'kkAAAkk',
+  'kAAWAAk',
+  'kAAAAAk',
+  'kAAkAAk',
+  '.kA.Ak.',
+  '.k...k.',
+] as const;
+
+const NPC_BMP = [
+  '..kkk..',
+  '.kHHHk.',
+  '.kSSSk.',
+  '.kSkSk.',
+  'kHCCCHk',
+  'kCCCCDk',
+  '.kCCDk.',
+  '.kDDDk.',
+  '.kB.Bk.',
+  '..k.k..',
+] as const;
+
+const HORSE_BMP = [
+  '.......',
+  '...kk..',
+  '..kAAk.',
+  'kkAAWk.',
+  'kAAAAk.',
+  'kAAAAk.',
+  'kAAkAk.',
+  '.kA.kA.',
+  '.k...k.',
+] as const;
+
+const COW_BMP = [
+  '.......',
+  '.k...k.',
+  'kWWWWWk',
+  'kWkkkWk',
+  'kWPPPWW',
+  'kWWkkWk',
+  'kWWWWkk',
+  '.kW.kW.',
+  '.k...k.',
+] as const;
+
+const SHEEP_BMP = [
+  '.......',
+  '..kkk..',
+  '.kWWCk.',
+  'kWWWWCk',
+  'kWkkWCk',
+  'kWWCCCk',
+  '.kCCCk.',
+  '.k...k.',
+  '.......',
+] as const;
+
+const CHICKEN_BMP = [
+  '.......',
+  '...k...',
+  '..kRk..',
+  '.kWWYk.',
+  '.kWWWk.',
+  'kWWWCk.',
+  '.kCCCk.',
+  '..k.k..',
+  '.......',
+] as const;
+
+const DOG_BMP = [
+  '.......',
+  '.k...k.',
+  'kAk.kAk',
+  'kAAAAAk',
+  '.kRRRk.',
+  'kAAAAAk',
+  'kAAkAAk',
+  '.k...k.',
+  '.......',
+] as const;
+
+/** Paint avant-garde ZX Spectrum pixel-art sprites for player, villagers, and farm animals. */
+function paintEntitySprite(
+  g: CanvasRenderingContext2D,
+  o: OutCell,
+  px: number,
+  py: number,
+  cw: number,
+  ch: number,
+) {
+  const X = Math.floor(px);
+  const Y = Math.floor(py);
+  const W = Math.max(4, Math.ceil(cw));
+  const H = Math.max(8, Math.ceil(ch));
+  // crisp ink ground contact shadow
+  g.fillStyle = '#000000';
+  g.fillRect(X + Math.round(W * 0.14), Y + H - Math.max(2, Math.round(H * 0.14)), Math.max(3, Math.round(W * 0.72)), Math.max(2, Math.round(H * 0.12)));
+
+  if (o.entKind === 'player') {
+    const palMap = {
+      k: '#000000',
+      W: '#ffffff',
+      C: '#00f0ff',
+      B: '#0066ff',
+      D: '#0a2a98',
+      Y: '#ffff28',
+      A: '#ff9900',
+    };
+    drawPixelMap(g, o.riding ? PLAYER_RIDE_BMP : PLAYER_FOOT_BMP, palMap, X, Y, W, H);
+    // crisp directional facing pip in blazing Spectrum yellow
+    if (o.face && (o.face[0] !== 0 || o.face[1] !== 0)) {
+      const [fx, fy] = o.face;
+      const pip = Math.max(2, Math.round(W * 0.24));
+      const tx = Math.round(X + W * 0.5 + fx * (W * 0.44) - pip / 2);
+      const ty = Math.round(Y + H * 0.5 + fy * (H * 0.46) - pip / 2);
+      g.fillStyle = '#000000';
+      g.fillRect(tx - 1, ty - 1, pip + 2, pip + 2);
+      g.fillStyle = '#ffff28';
+      g.fillRect(tx, ty, pip, pip);
+    }
+    return;
+  }
+
+  if (o.entKind === 'npc') {
+    const base = o.fg || '#ff20a8';
+    const palMap = {
+      k: '#000000',
+      H: mix(base, '#ffffff', 0.48),
+      C: base,
+      D: mix(base, '#000000', 0.46),
+      S: '#fff0d8',
+      B: '#181828',
+    };
+    drawPixelMap(g, NPC_BMP, palMap, X, Y, W, H);
+    return;
+  }
+
+  // Farm animals & pets
+  const c = o.entChar ?? o.ch;
+  if (c === 'H') {
+    drawPixelMap(g, HORSE_BMP, { k: '#000000', A: '#ff9900', W: '#ffffff' }, X, Y, W, H);
+  } else if (c === 'C') {
+    drawPixelMap(g, COW_BMP, { k: '#000000', W: '#ffffff', P: '#ff60b8' }, X, Y, W, H);
+  } else if (c === 'S' || c === 's') {
+    drawPixelMap(g, SHEEP_BMP, { k: '#000000', W: '#ffffff', C: '#80f0ff' }, X, Y, W, H);
+  } else if (c === 'c') {
+    drawPixelMap(g, CHICKEN_BMP, { k: '#000000', W: '#ffffff', C: '#d0e8ff', R: '#ff2030', Y: '#ffff20' }, X, Y, W, H);
+  } else if (c === 'd') {
+    drawPixelMap(g, DOG_BMP, { k: '#000000', A: '#ffaa28', R: '#ff2030' }, X, Y, W, H);
+  } else {
+    drawPixelMap(g, NPC_BMP, { k: '#000000', H: '#ffffff', C: o.fg, D: mix(o.fg, '#000000', 0.45), S: '#ffffff', B: '#000000' }, X, Y, W, H);
+  }
+}
+
 /**
- * Paint sub-cell high-resolution textures & architectural details strictly inside [px, px+cw] x [py, py+ch].
- * Returns true if this vector geometry replaces an otherwise stretched structural filler glyph (`≡`, `═`, `▒`, etc.).
+ * Paint sub-cell ZX Spectrum woodcut chiaroscuro textures & architectural pixel art strictly inside [px, px+cw] x [py, py+ch].
+ * Returns true when bespoke pixel art replaces the underlying structural/scenery glyph.
  */
 function paintMicroDetail(
   g: CanvasRenderingContext2D,
@@ -3829,10 +4122,111 @@ function paintMicroDetail(
   const mask = m.mask ?? 0;
   const s = m.seed;
   const v = m.v ?? 0;
-  const u1 = Math.max(1, Math.round(W / 8));
-  const h1 = Math.max(1, Math.round(H / 16));
+  const u1 = Math.max(1, Math.round(W / 7));
+  const h1 = Math.max(1, Math.round(H / 14));
 
   switch (m.kind) {
+    case 'tree': {
+      // Avant-garde Sword & Sworcery / ZX Spectrum woodcut pixel-art trees
+      const conifer = (v & 1) !== 0;
+      const botEdge = (v & 16) !== 0;
+      const shade = mix(o.fg, '#000000', 0.58);
+      const mid = mix(o.fg, '#000000', 0.18);
+      const hi = m.hi;
+      const trunkCol = (v & 6) === 6 ? '#6080b8' : '#804428';
+      const trunkY = Y + Math.round(H * 0.78);
+      if (conifer) {
+        // Tapered pine conifer tiers with crisp #000000 ink silhouette & top-left Spectrum rim
+        const tiers = [
+          { y: 0.08, h: 0.22, w: 0.30 },
+          { y: 0.28, h: 0.26, w: 0.58 },
+          { y: 0.50, h: 0.28, w: 0.86 },
+        ];
+        // base ink shadow
+        g.fillStyle = m.lo;
+        g.fillRect(X + Math.round(W * 0.14), Y + Math.round(H * 0.84), Math.max(2, Math.round(W * 0.72)), Math.max(2, Math.round(H * 0.14)));
+        // trunk stem (strictly clamped inside [Y, Y+H])
+        const tw = Math.max(2, u1 * 2);
+        const th0 = Math.max(1, (Y + H) - trunkY);
+        g.fillStyle = m.lo;
+        g.fillRect(X + Math.floor((W - tw) / 2) - 1, trunkY, tw + 2, th0);
+        g.fillStyle = trunkCol;
+        g.fillRect(X + Math.floor((W - tw) / 2), trunkY, tw, Math.max(1, Math.min(th0, Math.round(H * 0.18))));
+        for (let i = 0; i < tiers.length; i++) {
+          const tr = tiers[i];
+          const rw = Math.max(3, Math.round(W * tr.w));
+          const rx = X + Math.floor((W - rw) / 2);
+          const ry = Y + Math.round(H * tr.y);
+          const rh = Math.max(2, Math.round(H * tr.h));
+          // heavy ink outline
+          g.fillStyle = m.lo;
+          g.fillRect(Math.max(X, rx - 1), Math.max(Y, ry - 1), Math.min(W, rw + 2), Math.min((Y + H) - Math.max(Y, ry - 1), rh + 2));
+          // dark right half + mid body
+          g.fillStyle = shade;
+          g.fillRect(rx, ry, rw, rh);
+          g.fillStyle = mid;
+          g.fillRect(rx, ry, Math.max(2, Math.round(rw * 0.62)), Math.max(1, rh - 1));
+          // crisp top-left Spectrum highlight rim
+          g.fillStyle = hi;
+          g.fillRect(rx, ry, Math.max(2, Math.round(rw * 0.42)), Math.max(1, h1));
+        }
+      } else {
+        // Sculpted woodcut broadleaf canopy with rounded notched silhouette & ordered chiaroscuro dither
+        const cx = X + Math.floor(W / 2);
+        const crW = Math.max(4, Math.round(W * 0.84));
+        const crH = Math.max(6, Math.round(H * (botEdge ? 0.66 : 0.76)));
+        const crX = X + Math.floor((W - crW) / 2);
+        const crY = Y + Math.round(H * 0.10);
+        // trunk & ground ink shadow (strictly clamped to positive height within [Y, Y+H])
+        const tw = Math.max(2, u1 * 2);
+        const trunkTop = Math.min(Y + H - 1, crY + crH - 2);
+        const trunkH = Math.max(1, (Y + H) - trunkTop);
+        g.fillStyle = m.lo;
+        g.fillRect(X + Math.round(W * 0.16), Y + Math.round(H * 0.84), Math.max(3, Math.round(W * 0.68)), Math.max(2, Math.round(H * 0.14)));
+        g.fillRect(cx - Math.floor(tw / 2) - 1, trunkTop, tw + 2, trunkH);
+        g.fillStyle = trunkCol;
+        g.fillRect(cx - Math.floor(tw / 2), Math.min(Y + H - 1, trunkTop + 1), tw, Math.max(1, trunkH - 1));
+        // canopy ink outline (rounded notched woodcut oak silhouette)
+        g.fillStyle = m.lo;
+        g.fillRect(crX, crY + h1 * 2, crW, Math.max(3, crH - h1 * 3));
+        g.fillRect(crX + u1, crY, Math.max(2, crW - u1 * 2), crH);
+        // shaded underside fill
+        g.fillStyle = shade;
+        g.fillRect(crX + 1, crY + h1 * 2, Math.max(2, crW - 2), Math.max(2, crH - h1 * 3));
+        g.fillRect(crX + u1, crY + 1, Math.max(2, crW - u1 * 2), Math.max(2, crH - 2));
+        // lit upper-left foliage mass
+        g.fillStyle = mid;
+        g.fillRect(crX + 1, crY + h1 * 2, Math.max(2, Math.round(crW * 0.68)), Math.max(2, Math.round(crH * 0.56)));
+        g.fillRect(crX + u1, crY + 1, Math.max(2, Math.round(crW * 0.60)), Math.max(2, Math.round(crH * 0.52)));
+        // ordered checkerboard woodcut dither across upper crown
+        g.fillStyle = hi;
+        const stepX = Math.max(1, u1);
+        const stepY = Math.max(1, h1 * 2);
+        for (let dy = 0; dy < Math.round(crH * 0.42); dy += stepY) {
+          for (let dx = 0; dx < Math.round(crW * 0.52); dx += stepX) {
+            if (((dx / stepX + dy / stepY) & 1) === 0) {
+              g.fillRect(crX + u1 + dx, crY + 1 + dy, Math.max(1, stepX - (stepX > 2 ? 1 : 0)), Math.max(1, h1));
+            }
+          }
+        }
+        // top specular leaf crest
+        g.fillRect(crX + u1, crY + 1, Math.max(2, Math.round(crW * 0.40)), Math.max(1, h1));
+      }
+      // crisp 2x2 pixel blossom / fruit / autumn spark / snow cap
+      if (m.acc) {
+        g.fillStyle = m.acc;
+        const bx = X + Math.round(W * (0.22 + (s * 0.46)));
+        const by = Y + Math.round(H * (0.18 + ((s * 3.7) % 1) * 0.36));
+        g.fillRect(bx, by, Math.max(2, u1), Math.max(2, h1 * 2));
+        if (s > 0.45) {
+          const bx2 = X + Math.round(W * (0.58 - (s * 0.32)));
+          const by2 = Y + Math.round(H * (0.44 + ((s * 5.3) % 1) * 0.2));
+          g.fillRect(bx2, by2, Math.max(1, u1), Math.max(1, h1 * 2));
+        }
+      }
+      return !o.plain;
+    }
+
     case 'soil':
     case 'soil_wet': {
       const padL = mask & 8 ? Math.max(1, u1) : 0;
@@ -3844,41 +4238,33 @@ function paintMicroDetail(
         g.fillStyle = m.hi;
         g.fillRect(X + padL, ry + 1, span, ridgeH);
         g.fillStyle = m.lo;
-        g.fillRect(X + padL, ry + 1 + ridgeH, span, Math.max(1, Math.round(H / 10)));
-        if (m.kind === 'soil_wet' && m.acc && ((r + Math.floor(s * 7)) % 2 === 0)) {
+        g.fillRect(X + padL, ry + 1 + ridgeH, span, Math.max(1, Math.round(H / 9)));
+        // ordered woodcut highlight ticks on ridge crest
+        if (m.acc && ((r + Math.floor(s * 7)) % 2 === 0)) {
           const sx = X + padL + Math.round(((s * 19 + r * 0.37) % 1) * Math.max(1, span - u1 * 3));
           g.fillStyle = m.acc;
-          g.fillRect(sx, ry + 1 + ridgeH, Math.max(2, u1 * 2), 1);
+          g.fillRect(sx, m.kind === 'soil_wet' ? ry + 1 + ridgeH : ry + 1, Math.max(2, u1 * 2), 1);
         }
       }
-      // small soil clods
       g.fillStyle = m.lo;
       const cx0 = X + padL + Math.round(((s * 13) % 1) * Math.max(1, span - 2));
       g.fillRect(cx0, Y + Math.round(H * 0.32), u1, h1);
-      if (m.acc) {
-        g.fillStyle = m.acc;
-        const cx1 = X + padL + Math.round(((s * 29) % 1) * Math.max(1, span - 2));
-        g.fillRect(cx1, Y + Math.round(H * 0.74), u1, h1);
-      }
       return !o.plain && (o.ch === '≡' || o.ch === '═');
     }
 
     case 'crop': {
-      // soft furrow extensions at left/right if connected to soil neighbors
       const ry0 = Y + Math.round(H * 0.25);
       const ry1 = Y + Math.round(H * 0.72);
       g.fillStyle = m.lo;
       if (mask & 8) g.fillRect(X, ry0, Math.max(2, u1 * 2), 1);
       if (mask & 2) g.fillRect(X + W - Math.max(2, u1 * 2), ry0, Math.max(2, u1 * 2), 1);
-      // rounded loam planting mound beneath crop glyph
-      const mw = Math.max(4, Math.round(W * 0.72));
+      const mw = Math.max(4, Math.round(W * 0.76));
       const mx = X + Math.floor((W - mw) / 2);
-      const mh = Math.max(2, Math.round(H * 0.2));
+      const mh = Math.max(2, Math.round(H * 0.22));
       g.fillStyle = m.lo;
       g.fillRect(mx, ry1, mw, mh);
       g.fillStyle = m.hi;
       g.fillRect(mx + 1, Math.max(Y, ry1 - 1), Math.max(2, mw - 2), 1);
-      // tiny basal leaf flecks once sprouted
       if (v >= 1 && m.acc) {
         g.fillStyle = m.acc;
         g.fillRect(Math.max(X, mx - 1), ry1, u1, h1);
@@ -3888,81 +4274,84 @@ function paintMicroDetail(
     }
 
     case 'grass': {
-      // organic turf strip or winter snow drift
       if (v === 3) {
-        if (s < 0.55) {
+        // Winter: stepped cobalt-cyan snow drifts with crisp white pixel crests
+        if (s < 0.62) {
           const sx = X + Math.round(((s * 17) % 1) * Math.max(1, W - 4));
           const sy = Y + Math.round(((s * 23) % 1) * Math.max(1, H - 3));
-          const sw = Math.max(3, Math.round(W * 0.42));
+          const sw = Math.max(3, Math.round(W * 0.48));
           g.fillStyle = m.hi;
           g.fillRect(sx, sy, Math.min(sw, X + W - sx), 1);
-          g.fillStyle = m.lo;
+          g.fillStyle = m.acc ?? m.lo;
           g.fillRect(sx + 1, Math.min(Y + H - 1, sy + 1), Math.max(1, Math.min(sw - 1, X + W - sx - 1)), 1);
         }
         return false;
       }
-      // soft meadow turf micro-patch
-      if (s > 0.35 && s < 0.72) {
+      // Subtle woodcut chiaroscuro turf stipple
+      if (s > 0.28 && s < 0.78) {
         const px0 = X + Math.round(((s * 19) % 1) * Math.max(1, W - 4));
         const py0 = Y + Math.round(((s * 31) % 1) * Math.max(1, H - 4));
-        const pw = Math.max(2, Math.round(W * 0.38));
+        const pw = Math.max(2, Math.round(W * 0.42));
         g.fillStyle = m.lo;
         g.fillRect(px0, py0 + 1, Math.min(pw, X + W - px0), h1);
       }
-      // crisp paired grass blades on ~45% of meadow cells
-      if (((s * 11) % 1) < 0.45 && o.ch === ' ') {
+      // Minimalist Sword & Sworcery twin reed blades
+      if (((s * 11) % 1) < 0.5 && o.ch === ' ') {
         const bx = X + 1 + Math.round(((s * 37) % 1) * Math.max(1, W - 4));
-        const by = Y + Math.round(H * 0.42) + Math.round(((s * 43) % 1) * Math.max(1, H * 0.35));
-        const bh = Math.max(2, Math.round(H * 0.16));
+        const by = Y + Math.round(H * 0.38) + Math.round(((s * 43) % 1) * Math.max(1, H * 0.34));
+        const bh = Math.max(2, Math.round(H * 0.2));
+        g.fillStyle = m.lo;
+        g.fillRect(bx, Math.min(Y + H - 1, by + bh), 4, 1);
         g.fillStyle = m.hi;
         g.fillRect(bx, by, 1, bh);
         if (bx + 2 < X + W) g.fillRect(bx + 2, by + 1, 1, Math.max(1, bh - 1));
       }
-      // wild clover / blossom micro-buds
-      if (m.acc && s > 0.86) {
+      // Spectrum jewel wildflower pixel sparks
+      if (m.acc && s > 0.87) {
+        const fx = X + 1 + Math.round(((s * 53) % 1) * Math.max(1, W - 3));
+        const fy = Y + 1 + Math.round(((s * 61) % 1) * Math.max(1, H - 3));
+        g.fillStyle = m.lo;
+        g.fillRect(fx - 1, fy, Math.max(2, u1) + 2, Math.max(2, h1) + 1);
         g.fillStyle = m.acc;
-        const fx = X + Math.round(((s * 53) % 1) * Math.max(1, W - 2));
-        const fy = Y + Math.round(((s * 61) % 1) * Math.max(1, H - 2));
-        g.fillRect(fx, fy, Math.max(1, u1), Math.max(1, h1));
+        g.fillRect(fx, fy, Math.max(1, u1), Math.max(1, h1 * 2));
       }
-      // border grass overhang next to paths or water
+      // Crisp border grass teeth overhanging paths or water
       if (mask) {
         g.fillStyle = m.hi;
-        if (mask & 1) g.fillRect(X + 1, Y, Math.max(2, Math.round(W * 0.3)), h1);
-        if (mask & 4) g.fillRect(X + Math.round(W * 0.4), Y + H - h1, Math.max(2, Math.round(W * 0.3)), h1);
-        if (mask & 8) g.fillRect(X, Y + Math.round(H * 0.3), u1, Math.max(2, Math.round(H * 0.25)));
-        if (mask & 2) g.fillRect(X + W - u1, Y + Math.round(H * 0.45), u1, Math.max(2, Math.round(H * 0.25)));
+        if (mask & 1) g.fillRect(X + 1, Y, Math.max(2, Math.round(W * 0.34)), h1);
+        if (mask & 4) g.fillRect(X + Math.round(W * 0.36), Y + H - h1, Math.max(2, Math.round(W * 0.34)), h1);
+        if (mask & 8) g.fillRect(X, Y + Math.round(H * 0.3), u1, Math.max(2, Math.round(H * 0.28)));
+        if (mask & 2) g.fillRect(X + W - u1, Y + Math.round(H * 0.44), u1, Math.max(2, Math.round(H * 0.28)));
       }
       return false;
     }
 
     case 'flower': {
-      // basal emerald rosette leaves + diagonal secondary buds
-      const cy = Y + Math.round(H * 0.62);
+      // Woodcut emerald calyx + bright Spectrum blossom pixel cluster
+      const cy = Y + Math.round(H * 0.64);
       const cx = X + Math.round(W * 0.5);
       g.fillStyle = m.lo;
-      g.fillRect(Math.max(X, cx - u1 * 3), cy, Math.min(W, u1 * 6), Math.max(2, h1 * 2));
+      g.fillRect(Math.max(X, cx - u1 * 3), cy, Math.min(W, u1 * 6), Math.max(2, h1 * 2 + 1));
       g.fillStyle = m.hi;
       g.fillRect(Math.max(X, cx - u1 * 2), cy, Math.max(1, u1 * 2), h1);
       g.fillRect(Math.min(X + W - u1 * 2, cx + 1), cy + h1, Math.max(1, u1 * 2), h1);
       if (m.acc && v !== 3) {
         g.fillStyle = m.acc;
-        g.fillRect(X + u1, Y + Math.round(H * 0.22), Math.max(1, u1), Math.max(1, h1));
-        g.fillRect(X + W - u1 * 2, Y + Math.round(H * 0.72), Math.max(1, u1), Math.max(1, h1));
+        g.fillRect(X + u1, Y + Math.round(H * 0.22), Math.max(1, u1), Math.max(1, h1 * 2));
+        g.fillRect(X + W - u1 * 2, Y + Math.round(H * 0.72), Math.max(1, u1), Math.max(1, h1 * 2));
       }
       return false;
     }
 
     case 'field': {
-      // scattered loam clods & tiny surface stones
       const px0 = X + Math.round(((s * 23) % 1) * Math.max(1, W - 3));
       const py0 = Y + Math.round(((s * 31) % 1) * Math.max(1, H - 3));
       const px1 = X + Math.round(((s * 47) % 1) * Math.max(1, W - 3));
       const py1 = Y + Math.round(((s * 59) % 1) * Math.max(1, H - 3));
       g.fillStyle = m.lo;
-      g.fillRect(px0, py0, Math.max(1, u1 + 1), h1);
+      g.fillRect(px0, py0, Math.max(2, u1 + 1), h1);
       g.fillStyle = m.hi;
-      g.fillRect(px1, py1, u1, h1);
+      g.fillRect(px1, py1, Math.max(1, u1), h1);
       if (mask && m.acc) {
         g.fillStyle = m.acc;
         if (mask & 8) g.fillRect(X, Y + Math.round(H * 0.35), u1, Math.max(2, h1 * 2));
@@ -3972,7 +4361,7 @@ function paintMicroDetail(
     }
 
     case 'path': {
-      // staggered 2x3 hand-laid cobblestones with crisp non-wrapping mortar seams & subtle upper bevels
+      // Heavy-ink woodcut cobblestones with crisp slate-cyan top bevels & pure #000000 mortar
       const rows = 3;
       const rowH = H / rows;
       for (let r = 0; r < rows; r++) {
@@ -3990,30 +4379,36 @@ function paintMicroDetail(
           const tone = (r * 3 + c + Math.floor(s * 11)) % 3;
           if (tone !== 0) {
             g.fillStyle = tone === 1 ? m.hi : (m.acc ?? m.hi);
-            g.fillRect(sx, y0 + 1, sw, 1);
+            g.fillRect(sx, y0 + 1, Math.max(1, sw - 1), 1);
           }
           g.fillStyle = m.lo;
           g.fillRect(sx, y0 + bh, sw, 1);
         }
-        // vertical mortar joint cleanly between the two stones
         g.fillStyle = m.lo;
-        g.fillRect(X + Math.max(1, split - 1), y0, 1, bh);
+        g.fillRect(X + Math.max(1, split - 1), y0, 1, bh + 1);
+      }
+      // Crisp stone kerb edging alongside grass/field
+      if (mask) {
+        g.fillStyle = m.hi;
+        if (mask & 8) g.fillRect(X, Y, 1, H);
+        if (mask & 2) g.fillRect(X + W - 1, Y, 1, H);
+        if (mask & 1) g.fillRect(X, Y, W, 1);
+        if (mask & 4) g.fillRect(X, Y + H - 1, W, 1);
       }
       return !o.plain && o.ch === '▪';
     }
 
     case 'sand': {
-      // wind-rippled beach dune lines + occasional seashell speck
       const yA = Y + Math.round(H * (0.28 + (s % 0.14)));
       const yB = Y + Math.round(H * (0.68 + ((s * 3) % 0.14)));
       const xA = X + Math.round(W * 0.12);
       const xB = X + Math.round(W * 0.25);
       g.fillStyle = m.hi;
-      g.fillRect(xA, yA, Math.max(2, Math.round(W * 0.55)), 1);
+      g.fillRect(xA, yA, Math.max(2, Math.round(W * 0.56)), 1);
       g.fillStyle = m.lo;
-      g.fillRect(xA + 1, Math.min(Y + H - 1, yA + 1), Math.max(2, Math.round(W * 0.5)), 1);
+      g.fillRect(xA + 1, Math.min(Y + H - 1, yA + 1), Math.max(2, Math.round(W * 0.52)), 1);
       g.fillStyle = m.hi;
-      g.fillRect(xB, Math.min(Y + H - 2, yB), Math.max(2, Math.round(W * 0.5)), 1);
+      g.fillRect(xB, Math.min(Y + H - 2, yB), Math.max(2, Math.round(W * 0.52)), 1);
       if (v === 1) {
         g.fillStyle = m.lo;
         g.fillRect(X, Y + Math.round(H * 0.82), W, Math.max(1, Math.round(H * 0.18)));
@@ -4026,9 +4421,8 @@ function paintMicroDetail(
     }
 
     case 'bridge': {
-      // 4 vertical wood plank slats + nailheads + exposed timber guardrails
-      const railTop = (mask & 1) ? Math.max(2, Math.round(H * 0.18)) : 0;
-      const railBot = (mask & 4) ? Math.max(2, Math.round(H * 0.18)) : 0;
+      const railTop = (mask & 1) ? Math.max(2, Math.round(H * 0.2)) : 0;
+      const railBot = (mask & 4) ? Math.max(2, Math.round(H * 0.2)) : 0;
       const deckY = Y + railTop;
       const deckH = Math.max(2, H - railTop - railBot);
       const planks = 4;
@@ -4036,12 +4430,10 @@ function paintMicroDetail(
         const px0 = X + Math.round((i * W) / planks);
         const px1 = X + Math.round(((i + 1) * W) / planks);
         const pw = Math.max(1, px1 - px0 - 1);
-        g.fillStyle = ((i + v) & 1) ? m.hi : m.lo;
+        g.fillStyle = ((i + v) & 1) ? m.hi : mix(m.hi, '#000000', 0.36);
         g.fillRect(px0, deckY, pw, deckH);
-        // plank gap
         g.fillStyle = m.lo;
         if (px1 - 1 >= px0) g.fillRect(px1 - 1, deckY, 1, deckH);
-        // nailheads near ends
         if (m.acc && pw >= 2) {
           g.fillStyle = m.acc;
           g.fillRect(px0 + 1, deckY + 1, 1, 1);
@@ -4077,46 +4469,56 @@ function paintMicroDetail(
     }
 
     case 'water': {
-      // stepped shallow shelf + rounded lily-pad leaf + drifting caustic ribbons
+      // ZX Spectrum ultramarine woodcut water: dithered shallow shelf + electric cyan & white pixel caustics
       if (mask) {
         g.fillStyle = m.hi;
-        const bandX = Math.max(2, Math.round(W * 0.25));
+        const bandX = Math.max(2, Math.round(W * 0.24));
         const bandY = Math.max(2, Math.round(H * 0.16));
         if (mask & 1) g.fillRect(X, Y, W, bandY);
         if (mask & 4) g.fillRect(X, Y + H - bandY, W, bandY);
         if (mask & 8) g.fillRect(X, Y, bandX, H);
         if (mask & 2) g.fillRect(X + W - bandX, Y, bandX, H);
+        // crisp ink shoreline undercut
+        g.fillStyle = m.lo;
+        if (mask & 1) g.fillRect(X, Y, W, 1);
+        if (mask & 8) g.fillRect(X, Y, 1, H);
       }
       if (o.ch === '◡' || o.ch === '⌓') {
         if (m.acc) {
-          const pw = Math.max(4, Math.round(W * 0.72));
-          const ph = Math.max(3, Math.round(H * 0.34));
+          const pw = Math.max(4, Math.round(W * 0.74));
+          const ph = Math.max(3, Math.round(H * 0.36));
           const lx = X + Math.floor((W - pw) / 2);
           const ly = Y + Math.floor((H - ph) / 2);
+          g.fillStyle = m.lo;
+          g.fillRect(lx - 1, ly - 1, pw + 2, ph + 2);
           g.fillStyle = m.acc;
           g.fillRect(lx, ly, pw, ph);
           g.fillStyle = m.lo;
           g.fillRect(lx + Math.floor(pw * 0.65), ly, Math.max(1, u1), Math.max(1, Math.floor(ph / 2)));
+          if (s < 0.38) {
+            g.fillStyle = '#ff20a8'; // tiny lotus blossom spark
+            g.fillRect(lx + Math.floor(pw * 0.28), ly + 1, Math.max(1, u1), Math.max(1, h1));
+          }
         }
         return false;
       }
-      // animated subtle wave caustic bars
+      // Stepped electric-cyan & white caustic wave bars
       const phase = ((v * 2 + Math.floor(s * 16)) % 8) / 8;
-      const rw = Math.max(2, Math.round(W * 0.48));
+      const rw = Math.max(2, Math.round(W * 0.5));
       const rx1 = X + Math.round(phase * Math.max(1, W - rw));
       const rx2 = X + Math.round(((phase + 0.5) % 1) * Math.max(1, W - rw));
       g.fillStyle = m.hi;
-      g.fillRect(rx1, Y + Math.round(H * 0.3), rw, 1);
-      g.fillRect(rx2, Y + Math.round(H * 0.72), Math.max(2, rw - 1), 1);
-      if (mask && m.acc && s < 0.4) {
+      g.fillRect(rx1, Y + Math.round(H * 0.28), rw, 1);
+      g.fillRect(rx2, Y + Math.round(H * 0.70), Math.max(2, rw - 1), 1);
+      if (m.acc && ((v + Math.floor(s * 11)) % 4 === 0)) {
         g.fillStyle = m.acc;
-        g.fillRect(X + Math.round(W * 0.3), Y + Math.round(H * 0.52), Math.max(2, u1 * 2), h1);
+        g.fillRect(rx1 + 1, Y + Math.round(H * 0.28), Math.max(1, u1), 1);
       }
       return false;
     }
 
     case 'roof': {
-      // 3 staggered shingle/tile courses with crisp 1px overhang shadows, sunlit lip highlights & snow
+      // Woodblock jewel shingles: bold #000000 ink tile seams + crisp Spectrum highlight teeth
       const courses = 3;
       const snow = (v & 4) !== 0;
       for (let r = 0; r < courses; r++) {
@@ -4132,25 +4534,22 @@ function paintMicroDetail(
           g.fillStyle = m.acc;
           g.fillRect(X + split, y0, Math.max(2, W - split), 1);
         }
-        // course overhang shadow & staggered vertical seam
         g.fillStyle = m.lo;
         g.fillRect(X, y0 + ch0 - 1, W, 1);
         g.fillRect(X + Math.min(W - 1, split), y0, 1, ch0);
       }
       if (mask & 1) {
-        // sunlit roof ridge beam
         g.fillStyle = m.hi;
-        g.fillRect(X, Y, W, Math.max(1, h1));
+        g.fillRect(X, Y, W, Math.max(1, h1 + 1));
       }
       if (mask & 4) {
-        // overhanging eaves shadow & fascia lip
         g.fillStyle = m.hi;
         g.fillRect(X, Y + H - Math.max(2, h1 * 2), W, 1);
         g.fillStyle = m.lo;
         g.fillRect(X, Y + H - 1, W, 1);
       }
-      if (snow && m.acc && s < 0.6) {
-        const sw = Math.max(3, Math.round(W * 0.55));
+      if (snow && m.acc && s < 0.65) {
+        const sw = Math.max(3, Math.round(W * 0.58));
         g.fillStyle = m.acc;
         g.fillRect(X + Math.round(((s * 7) % 1) * Math.max(1, W - sw)), Y + 1, sw, Math.max(1, h1));
       }
@@ -4158,7 +4557,6 @@ function paintMicroDetail(
     }
 
     case 'roof_edge': {
-      // ridge bar bevels for horizontal '▄' ridge caps (triangles '◢'/'◣' get beveled right after fill)
       if (o.ch === '▄') {
         g.fillStyle = m.hi;
         g.fillRect(X, Y + Math.floor(H / 2), W, Math.max(1, h1));
@@ -4171,7 +4569,7 @@ function paintMicroDetail(
     case 'wall': {
       const foundation = (mask & 4) !== 0;
       if (foundation) {
-        // ashlar stone foundation masonry (2 rows of offset stone blocks)
+        // Woodcut ashlar stone foundation blocks with #000000 ink mortar
         for (let r = 0; r < 2; r++) {
           const y0 = Y + Math.round((r * H) / 2);
           const bh = Math.max(2, Math.round(H / 2));
@@ -4183,7 +4581,7 @@ function paintMicroDetail(
           g.fillRect(X + cut, y0, 1, bh);
         }
       } else {
-        // horizontal timber clapboard siding (3 courses)
+        // Linocut horizontal timber clapboard siding (3 crisp courses)
         for (let r = 0; r < 3; r++) {
           const y0 = Y + Math.round((r * H) / 3);
           const bh = Math.max(2, Math.round(H / 3));
@@ -4193,18 +4591,18 @@ function paintMicroDetail(
           g.fillRect(X, y0 + bh - 1, W, 1);
         }
       }
-      // eaves cast shadow at top of wall under roof
+      // Cross-hatched eave shadow band under roof
       if (mask & 1) {
+        const sh = Math.max(2, Math.round(H * 0.3));
         g.fillStyle = m.lo;
-        g.fillRect(X, Y, W, Math.max(2, Math.round(H * 0.28)));
-        if (v === 1 && m.acc && s < 0.55) {
-          // crisp snow/icicle tips under eaves
+        g.fillRect(X, Y, W, sh);
+        if (v === 1 && m.acc && s < 0.6) {
           g.fillStyle = m.acc;
           g.fillRect(X + Math.round(W * 0.25), Y + 1, Math.max(1, u1), Math.max(2, h1 * 2));
           g.fillRect(X + Math.round(W * 0.72), Y + 1, Math.max(1, u1), Math.max(2, h1 * 2));
         }
       }
-      // heavy corner timber posts on exposed left/right ends
+      // Heavy ink-framed corner timber posts
       if (mask & 8) {
         const pw = Math.max(2, Math.round(W * 0.28));
         g.fillStyle = m.lo;
@@ -4223,31 +4621,31 @@ function paintMicroDetail(
     }
 
     case 'window': {
-      // framed 4-pane window with wooden mullions, sill & interior warm/sky reflection
+      // Recessed ink-framed 4-pane window with bright cyan/yellow glass + white specular diagonal pixel
       const fw = Math.max(1, Math.round(W * 0.14));
       const fh = Math.max(2, Math.round(H * 0.12));
       const gx = X + fw;
       const gy = Y + fh;
       const gw = Math.max(3, W - fw * 2);
       const gh = Math.max(4, H - fh * 2 - 1);
-      // outer shadow + wooden surround frame
       g.fillStyle = m.lo;
       g.fillRect(X, Y, W, H);
       g.fillStyle = m.hi;
       g.fillRect(X, Y + fh, W, gh + fh);
-      // glass panes
       g.fillStyle = m.acc ?? m.hi;
       g.fillRect(gx, gy, gw, gh);
-      // subtle pane shading on bottom-right pane + sky glint on top-left
+      // subtle shading on bottom panes when unlit, crisp white pixel glint on top-left pane
       if (!v) {
-        g.fillStyle = m.lo;
+        g.fillStyle = mix(m.acc ?? m.hi, '#000000', 0.45);
         g.fillRect(gx, gy + Math.floor(gh / 2), gw, Math.ceil(gh / 2));
       }
-      // cross mullions
+      g.fillStyle = '#ffffff';
+      g.fillRect(gx + 1, gy + 1, Math.max(1, u1), Math.max(1, h1));
+      // bold ink cross mullions
       g.fillStyle = m.lo;
       g.fillRect(gx + Math.floor(gw / 2), gy, 1, gh);
       g.fillRect(gx, gy + Math.floor(gh / 2), gw, 1);
-      // prominent timber window sill at bottom
+      // sill
       g.fillStyle = m.hi;
       g.fillRect(X, Math.min(Y + H - 2, gy + gh), W, Math.max(1, fh));
       return !o.plain && o.ch === '▦';
@@ -4257,7 +4655,6 @@ function paintMicroDetail(
       const open = v === 1;
       const jw = Math.max(1, Math.round(W * 0.16));
       const lintel = Math.max(2, Math.round(H * 0.14));
-      // door frame jambs + header lintel
       g.fillStyle = m.lo;
       g.fillRect(X, Y, W, H);
       g.fillStyle = m.hi;
@@ -4269,13 +4666,11 @@ function paintMicroDetail(
       const iw = Math.max(2, W - jw * 2);
       const ih = Math.max(3, H - lintel - 2);
       if (open) {
-        // warm golden room interior + swung inner door leaf on left
         g.fillStyle = m.acc ?? m.hi;
         g.fillRect(ix, iy, iw, ih);
         g.fillStyle = m.lo;
         g.fillRect(ix, iy, Math.max(2, Math.round(iw * 0.34)), ih);
       } else {
-        // paneled wood door leaf + recessed upper/lower panels + brass latch
         g.fillStyle = m.hi;
         g.fillRect(ix, iy, iw, ih);
         g.fillStyle = m.lo;
@@ -4288,14 +4683,12 @@ function paintMicroDetail(
           g.fillRect(ix + Math.max(1, iw - 2), iy + Math.round(ih * 0.48), Math.max(1, u1), Math.max(1, h1));
         }
       }
-      // threshold sill
       g.fillStyle = m.hi;
       g.fillRect(X, Y + H - 2, W, 1);
       return !o.plain && (o.ch === '▮' || o.ch === '▯');
     }
 
     case 'cliff': {
-      // stratified sedimentary rock ledges + vertical fissures + exposed top brow highlight
       for (let r = 0; r < 3; r++) {
         const y0 = Y + Math.round((r * H) / 3);
         const bh = Math.max(2, Math.round(H / 3));
@@ -4305,18 +4698,17 @@ function paintMicroDetail(
         g.fillRect(X + cut, y0, 1, bh);
         if ((r + Math.floor(s * 7)) % 2 === 0 && m.acc) {
           g.fillStyle = m.acc;
-          g.fillRect(X + Math.round(W * 0.15), y0 + 1, Math.max(2, Math.round(W * 0.45)), 1);
+          g.fillRect(X + Math.round(W * 0.15), y0 + 1, Math.max(2, Math.round(W * 0.48)), 1);
         }
       }
       if (mask & 1) {
         g.fillStyle = v === 1 && m.acc ? m.acc : m.hi;
-        g.fillRect(X, Y, W, Math.max(2, Math.round(H * 0.2)));
+        g.fillRect(X, Y, W, Math.max(2, Math.round(H * 0.22)));
       }
       return !o.plain && (o.ch === '▔' || o.ch === '▀');
     }
 
     case 'mwall': {
-      // rough-hewn cavern masonry + occasional ore glint
       for (let r = 0; r < 2; r++) {
         const y0 = Y + Math.round((r * H) / 2);
         const bh = Math.max(2, Math.round(H / 2));
@@ -4329,18 +4721,22 @@ function paintMicroDetail(
       }
       if (m.acc) {
         g.fillStyle = m.acc;
-        g.fillRect(X + Math.round(W * 0.55), Y + Math.round(H * 0.32), Math.max(1, u1), Math.max(1, h1));
+        g.fillRect(X + Math.round(W * 0.55), Y + Math.round(H * 0.32), Math.max(1, u1), Math.max(1, h1 * 2));
       }
       return false;
     }
 
     case 'floor': {
-      // 2 smooth hardwood plank lanes per cell with staggered plank end joints
+      // Rich burgundy-mahogany woodcut planks with crisp #000000 joints & subtle amber grain
       for (let r = 0; r < 2; r++) {
         const y0 = Y + Math.round((r * H) / 2);
         const bh = Math.max(2, Math.round(H / 2));
         g.fillStyle = m.hi;
         g.fillRect(X, y0 + 1, Math.max(2, W - 1), 1);
+        if (m.acc && ((v + r) & 1) === 0) {
+          g.fillStyle = m.acc;
+          g.fillRect(X + Math.round(W * 0.2), y0 + Math.max(2, Math.round(bh * 0.5)), Math.max(2, u1 * 2), 1);
+        }
         g.fillStyle = m.lo;
         g.fillRect(X, y0 + bh - 1, W, 1);
         if (((v + r) & 3) === 0) {
@@ -4351,10 +4747,16 @@ function paintMicroDetail(
     }
 
     case 'rug': {
-      // woven tapestry inner motif + crisp 1px border trim along exposed edges
+      // Avant-garde ZX Spectrum geometric diamond tapestry in magenta, electric cyan & gold
+      const cx = X + Math.floor(W / 2);
+      const cy = Y + Math.floor(H / 2);
       g.fillStyle = m.hi;
-      g.fillRect(X + Math.round(W * 0.25), Y + Math.round(H * 0.28), Math.max(1, u1), Math.max(1, h1));
-      g.fillRect(X + Math.round(W * 0.68), Y + Math.round(H * 0.64), Math.max(1, u1), Math.max(1, h1));
+      g.fillRect(cx - u1, cy - h1 * 2, Math.max(2, u1 * 2), Math.max(2, h1 * 4));
+      g.fillRect(cx - u1 * 2, cy - h1, Math.max(3, u1 * 4), Math.max(2, h1 * 2));
+      if (m.acc) {
+        g.fillStyle = m.acc;
+        g.fillRect(cx - Math.max(1, Math.floor(u1 / 2)), cy - Math.max(1, Math.floor(h1 / 2)), Math.max(1, u1), Math.max(1, h1 * 2));
+      }
       if (mask) {
         g.fillStyle = m.acc ?? m.hi;
         if (mask & 1) g.fillRect(X, Y + 1, W, 1);
@@ -4369,7 +4771,6 @@ function paintMicroDetail(
     }
 
     case 'mfloor': {
-      // cracked stone floor + subtle pebbles
       if (v === 0) {
         g.fillStyle = m.lo;
         g.fillRect(X + Math.round(W * 0.2), Y + Math.round(H * 0.5), Math.max(2, Math.round(W * 0.5)), 1);
@@ -4382,83 +4783,109 @@ function paintMicroDetail(
     }
 
     case 'iwall': {
-      // wainscoted indoor paneling with mid molding rail
-      const railY = Y + Math.round(H * 0.45);
+      // Royal-indigo Spectrum wainscot with electric-cyan chair rail & vertical ink paneling
+      const railY = Y + Math.round(H * 0.44);
       g.fillStyle = m.hi;
       g.fillRect(X, Y + 1, W, 1);
+      g.fillStyle = m.acc ?? m.hi;
       g.fillRect(X, railY, W, Math.max(1, h1));
       g.fillStyle = m.lo;
       g.fillRect(X, railY + Math.max(1, h1), W, 1);
-      // lower wainscot vertical ribs
       const rbh = Math.max(2, Y + H - railY - 2);
       g.fillRect(X + Math.round(W * 0.32), railY + 2, 1, rbh);
       g.fillRect(X + Math.round(W * 0.72), railY + 2, 1, rbh);
       if (mask & 4) {
         g.fillStyle = m.hi;
         g.fillRect(X, Y + H - Math.max(2, Math.round(H * 0.16)), W, Math.max(2, Math.round(H * 0.16)));
+        g.fillStyle = m.lo;
+        g.fillRect(X, Y + H - 1, W, 1);
       }
       return !o.plain && (o.ch === '▄' || o.ch === '▓' || o.ch === '▒');
     }
 
     case 'bed': {
+      // Cobalt quilted bedspread with crisp white pillow & electric cyan checkerboard stitchwork
       const head = (mask & 8) !== 0;
-      // wooden frame outer trim
       g.fillStyle = m.lo;
       g.fillRect(X, Y, W, Math.max(2, Math.round(H * 0.14)));
       g.fillRect(X, Y + H - Math.max(2, Math.round(H * 0.14)), W, Math.max(2, Math.round(H * 0.14)));
       const innerY = Y + Math.max(2, Math.round(H * 0.14));
       const innerH = Math.max(4, H - Math.max(4, Math.round(H * 0.28)));
       if (head && m.acc) {
-        // crisp white pillow bolster + headboard wood rail
         g.fillStyle = m.lo;
-        g.fillRect(X, Y, Math.max(2, Math.round(W * 0.22)), H);
+        g.fillRect(X, Y, Math.max(2, Math.round(W * 0.24)), H);
+        g.fillStyle = '#c88038'; // timber headboard post
+        g.fillRect(X + 1, Y + 1, Math.max(1, Math.round(W * 0.14)), Math.max(2, H - 2));
         g.fillStyle = m.acc;
-        g.fillRect(X + Math.max(2, Math.round(W * 0.26)), innerY + 1, Math.max(3, Math.round(W * 0.56)), Math.max(3, innerH - 2));
+        g.fillRect(X + Math.max(2, Math.round(W * 0.28)), innerY + 1, Math.max(3, Math.round(W * 0.54)), Math.max(3, innerH - 2));
         g.fillStyle = m.hi;
         g.fillRect(X + Math.max(2, Math.round(W * 0.84)), innerY, Math.max(1, W - Math.round(W * 0.84)), innerH);
       } else {
-        // quilt blanket fold & stitched squares
         g.fillStyle = m.hi;
         g.fillRect(X + 1, innerY + 1, Math.max(2, W - 2), Math.max(1, Math.round(innerH * 0.22)));
         g.fillStyle = m.acc ?? m.hi;
-        g.fillRect(X + Math.round(W * 0.25), innerY + Math.round(innerH * 0.45), Math.max(2, u1 * 2), Math.max(2, h1 * 2));
+        g.fillRect(X + Math.round(W * 0.22), innerY + Math.round(innerH * 0.42), Math.max(2, u1 * 2), Math.max(2, h1 * 2));
+        g.fillStyle = m.hi;
+        g.fillRect(X + Math.round(W * 0.56), innerY + Math.round(innerH * 0.62), Math.max(2, u1 * 2), Math.max(2, h1 * 2));
       }
       return !o.plain && (o.ch === '▀' || o.ch === '░' || o.ch === '▒');
     }
 
     case 'table':
     case 'counter': {
-      // chamfered wooden slab + dark underside shadow
-      const topH = Math.max(3, Math.round(H * 0.56));
+      // Chamfered woodcut tabletop with crisp ink shadow + flickering pixel candle on tables
+      const topH = Math.max(3, Math.round(H * 0.54));
+      g.fillStyle = m.lo;
+      g.fillRect(X, Y, W, topH + 3);
       g.fillStyle = m.hi;
-      g.fillRect(X, Y + 1, W, topH);
+      g.fillRect(X + 1, Y + 1, Math.max(2, W - 2), topH);
       if (m.acc) {
         g.fillStyle = m.acc;
         g.fillRect(X + 1, Y + 1, Math.max(2, W - 2), 1);
       }
+      // table legs
       g.fillStyle = m.lo;
-      g.fillRect(X, Y + 1 + topH, W, Math.max(2, Math.round(H * 0.22)));
+      g.fillRect(X + 1, Y + 1 + topH, Math.max(1, u1), Math.max(2, H - topH - 2));
+      g.fillRect(X + W - Math.max(2, u1 + 1), Y + 1 + topH, Math.max(1, u1), Math.max(2, H - topH - 2));
+      if (m.kind === 'table' && s > 0.45) {
+        // tiny white pixel taper candle + yellow flame
+        const cx = X + Math.round(W * 0.5);
+        g.fillStyle = '#ffffff';
+        g.fillRect(cx, Y + Math.round(topH * 0.35), Math.max(1, u1), Math.max(2, h1 * 2));
+        g.fillStyle = (v & 1) ? '#ffff28' : '#ff9900';
+        g.fillRect(cx, Math.max(Y, Y + Math.round(topH * 0.35) - Math.max(1, h1)), Math.max(1, u1), Math.max(1, h1));
+      }
       return !o.plain && o.ch === '▀';
     }
 
     case 'fireplace': {
-      // stone masonry surround + glowing ember bed
-      const jamb = Math.max(2, Math.round(W * 0.18));
-      g.fillStyle = m.hi;
-      g.fillRect(X, Y, W, Math.max(2, Math.round(H * 0.16)));
+      // Ink-outlined stone masonry hearth + layered Spectrum red/orange/yellow pixel flames
+      const jamb = Math.max(2, Math.round(W * 0.2));
+      const mantel = Math.max(2, Math.round(H * 0.18));
       g.fillStyle = m.lo;
-      g.fillRect(X, Y, jamb, H);
-      g.fillRect(X + W - jamb, Y, jamb, H);
-      if (m.acc) {
-        g.fillStyle = m.acc;
-        g.fillRect(X + jamb, Y + H - Math.max(2, Math.round(H * 0.18)), Math.max(2, W - jamb * 2), Math.max(2, Math.round(H * 0.14)));
-      }
-      return false;
+      g.fillRect(X, Y, W, H);
+      g.fillStyle = m.hi;
+      g.fillRect(X, Y, W, mantel);
+      g.fillRect(X, Y, Math.max(1, jamb - 1), H);
+      g.fillRect(X + W - Math.max(1, jamb - 1), Y, Math.max(1, jamb - 1), H);
+      // inner firebox flames
+      const fx = X + jamb;
+      const fw = Math.max(2, W - jamb * 2);
+      const fy = Y + mantel + 1;
+      const fh = Math.max(3, H - mantel - 2);
+      g.fillStyle = '#ff2028';
+      g.fillRect(fx, fy + Math.round(fh * 0.35), fw, Math.max(2, Math.round(fh * 0.65)));
+      g.fillStyle = '#ff9900';
+      g.fillRect(fx + 1, fy + Math.round(fh * (v & 1 ? 0.2 : 0.32)), Math.max(1, fw - 2), Math.max(2, Math.round(fh * 0.55)));
+      g.fillStyle = '#ffff28';
+      g.fillRect(fx + Math.floor(fw * 0.3), fy + Math.round(fh * (v & 2 ? 0.4 : 0.5)), Math.max(1, Math.round(fw * 0.4)), Math.max(2, Math.round(fh * 0.4)));
+      return !o.plain;
     }
 
     case 'bookcase':
     case 'shelf': {
-      // 3 crisp wooden shelf tiers + vertical book spines or jars
+      // 3 crisp shelf tiers with vibrant Spectrum jewel book spines
+      const spineCols = ['#ff2030', '#00f0ff', '#ffff20', '#ff20a8', '#28ff38'];
       g.fillStyle = m.lo;
       g.fillRect(X, Y, W, H);
       for (let r = 0; r < 3; r++) {
@@ -4469,12 +4896,13 @@ function paintMicroDetail(
           for (let b = 0; b < 3; b++) {
             const bx = X + 1 + Math.round((b * (W - 2)) / 3);
             const bw = Math.max(1, Math.round((W - 2) / 3) - 1);
-            g.fillStyle = ((b + r + v) & 1) ? (m.acc ?? m.hi) : m.hi;
+            g.fillStyle = spineCols[(b + r * 2 + v) % spineCols.length];
             g.fillRect(bx, top + 1, bw, Math.max(2, sh - 1));
           }
         } else if (m.acc) {
           g.fillStyle = m.acc;
           g.fillRect(X + Math.round(W * 0.22), top + 2, Math.max(2, u1 * 2), Math.max(2, sh - 2));
+          g.fillStyle = '#ffff28';
           g.fillRect(X + Math.round(W * 0.64), top + 3, Math.max(2, u1), Math.max(2, sh - 3));
         }
         g.fillStyle = m.hi;
@@ -4483,8 +4911,79 @@ function paintMicroDetail(
       return !o.plain && (o.ch === '▤' || o.ch === '▌' || o.ch === '▐');
     }
 
+    case 'tv': {
+      // Retro ZX Spectrum CRT television: obsidian cabinet, twin antennae, electric-cyan scanline screen
+      const padX = Math.max(1, u1);
+      const topY = Y + Math.max(2, Math.round(H * 0.16));
+      const boxH = Math.max(5, Math.round(H * 0.72));
+      // rabbit-ear antennae
+      g.fillStyle = '#80a0d8';
+      g.fillRect(X + Math.round(W * 0.28), Y + 1, 1, Math.max(2, topY - Y));
+      g.fillRect(X + Math.round(W * 0.68), Y + 1, 1, Math.max(2, topY - Y));
+      // cabinet bezel
+      g.fillStyle = m.lo;
+      g.fillRect(X, topY, W, boxH);
+      g.fillStyle = '#405088';
+      g.fillRect(X, topY, W, 1);
+      // glowing electric-cyan CRT glass
+      const sx = X + padX;
+      const sy = topY + Math.max(1, h1);
+      const sw = Math.max(3, W - padX * 2);
+      const sh = Math.max(3, boxH - Math.max(3, h1 * 3));
+      g.fillStyle = m.hi;
+      g.fillRect(sx, sy, sw, sh);
+      // subtle dark CRT scanline bar + animated broadcast blip
+      g.fillStyle = '#082058';
+      for (let ly = sy + 1; ly < sy + sh; ly += 2) g.fillRect(sx, ly, sw, 1);
+      g.fillStyle = '#ffffff';
+      g.fillRect(sx + 1, sy + 1, Math.max(1, u1), 1);
+      if (m.acc) {
+        g.fillStyle = m.acc;
+        g.fillRect(sx + Math.round(sw * (0.3 + (v & 1) * 0.25)), sy + Math.floor(sh * 0.5), Math.max(1, u1), Math.max(1, h1));
+      }
+      return !o.plain;
+    }
+
+    case 'cal': {
+      // Crisp wall calendar with vivid red header bar & ink date dots
+      const pad = Math.max(1, u1);
+      const cw0 = Math.max(4, W - pad * 2);
+      const ch0 = Math.max(6, Math.round(H * 0.76));
+      const cx0 = X + pad;
+      const cy0 = Y + Math.round(H * 0.12);
+      g.fillStyle = m.lo;
+      g.fillRect(cx0 - 1, cy0 - 1, cw0 + 2, ch0 + 2);
+      g.fillStyle = m.hi;
+      g.fillRect(cx0, cy0, cw0, ch0);
+      g.fillStyle = m.acc ?? '#ff2030';
+      g.fillRect(cx0, cy0, cw0, Math.max(2, Math.round(ch0 * 0.28)));
+      g.fillStyle = m.lo;
+      const gy0 = cy0 + Math.max(3, Math.round(ch0 * 0.42));
+      g.fillRect(cx0 + 1, gy0, Math.max(1, cw0 - 2), 1);
+      g.fillRect(cx0 + 1, gy0 + 2, Math.max(1, cw0 - 3), 1);
+      return !o.plain;
+    }
+
+    case 'kitchen': {
+      // Cast-iron woodcut stove with glowing Spectrum red/orange burner coil
+      g.fillStyle = m.lo;
+      g.fillRect(X, Y + 1, W, Math.max(4, H - 2));
+      g.fillStyle = m.hi;
+      g.fillRect(X + 1, Y + 1, Math.max(2, W - 2), 1);
+      const bw = Math.max(3, Math.round(W * 0.56));
+      const bh = Math.max(3, Math.round(H * 0.34));
+      const bx = X + Math.floor((W - bw) / 2);
+      const by = Y + Math.round(H * 0.24);
+      g.fillStyle = m.acc ?? '#ff4020';
+      g.fillRect(bx, by, bw, bh);
+      g.fillStyle = v ? '#ffff28' : '#ff9900';
+      g.fillRect(bx + 1, by + 1, Math.max(1, bw - 2), Math.max(1, bh - 2));
+      g.fillStyle = '#ffffff';
+      g.fillRect(X + 2, Y + Math.round(H * 0.74), Math.max(2, W - 4), 1);
+      return !o.plain;
+    }
+
     case 'bath': {
-      // ceramic tile coping rim around exposed edges + soft aqua ripples
       const rimX = Math.max(2, u1 * 2);
       const rimY = Math.max(2, Math.round(H * 0.16));
       if (mask && m.acc) {
@@ -4501,7 +5000,6 @@ function paintMicroDetail(
     }
 
     case 'dock_step': {
-      // stone doorstep threshold apron in front of doorway
       const sw = Math.max(4, Math.round(W * 0.84));
       const sx = X + Math.floor((W - sw) / 2);
       const sh = Math.max(3, Math.round(H * 0.44));
@@ -4521,6 +5019,6 @@ function paintMicroDetail(
 export function frameSignature(frame: OutCell[][]): string {
   let s = '';
   // the seed decides which high-res pattern a texture cell shows, so it must trigger repaints too
-  for (const row of frame) for (const o of row) s += o.ch + o.fg + o.bg + (o.bold ? 1 : 0) + (o.glow ? 'g' : '') + (o.seed ? (o.seed * 97) | 0 : '') + (o.foam ? 'f' + o.foam + o.foamCol : '') + (o.plot ? 'p' + o.plot + o.plotCol : '') + (o.aoe ? 'a' + o.aoe + o.aoeCol : '') + (o.aoePrimary ? 'P' : '') + (o.face ? `F${o.face[0]},${o.face[1]}` : '') + (o.riding ? 'R' : '') + (o.detail ? 'd' + o.detail.ch + o.detail.fg : '') + (o.texture ? `t${o.texture.kind}:${o.texture.x}:${o.texture.y}:${o.textureGlyph}` : '') + (o.label ? `l${o.label.text}:${o.label.scale}:${o.label.w}:${o.label.h}` : '') + (o.meter ? 'm' : '') + (o.subBar ? `b${Math.round(o.subBar.frac * 100)}:${o.subBar.pos}${o.subBar.col}${o.subBar.track}` : '') + (o.micro ? `M${o.micro.kind}:${Math.round(o.micro.seed * 99)}:${o.micro.mask ?? 0}:${o.micro.v ?? 0}:${o.micro.hi}:${o.micro.lo}:${o.micro.acc ?? ''}` : '');
+  for (const row of frame) for (const o of row) s += o.ch + o.fg + o.bg + (o.bold ? 1 : 0) + (o.glow ? 'g' : '') + (o.seed ? (o.seed * 97) | 0 : '') + (o.foam ? 'f' + o.foam + o.foamCol : '') + (o.plot ? 'p' + o.plot + o.plotCol : '') + (o.aoe ? 'a' + o.aoe + o.aoeCol : '') + (o.aoePrimary ? 'P' : '') + (o.face ? `F${o.face[0]},${o.face[1]}` : '') + (o.riding ? 'R' : '') + (o.entKind ? `E${o.entKind}${o.entChar ?? ''}` : '') + (o.detail ? 'd' + o.detail.ch + o.detail.fg : '') + (o.texture ? `t${o.texture.kind}:${o.texture.x}:${o.texture.y}:${o.textureGlyph}` : '') + (o.label ? `l${o.label.text}:${o.label.scale}:${o.label.w}:${o.label.h}` : '') + (o.meter ? 'm' : '') + (o.subBar ? `b${Math.round(o.subBar.frac * 100)}:${o.subBar.pos}${o.subBar.col}${o.subBar.track}` : '') + (o.micro ? `M${o.micro.kind}:${Math.round(o.micro.seed * 99)}:${o.micro.mask ?? 0}:${o.micro.v ?? 0}:${o.micro.hi}:${o.micro.lo}:${o.micro.acc ?? ''}` : '');
   return s;
 }

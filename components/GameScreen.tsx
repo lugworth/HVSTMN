@@ -7,21 +7,6 @@ import { PALETTE, TOOLS, DAY_PACES, type DayPace } from '@/src/game/constants';
 import { computeFrame, drawFrame, shakeOffset, frameDirtyRect, stepOffset, WipeClock, type OutCell } from '@/src/game/enhanced';
 import * as classicRender from '@/src/game/classic/render';
 import { usesClassicWorld, classicMask, unionRect, blitClassic } from '@/src/game/classic/composite';
-import { drawPixelWorld, loadPixelAtlas, pixelPick, pixelView, type PixelAtlas, type PixelPalette, type PixelView } from '@/src/game/pixel/render';
-import type { PixelWorld } from '@/src/game/pixel/sprites';
-
-/** World art: the Glade 8×8 pixel pack (in either palette) or the ASCII looks. */
-type WorldArt = 'ascii' | PixelPalette;
-const WORLD_ART_KEY = 'glade-world-art';
-function readWorldArt(): WorldArt {
-  try {
-    const v = window.localStorage.getItem(WORLD_ART_KEY);
-    if (v === 'ascii' || v === 'isotope' || v === 'zx') return v;
-  } catch {
-    // storage unavailable
-  }
-  return 'isotope';
-}
 import { HeldDirections, type HeldContext } from '@/src/game/held';
 import { FARM_SYMBOLS } from '@/src/game/farm-symbols';
 import { isCompact } from '@/src/game/compact';
@@ -292,12 +277,6 @@ export default function GameScreen() {
   const crtRef = useRef(false);
   const [paletteMode, setPaletteModeState] = useState<PaletteMode>('classic');
   const paletteModeRef = useRef<PaletteMode>('classic');
-  const [worldArt, setWorldArtState] = useState<WorldArt>('isotope');
-  const worldArtRef = useRef<WorldArt>('isotope');
-  /** The loaded pixel pack (null while loading, or in ASCII). */
-  const pixelAtlasRef = useRef<PixelAtlas | null>(null);
-  /** Where the pixel world was last drawn, so taps land on the tile under the finger. */
-  const pixelViewRef = useRef<{ view: PixelView; cssW: number; cssH: number } | null>(null);
   const [haptics, setHapticsState] = useState(true);
   const hapticsRef = useRef(true);
   const [canFullscreen, setCanFullscreen] = useState(false);
@@ -543,33 +522,6 @@ export default function GameScreen() {
     }
   }, []);
 
-  const selectWorldArt = useCallback((art: WorldArt) => {
-    worldArtRef.current = art;
-    setWorldArtState(art);
-    try {
-      window.localStorage.setItem(WORLD_ART_KEY, art);
-    } catch {
-      // storage unavailable; the choice still applies this session
-    }
-    if (art === 'ascii') {
-      pixelAtlasRef.current = null;
-      pixelViewRef.current = null;
-      screenRef.current?.onRender?.();
-      return;
-    }
-    if (pixelAtlasRef.current?.palette === art) return;
-    loadPixelAtlas(art)
-      .then((atlas) => {
-        if (worldArtRef.current !== art) return;
-        pixelAtlasRef.current = atlas;
-        screenRef.current?.onRender?.();
-      })
-      .catch(() => {
-        // the pack didn't load: stay on the ASCII world
-        pixelAtlasRef.current = null;
-      });
-  }, []);
-
   const toggleHaptics = useCallback(() => {
     const next = !hapticsRef.current;
     hapticsRef.current = next;
@@ -770,27 +722,6 @@ export default function GameScreen() {
         title: 'View',
         items: [
           {
-            id: 'art-isotope',
-            label: 'World art: Pixel (Isotope Glade)',
-            kind: 'radio',
-            checked: worldArt === 'isotope',
-            run: () => selectWorldArt('isotope'),
-          },
-          {
-            id: 'art-zx',
-            label: 'World art: Pixel (ZX Spectrum)',
-            kind: 'radio',
-            checked: worldArt === 'zx',
-            run: () => selectWorldArt('zx'),
-          },
-          {
-            id: 'art-ascii',
-            label: 'World art: ASCII',
-            kind: 'radio',
-            checked: worldArt === 'ascii',
-            run: () => selectWorldArt('ascii'),
-          },
-          {
             id: 'pal-classic',
             label: 'Palette: Classic',
             shortcut: 'Shift+V',
@@ -932,7 +863,6 @@ export default function GameScreen() {
     screen.paletteMode = savedPalette;
     paletteModeRef.current = savedPalette;
     setPaletteModeState(savedPalette);
-    selectWorldArt(readWorldArt());
     screen.onPaletteChange = (next) => {
       paletteModeRef.current = next;
       setPaletteModeState(next);
@@ -1073,23 +1003,16 @@ export default function GameScreen() {
           renderEnhanced();
         });
       }
-      // Pixel look: the map comes from the Glade 8×8 pack, drawn on the layer (Classic steps aside)
-      const atlas = pixelAtlasRef.current;
-      const game = gameRef.current;
-      const pixelOn = !!(layerCtx && atlas && game?.started && worldArtRef.current !== 'ascii' &&
-        screen.scene !== 'title' && screen.ctx && !screen.highContrast);
-      const pview = pixelOn ? pixelView(screen, cw, ch, screen.reducedMotion ? null : stepOffset(screen.ctx?.step, now)) : null;
-      pixelViewRef.current = pview ? { view: pview, cssW: screen.w * cw, cssH: screen.h * ch } : null;
-      // mode changes (palette, CRT, high contrast, world art) force a full repaint
-      const mode = `${screen.paletteMode}:${screen.crt ? 'c' : ''}:${screen.highContrast ? 'hc' : ''}:${pview ? 'px' : ''}`;
+      // mode changes (palette, CRT, high contrast) force a full repaint
+      const mode = `${screen.paletteMode}:${screen.crt ? 'c' : ''}:${screen.highContrast ? 'hc' : ''}`;
       const modeChanged = mode !== lastMode;
       const full = { x0: 0, y0: 0, x1: screen.w, y1: screen.h };
       const fresh = modeChanged || !prevFrame;
       const dirty = fresh ? full : frameDirtyRect(prevFrame, frame);
       // Classic look: the map comes from the launch-era renderer, drawn on its own layer
-      const classic = !pview && layerCtx && usesClassicWorld(screen) ? classicRender.computeFrame(screen, screen.reducedMotion ? 0 : now) : null;
+      const classic = layerCtx && usesClassicWorld(screen) ? classicRender.computeFrame(screen, screen.reducedMotion ? 0 : now) : null;
       const classicDirty = classic ? (fresh || !prevClassic ? full : classicRender.frameDirtyRect(prevClassic, classic)) : null;
-      if (!dirty && !classicDirty && !pview) return;
+      if (!dirty && !classicDirty) return;
       lastMode = mode;
       if (dirty) {
         drawFrame(ctx, frame, {
@@ -1104,25 +1027,6 @@ export default function GameScreen() {
         const changed = unionRect(dirty, classicDirty);
         const rect = changed && { x0: changed.x0 - 1, y0: changed.y0 - 1, x1: changed.x1 + 1, y1: changed.y1 + 1 };
         if (rect) blitClassic(ctx, layer, classicMask(screen, frame), screen.w, rect, cw, ch, dpr);
-      }
-      if (pview && layerCtx && atlas && game) {
-        // the pixel world animates on its own (walk cycles, water, weather): repaint it every frame
-        const m = game.map;
-        const forage = game.forage[game.mapname];
-        const world: PixelWorld = {
-          name: game.mapname,
-          w: m.w,
-          h: m.h,
-          indoor: !!m.indoor,
-          tile: (x, y) => m.tile(x, y),
-          doors: m.doors,
-          deco: m.deco,
-          signs: m.signs,
-          forageAt: (x, y) => forage?.[`${x},${y}`],
-          cacheKey: m,
-        };
-        drawPixelWorld(layerCtx, screen, world, atlas, pview, { dpr, t: screen.reducedMotion ? 0 : now, font: FONT });
-        blitClassic(ctx, layer, classicMask(screen, frame), screen.w, full, cw, ch, dpr);
       }
       prevClassic = classic;
       prevFrame = frame;
@@ -1178,8 +1082,16 @@ export default function GameScreen() {
 
     // Re-measure, rebuild the canvas and repaint (the engine redraws a resized grid itself;
     // outside dialogs we ask for that right away so the screen never flashes blank).
-    const relayout = () => {
-      if (!isMounted) return;
+    let lastLayoutW = stage.clientWidth || 800;
+    let lastLayoutH = stage.clientHeight || 500;
+    const relayout = (force = true) => {
+      if (!isMounted || !stage) return;
+      const curW = stage.clientWidth || 800;
+      const curH = stage.clientHeight || 500;
+      const curDpr = getRenderDpr();
+      if (!force && curW === lastLayoutW && curH === lastLayoutH && curDpr === lastDpr) return;
+      lastLayoutW = curW;
+      lastLayoutH = curH;
       layout();
       prevBuf = null;
       prevFrame = null;
@@ -1188,12 +1100,12 @@ export default function GameScreen() {
       if (game && game.modal_depth === 0) game.render();
       if (screen.onRender) screen.onRender();
     };
-    relayoutRef.current = relayout;
+    relayoutRef.current = () => relayout(true);
 
     // The bundled font may arrive after first paint: re-measure and repaint once it's ready.
     if (document.fonts && document.fonts.load) {
       Promise.all([FONT, DISPLAY_FONT].flatMap((f) => [document.fonts.load(`16px ${f}`), document.fonts.load(`bold 16px ${f}`)]))
-        .then(relayout)
+        .then(() => relayout(true))
         .catch(() => {});
       document.fonts.load(`16px ${FARM_FONT}`, FARM_SYMBOLS.fir)
         .then((faces) => {
@@ -1266,7 +1178,7 @@ export default function GameScreen() {
     let resizeTimer: ReturnType<typeof setTimeout> | undefined;
     const onResize = () => {
       clearTimeout(resizeTimer);
-      resizeTimer = setTimeout(relayout, 80);
+      resizeTimer = setTimeout(() => relayout(false), 80);
     };
     window.addEventListener('resize', onResize);
     const observer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(onResize) : null;
@@ -1450,16 +1362,8 @@ export default function GameScreen() {
     const game = gameRef.current;
     if (!canvas || !screen || !game || !game.started) return;
     const r = canvas.getBoundingClientRect();
-    let x = Math.floor(((e.clientX - r.left) / r.width) * screen.w);
-    let y = Math.floor(((e.clientY - r.top) / r.height) * screen.h);
-    // the pixel world lays tiles out on its own grid: find the map cell under the finger
-    const pv = pixelViewRef.current;
-    const pane = screen.tags[y]?.[x];
-    if (pv && game.modal_depth === 0 && pane && pane.t !== 'ui') {
-      const at = pixelPick(pv.view, ((e.clientX - r.left) / r.width) * pv.cssW, ((e.clientY - r.top) / r.height) * pv.cssH);
-      if (!at) return;
-      [x, y] = at;
-    }
+    const x = Math.floor(((e.clientX - r.left) / r.width) * screen.w);
+    const y = Math.floor(((e.clientY - r.top) / r.height) * screen.h);
     const tag = screen.tags[y]?.[x];
     if (game.modal_depth > 0) {
       if (tag?.hit) {
@@ -1576,16 +1480,19 @@ export default function GameScreen() {
         )}
       </div>
 
-      {/* Desktop: "Today at a Glance" single-line clickable HUD strip (Task 69) */}
-      {inputMode === 'desktop' && hud.started && !hud.modal && hud.glanceText && (
+      {/* Desktop: "Today at a Glance" single-line clickable HUD strip (Task 69).
+          Stay mounted (disabled) during modals so #stage height never jumps or triggers a canvas relayout. */}
+      {inputMode === 'desktop' && hud.started && hud.glanceText && (
         <button
           type="button"
           className="glance-strip"
           data-ui=""
           data-accent={hud.glanceAccent}
-          title="Click to jump straight to Today's Plan (Y)"
+          disabled={hud.modal}
+          title={hud.modal ? undefined : "Click to jump straight to Today's Plan (Y)"}
           aria-label={`Today at a glance: ${hud.glanceText}. Click to open Today's Plan.`}
           onClick={() => {
+            if (hud.modal) return;
             sendKey('y');
             focusGame();
           }}

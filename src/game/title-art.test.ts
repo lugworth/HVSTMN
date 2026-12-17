@@ -16,6 +16,12 @@ test('ornate sculpted GLADE LOGO has uniform width, serif/inline carving, and fi
   for (const glyph of ['◢', '◣', '◤', '◥', '▛', '▜', '▙', '║', '═', '❖']) {
     assert.ok(joined.includes(glyph), `Expected ornate LOGO to include ${glyph}`);
   }
+  // Ensure the leading 'G' keeps an open upper-right gap between its top serif and middle crossbar
+  const gRow1 = Array.from(LOGO[1]).slice(0, 7);
+  const gRow2 = Array.from(LOGO[2]).slice(0, 7);
+  assert.notEqual(gRow1[6], '█', 'G upper-right row 1 must not be a full-height solid wall');
+  assert.notEqual(gRow2[6], '█', 'G upper-right row 2 must leave the top half open above the crossbar');
+  assert.equal(gRow2[3], ' ', 'G interior counter left of the crossbar must stay open');
 });
 
 test('ornate title crest builds royal crown arch, cartouche pillars, and desktop filigree wings in strict PALETTE codes', () => {

@@ -118,6 +118,99 @@ describe('classic world', () => {
     blitClassic(g, {} as any, mask, w, { x0: 2, y0: 0, x1: 4, y1: 1 }, 10, 20, 1);
     assert.deepEqual(calls, [[20, 0, 20, 20, 20, 0, 20, 20]], 'clipped to the dirty rect');
   });
+
+  test('classic drawFrame never leaks player glow shadowBlur onto adjacent micro-detail tiles', () => {
+    const frame: classic.OutCell[][] = [[
+      {
+        ch: '☻',
+        fg: '#ffffff',
+        bg: '#402818',
+        bold: true,
+        glow: '#ffffff',
+        glowR: 5,
+        token: '#1a2844',
+        rim: '#ffffff',
+      },
+      {
+        ch: ' ',
+        fg: '#7a5232',
+        bg: '#402818',
+        bold: false,
+        micro: { kind: 'floor', seed: 0.4, hi: '#6a4a2e', lo: '#2b1b0e' },
+      },
+    ]];
+    const blursDuringRects: number[] = [];
+    let blur = 0;
+    const g = {
+      get shadowBlur() { return blur; },
+      set shadowBlur(v: number) { blur = v; },
+      shadowColor: '',
+      fillStyle: '',
+      strokeStyle: '',
+      lineWidth: 1,
+      font: '',
+      textBaseline: 'middle',
+      globalAlpha: 1,
+      save() {},
+      restore() {},
+      beginPath() {},
+      ellipse() {},
+      arc() {},
+      moveTo() {},
+      lineTo() {},
+      closePath() {},
+      fill() {},
+      stroke() {},
+      fillText() {},
+      fillRect(x: number) {
+        // Track shadowBlur on micro-detail rects drawn inside cell x=1 (px >= 10)
+        if (x >= 10) blursDuringRects.push(blur);
+      },
+    } as any;
+    classic.drawFrame(g, frame, { cw: 10, ch: 20, fontPx: 16, font: 'monospace', dpr: 1, hires: true });
+    assert.ok(blursDuringRects.length > 0, 'expected micro-detail rects on the adjacent plank cell');
+    assert.ok(blursDuringRects.every((b) => b === 0), `shadowBlur leaked into adjacent micro-detail tile: ${blursDuringRects.join(',')}`);
+  });
+
+  test('classic renderer attaches ZX woodcut micro-art to trees and bespoke sprite metadata to the player', () => {
+    const { s } = farm();
+    const frame = classic.computeFrame(s, 0);
+    let treeMicro = 0;
+    let playerSprites = 0;
+    for (let y = 0; y < frame.length; y++) {
+      for (let x = 0; x < frame[y].length; x++) {
+        const o = frame[y][x];
+        if (o.micro?.kind === 'tree') treeMicro++;
+        if (o.entKind === 'player') playerSprites++;
+      }
+    }
+    assert.ok(treeMicro > 0, 'expected farm trees to carry woodcut pixel-art micro-detail');
+    assert.equal(playerSprites, 1, 'expected exactly one player pixel sprite on the farm');
+  });
+
+  test('broadleaf and conifer tree micro-art stay strictly positive and within cell bounds on lower rows', () => {
+    const empty: classic.OutCell = { ch: ' ', fg: '#000000', bg: '#06160c', bold: false };
+    const rows: classic.OutCell[][] = Array.from({ length: 12 }, () => [empty, empty]);
+    rows[11] = [
+      { ch: '♣', fg: '#00c830', bg: '#06160c', bold: true, micro: { kind: 'tree', seed: 0.3, hi: '#40ff60', lo: '#000000', v: 16 } },
+      { ch: '♠', fg: '#00c830', bg: '#06160c', bold: true, micro: { kind: 'tree', seed: 0.7, hi: '#40ff60', lo: '#000000', v: 17 } },
+    ];
+    const cw = 12;
+    const ch = 22;
+    const badRects: string[] = [];
+    const g = {
+      shadowBlur: 0, shadowColor: '', fillStyle: '', strokeStyle: '', lineWidth: 1, font: '', textBaseline: 'middle', globalAlpha: 1,
+      save() {}, restore() {}, beginPath() {}, ellipse() {}, arc() {}, moveTo() {}, lineTo() {}, closePath() {}, fill() {}, stroke() {}, fillText() {},
+      fillRect(x: number, y: number, w: number, h: number) {
+        if (w <= 0 || h <= 0) badRects.push(`non-positive (${x},${y},${w},${h})`);
+        if (y >= 11 * ch && (y < 11 * ch - 1 || y + h > 12 * ch + 2)) {
+          badRects.push(`out-of-row (${x},${y},${w},${h})`);
+        }
+      },
+    } as any;
+    classic.drawFrame(g, rows, { cw, ch, fontPx: 16, font: 'monospace', dpr: 1, hires: true });
+    assert.deepEqual(badRects, [], `tree micro-art drew invalid rects: ${badRects.join('; ')}`);
+  });
 });
 
 function pick(s: Screen) {
