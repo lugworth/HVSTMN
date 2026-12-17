@@ -1,6 +1,6 @@
 # GLADE
 
-A farming tale set in the valley town of Brackenford, drawn as 8×8 pixel art in the 15 colours of the ZX Spectrum, and rewritten as a high-performance **Next.js 15+ (App Router)** web application with React 19 and HTML5 Canvas.
+A farming tale set in the valley town of Brackenford, drawn in 8×8 tiles with the 15 colours of the ZX Spectrum, and rewritten as a high-performance **Next.js 15+ (App Router)** web application with React 19 and HTML5 Canvas.
 
 ## Features
 
@@ -58,17 +58,35 @@ runner with the `tsx` import hook, avoiding the CLI's extra IPC server.
 
 ## The ZX Spectrum look
 
-The world is drawn from the Glade 8×8 ZX Spectrum pack (`public/assets/glade8`, built by
-`scripts/build-pixel-assets.py` from `Glade_Assets_ZX_Godot4.zip`; painter in `src/game/pixel/`).
-It follows how Spectrum games were drawn:
+The base pack in `public/assets/glade8` comes from `Glade_Assets_ZX_Godot4.zip` via
+`scripts/build-pixel-assets.py`. The six original Glade sheets in `public/assets/glade8/tiles/`
+are indexed PNGs kept separately from that build. Each cell is 8×8 pixels.
 
-- **15 colours only**: eight colours at normal level (`0xD8`) and seven BRIGHT (`0xFF`), from
-  [Lospec's ZX Spectrum palette](https://lospec.com/palette-list/zx-spectrum) (`src/game/zx.ts`).
-- **Black play area, sparse ink**: Spectrum games avoided attribute clash by keeping the play area
-  mostly black and putting colour where it matters
-  ([attribute clash](https://en.wikipedia.org/wiki/Attribute_clash)). `scripts/zx_tune.py` turns
-  the grass fill black with green (autumn red, winter white) tufts, gives indoor floors black paper,
-  and drops BRIGHT from big fills (walls, roofs), so BRIGHT marks details and sprites stand out.
+| Sheet | Grid | Contents |
+| --- | --- | --- |
+| `fronts.png` | 28 × 18 | One row per building in atlas order, plus a 4 × 8 lighthouse on the right |
+| `foreground.png` | 16 × 5 | Sign lettering, farmer, livestock, pets, additional villagers and fishing markers |
+| `routes.png` | 64 × 24 | Town cobbles, country tracks, mountain slate and coastal seaglass |
+| `valley.png` | 16 × 36 | Spring and summer terrain, trees, farm equipment, crops and furniture |
+| `valley_autumn.png` | 16 × 36 | Autumn foliage and ground on the same grid |
+| `valley_winter.png` | 16 × 36 | Snow and frost on the same grid |
+
+Each path surface has eight variations across the sheet. Each variation is an 8 × 6 block
+with the same 47 edge shapes as `atlas.json`'s `farm_grass` set. The four blocks at the top
+of each seasonal sheet hold field edges, sea foam and two sets of inland riverbanks.
+`src/game/pixel/sprites.ts` chooses the shape from neighbouring cells and the variation
+from the map coordinates. Paths meet bridges and doorsteps, including after a player adds paving.
+
+Grass grows in broad patches with smaller clumps near trees and water. Doorways and paths
+have shorter grass. Rows 31 and 32 (counting from zero) pair upright and windblown tips
+in the same column. Reduced motion keeps them upright. All these effects are visual and
+leave movement, planting and the save format unchanged.
+
+- The sheets use only the 15 [ZX Spectrum colours](https://lospec.com/palette-list/zx-spectrum)
+  in `src/game/zx.ts` and one transparent slot. Black outlines and alternating pixels shade the surfaces.
+- Each character, tree and single-cell prop fits its own tile. Buildings, beds, tables and the fountain
+  join multiple tiles. The painter composes the map at eight pixels per cell and enlarges it once
+  with nearest-neighbour scaling. The interface keeps its own text size.
 - **Light steps, never blends**: day, dusk (BRIGHT off) and night (the land in blue ink, its big
   dark fills dithered with black, lamps still yellow), like changing attributes (`lightAt` /
   `litColour`). Each sheet is recoloured once at load, so a light costs nothing per frame.
@@ -83,8 +101,6 @@ It follows how Spectrum games were drawn:
   single-pixel ripples, glints and rain rings on water, frost glints, fireflies on warm nights,
   butterflies over flowers, falling leaves in autumn, smoke from the chimneys of homes and shops,
   fountain spray and a lightning flash in a typhoon. All of it is drawn in palette colours.
-- **Textures**: `zx_tune.py` also turns the white cobbles into mortar lines on black paper and
-  gives flat roofs shingle courses with a BRIGHT ridge.
 - **The HUD, menus, dialogs, title and page chrome** are painted through `spectrumContext`
   (`src/game/zx-canvas.ts`), so every fill, stroke and gradient lands on a Spectrum colour and
   text has no glow; `app/globals.css` uses the same colours.
