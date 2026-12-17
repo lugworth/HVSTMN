@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { Screen, VisualStyle } from './screen';
 import { Game } from './engine';
-import { computeFrame, drawFrame, STRICT_ISOTOPE_HEXES, FARM_CHROME, type OutCell } from './enhanced';
+import { computeFrame, drawFrame, isWorldCell, STRICT_ISOTOPE_HEXES, WORLD_HEXES, FARM_CHROME, type OutCell } from './enhanced';
 import { FENCE_PITCH, SEASON_GLYPHS, fencePost } from './chrome';
 
 const store: Record<string, string> = {};
@@ -341,13 +341,21 @@ describe('season, weather, and status chrome', () => {
 });
 
 describe('chrome colours', () => {
-  test('chrome and world cells come strictly from the 16 Base16 Isotope Dark colours, day and night', () => {
+  test('chrome comes strictly from the 16 Isotope colours and the world from the world palette, day and night', () => {
     const allowed = new Set(STRICT_ISOTOPE_HEXES);
+    const world = new Set(WORLD_HEXES);
     for (const hex of Object.values(FARM_CHROME)) assert.ok(allowed.has(hex), hex);
     for (const cols of [80, 50]) {
       for (const minutes of [12 * 60, 23 * 60]) {
-        const { out } = farm(cols, 24, (g) => { g.minutes = minutes; g.season = 3; g.weather = 'Snow'; });
-        for (const o of out.flat()) assert.ok(allowed.has(o.fg) && allowed.has(o.bg), `${o.ch} ${o.fg} / ${o.bg}`);
+        const { s, out } = farm(cols, 24, (g) => { g.minutes = minutes; g.season = 3; g.weather = 'Snow'; });
+        let chrome = 0;
+        for (let y = 0; y < s.h; y++) for (let x = 0; x < s.w; x++) {
+          const o = out[y][x];
+          const ok = isWorldCell(o, s.tags[y][x], s.boxes, x, y) ? world : allowed;
+          if (ok === allowed) chrome++;
+          assert.ok(ok.has(o.fg) && ok.has(o.bg), `${ok === world ? 'world' : 'chrome'} ${o.ch} ${o.fg} / ${o.bg}`);
+        }
+        assert.ok(chrome > 0, 'the HUD is checked against Isotope');
       }
     }
   });

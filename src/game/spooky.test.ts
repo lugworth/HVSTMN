@@ -15,7 +15,7 @@ import {
 } from './spooky';
 import { Screen } from './screen';
 import { Game } from './engine';
-import { computeFrame, STRICT_ISOTOPE_HEXES } from './enhanced';
+import { computeFrame, isWorldCell, WORLD_HEXES } from './enhanced';
 
 describe('Spooky folklore mechanics (spooky.ts)', () => {
   it('cycles deterministically through 8 lunar phases with Veil Moon (day 0) and Harvest Moon (day 4)', () => {
@@ -115,7 +115,7 @@ describe('Spooky engine & lighting integration', () => {
     assert.equal(g2.has_hearth_ward(), true);
   });
 
-  it('emits strict Base16 Isotope blooms for Lantern Wisps and dusk ripe Pumpkins', () => {
+  it('emits world-palette blooms for Lantern Wisps and dusk ripe Pumpkins', () => {
     const s = new Screen(80, 24);
     s.paletteMode = 'isotope';
     s.ctx = {
@@ -153,12 +153,13 @@ describe('Spooky engine & lighting integration', () => {
     assert.equal(pumpkinCell.bloom!.col, '#ff9900');
     assert.ok(pumpkinCell.bloom!.a >= 0.14);
 
-    const strictSet = new Set<string>(STRICT_ISOTOPE_HEXES);
-    for (const row of frame) {
-      for (const c of row) {
-        assert.ok(strictSet.has(c.fg), `non-isotope fg: ${c.fg}`);
-        assert.ok(strictSet.has(c.bg), `non-isotope bg: ${c.bg}`);
-        if (c.bloom) assert.ok(strictSet.has(c.bloom.col), `non-isotope bloom: ${c.bloom.col}`);
+    const world = new Set<string>(WORLD_HEXES);
+    for (const [y, row] of frame.entries()) {
+      for (const [x, c] of row.entries()) {
+        if (!isWorldCell(c, s.tags[y][x], s.boxes, x, y)) continue;
+        assert.ok(world.has(c.fg), `off-palette fg: ${c.fg}`);
+        assert.ok(world.has(c.bg), `off-palette bg: ${c.bg}`);
+        if (c.bloom) assert.ok(world.has(c.bloom.col), `off-palette bloom: ${c.bloom.col}`);
       }
     }
   });
